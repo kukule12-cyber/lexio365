@@ -1,0 +1,1502 @@
+/* 렉시오 365 · 교사용 화면
+ * 버전: 1.5.6
+ * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
+ * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
+ * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
+ * 1.3.0: 스콜라 365와 같은 회원가입·로그인, 오른쪽 위 내 정보.
+ * 1.3.1: 캐릭터 칸을 템플릿 칸과 같은 사각형으로.
+ * 1.3.2: 올린 템플릿 표지 썸네일·크게 보기, 도구함 화면, 수업안 추천 도구 바꾸기, 꼬릿말 가운데.
+ * 1.5.5: 오른쪽 위 이름이 '? 선생님'으로 나오던 것 고침(서버 'me' 응답 모양), '다시 짜기·다시 만들기' 아이콘을 두 화살표로.
+ * 1.5.6: 사회 등 다른 과목 수업에 원뿔 캐릭터·원뿔 도식이 나오던 것 고침(원뿔 차시에만), 글 카드 분류, 사진(사례 칸 빠짐 고침 + 키 없을 때 Openverse), 타이머 같은 진행용 도구를 자동으로 넣지 않기, 도구 화면 겹침 고침.
+ * 1.5.4: 설정 아이콘을 톱니바퀴로(해 모양으로 보이던 것).
+ * 1.5.3: 서버가 Claude 또는 Gemini를 쓰게 바뀌어 이용약관 제4조와 연결 확인 문구를 맞춤.
+ * 1.5.2: 서버(앱스 스크립트) 주소를 앱에 넣어 선생님마다 따로 넣지 않아도 되게.
+ * 1.5.1: 정식 배포(Netlify). 세로 휴대폰에서 슬라이드·도구 미리보기가 너무 작아지지 않게, 크게 보기 닫기 단추와 쪽 번호가 겹치지 않게.
+ * 1.5.0: 그래프 도구를 막대·꺾은선·원·띠·그림 그래프로 바꿔 보기, 도구함 써 보기 화면 맨 위 과목·단원 줄 없앰, 올린 템플릿 썸네일·크게 보기를 선명하게(여러 단계로 줄이기, 960×540)
+ * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
+ */
+{
+const APP_VERSION = '1.5.6';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- 아이콘 (스콜라와 같은 선 아이콘) ---------- */
+const P = {
+  home: '<path d="M3.5 10.5 12 4l8.5 6.5"/><path d="M5.5 9v10.5h13V9"/><path d="M10 19.5v-5h4v5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  star: '<path d="M12 3.8l2.5 5.1 5.6.8-4.05 3.95.96 5.6L12 16.6l-5 2.65.96-5.6L3.9 9.7l5.6-.8z"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>', /* 톱니바퀴 (1.5.4: 해 모양으로 보이던 것 고침) */
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
+  book: '<path d="M4.5 5.5c2.8-1 5.3-.8 7.5.8 2.2-1.6 4.7-1.8 7.5-.8v13c-2.8-1-5.3-.8-7.5.8-2.2-1.6-4.7-1.8-7.5-.8z"/><path d="M12 6.3v13"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  next: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
+  back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  reset: '<path d="M3.5 12a8.5 8.5 0 0 1 14.5-6l2.5 2.5"/><path d="M20.5 3.5v5h-5"/><path d="M20.5 12A8.5 8.5 0 0 1 6 18l-2.5-2.5"/><path d="M3.5 20.5v-5h5"/>', /* 다시 하기: 두 화살표 (1.5.5: 빈 동그라미처럼 보이던 것 고침) */
+  slides: '<rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M12 16.5V20M8.5 20h7"/>',
+  doc: '<path d="M6 3.5h12v17H6z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
+  chat: '<path d="M5 5.5h14v10H10l-4 3.5v-3.5H5z"/>',
+  hand: '<path d="M9 11.5V5.5a1.5 1.5 0 0 1 3 0v5.5M12 10a1.5 1.5 0 0 1 3 0v1.5M15 11a1.5 1.5 0 0 1 3 0v3a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.7-2.3L4.6 15.4a1.5 1.5 0 0 1 2.3-1.9L9 15.5"/>',
+  image: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 4.5-4.5 3.5 3.5 2.5-2.5L20 18"/>',
+  spark: '<path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.6 2.6M15.4 15.4 18 18M6 18l2.6-2.6M15.4 8.6 18 6"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  up: '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
+  dn: '<path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/>',
+  drop: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/>',
+  user: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  upload: '<path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9"/><path d="M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16.5 6.5l2 2M14 9l2 2"/>',
+  edit: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
+  zoom: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4M11 8.3v5.4M8.3 11h5.4"/>',
+  tool: '<rect x="3.5" y="8" width="17" height="11.5" rx="2"/><path d="M9 8V5.5h6V8M3.5 13h17M10.5 13v2h3v-2"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  logout: '<path d="M14 4.5h4a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12h10"/>',
+};
+const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
+let logoN = 0;
+/* 받침에 따라 '로'·'으로' (ㄹ 받침은 '로') */
+function josaRo(w) { const c = String(w).trim().slice(-1).charCodeAt(0); if (c >= 0xAC00 && c <= 0xD7A3) { const j = (c - 0xAC00) % 28; return j === 0 || j === 8 ? '로' : '으로'; } return /[0-9]$/.test(w) ? (/[136780]$/.test(w) ? '으로' : '로') : '로'; }
+function LOGO() {
+  const id = 'lxg' + (++logoN);
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3CC79D"/><stop offset="1" stop-color="#0B6E55"/></linearGradient></defs><rect width="100" height="100" rx="22.46" fill="url(#${id})"/><g transform="translate(19 19) scale(.62)" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"><path d="M81.51 44.44A32 32 0 0 1 64.03 78.76"/><path d="M45.55 81.69A32 32 0 0 1 18.31 54.45"/><path d="M21.24 35.97A32 32 0 0 1 55.56 18.49"/></g><circle cx="64.03" cy="35.97" r="4.71" fill="#D9F99D"/></svg>`;
+}
+function paintIcons(root = document) {
+  $$('[data-logo]', root).forEach((el) => { el.outerHTML = LOGO(); });
+  $$('[data-i]', root).forEach((el) => { el.outerHTML = icon(el.dataset.i); });
+}
+paintIcons();
+
+/* 글자 + 아이콘 버튼 → 아이콘만 (스콜라와 같음). 강조(.acc)·.keep 버튼은 글자를 둠 */
+function iconize(root = document) {
+  $$('button.btn', root).forEach((b) => {
+    if (b.classList.contains('acc') || b.classList.contains('keep') || b.classList.contains('icon') || b.classList.contains('iz')) return;
+    if (!b.querySelector(':scope > svg')) return;
+    const t = b.textContent.replace(/\s+/g, ' ').trim(); if (!t) return;
+    b.classList.add('iz'); b.title = t; b.setAttribute('aria-label', t);
+  });
+}
+
+/* ---------- 저장 ---------- */
+const mem = {};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return k in mem ? mem[k] : d; } },
+  set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const settings = Object.assign({ url: '', classSize: 18 }, store.get('lexio-settings', {}));
+delete settings.token; // 1.2.x의 '접속 토큰'은 로그인으로 바뀌었어요
+/* 배포할 때 index.html의 LEXIO_CONFIG.api에 서버 주소를 넣어 두면 선생님들이 따로 넣지 않아도 돼요 */
+if (!settings.url && window.LEXIO_CONFIG && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.LEXIO_CONFIG.api || '')) settings.url = window.LEXIO_CONFIG.api;
+
+/* ---------- 교과서 (표지 사진: covers/*.jpg) ---------- */
+const SUBJECT_COLOR = { 국어: '#FF6B00', 수학: '#3182F6', 사회: '#03B26C', 과학: '#7C5CFF', 도덕: '#E5484D', 영어: '#0EA5E9', 음악: '#D946EF', 미술: '#F59E0B', 체육: '#16A34A', 실과: '#0D9488' };
+const BOOKS = [
+  { id: 'kor-1a', subj: '국어', sem: 1, name: '국어 6-1 가' }, { id: 'kor-1b', subj: '국어', sem: 1, name: '국어 6-1 나' },
+  { id: 'kor-2a', subj: '국어', sem: 2, name: '국어 6-2 가' }, { id: 'kor-2b', subj: '국어', sem: 2, name: '국어 6-2 나' },
+  { id: 'math-1', subj: '수학', sem: 1, name: '수학 6-1' }, { id: 'math-2', subj: '수학', sem: 2, name: '수학 6-2', guide: 'math-6-2' },
+  { id: 'soc-1', subj: '사회', sem: 1, name: '사회 6-1' }, { id: 'soc-2', subj: '사회', sem: 2, name: '사회 6-2', guide: 'soc-6-2' },
+  { id: 'sci-1', subj: '과학', sem: 1, name: '과학 6-1' }, { id: 'sci-2', subj: '과학', sem: 2, name: '과학 6-2', guide: 'sci-6-2' },
+  { id: 'moral', subj: '도덕', sem: 0, name: '도덕' }, { id: 'eng', subj: '영어', sem: 0, name: '영어' },
+  { id: 'music', subj: '음악', sem: 0, name: '음악' }, { id: 'art', subj: '미술', sem: 0, name: '미술' },
+  { id: 'pe', subj: '체육', sem: 0, name: '체육' }, { id: 'prac', subj: '실과', sem: 0, name: '실과' },
+  { id: 'mathw-1', subj: '수학', sem: 1, name: '수학 익힘 6-1', extra: true }, { id: 'mathw-2', subj: '수학', sem: 2, name: '수학 익힘 6-2', extra: true },
+  { id: 'scibook-1', subj: '과학', sem: 1, name: '실험 관찰 6-1', extra: true }, { id: 'scibook-2', subj: '과학', sem: 2, name: '실험 관찰 6-2', extra: true },
+  { id: 'socatlas', subj: '사회', sem: 0, name: '사회과부도', extra: true },
+];
+const bookById = (id) => BOOKS.find((b) => b.id === id);
+const cover = (id) => `covers/${id}.jpg`;
+const thisSem = () => { const m = new Date().getMonth() + 1; return m >= 3 && m <= 8 ? 1 : 2; };
+
+/* 지도서 단원 (드라이브 '6학년 지도서/목록.md'과 같음: 번호, 이름, 합본 PDF 시작 쪽, 쪽수, 학기) */
+const R = (rows) => rows.map(([no, name, start, pages, sm]) => ({ no, name, start, pages, sem: sm || 0 }));
+const UNIT_DATA = {
+  'math-1': R([[1, '분수의 나눗셈', 1, 44], [2, '각기둥과 각뿔', 45, 48], [3, '소수의 나눗셈', 93, 52], [4, '비와 비율', 145, 48], [5, '여러 가지 그래프', 193, 46], [6, '직육면체의 부피와 겉넓이', 239, 44], [7, '창의 프로젝트', 283, 14]]),
+  'math-2': R([[1, '분수의 나눗셈', 1, 48], [2, '소수의 나눗셈', 49, 48], [3, '공간과 입체', 97, 44], [4, '비례식과 비례 배분', 141, 48], [5, '원의 둘레와 넓이', 189, 48], [6, '원기둥, 원뿔, 구', 237, 42], [7, '창의 프로젝트', 279, 14]]),
+  'soc-1': R([[1, '평화 통일을 위한 노력, 민주화와 산업화', 1, 100], [2, '민주주의와 시민 참여', 101, 146], [3, '지구, 대륙, 그리고 국가들', 247, 94]]),
+  'soc-2': R([[1, '세계의 자연환경', 1, 104], [2, '시장 경제와 국가 간 거래', 105, 140], [3, '지구촌 사람들', 245, 94], [4, '보완. 독도', 339, 48]]),
+  'sci-1': R([[1, '안전하게 탐구하기', 1, 4], [2, '산과 염기', 5, 76], [3, '물체의 운동', 81, 78], [4, '식물의 구조와 기능', 159, 82], [5, '지구의 운동', 241, 72]]),
+  'sci-2': R([[1, '안전하게 탐구하기', 1, 4], [2, '계절의 변화', 5, 76], [3, '물질의 연소', 81, 74], [4, '전기의 이용', 155, 76], [5, '과학과 나의 진로', 231, 66]]),
+  moral: R([[1, '나는 꿈 요리사', 115, 30, 1], [2, '다름을 존중하는 우리', 145, 26, 1], [3, '인공지능 로봇 그리고 나', 171, 28, 1], [4, '인공지능으로 일하는 미래', 199, 28, 1],
+    [5, '통일 한반도의 어느 날', 227, 28, 2], [6, '사랑, 우리를 넘어 세계로', 255, 28, 2], [7, '우리 모두의 미래를 위한 선택', 283, 28, 2], [8, '우리가 꿈꾸는 세상을 위하여', 311, 26, 2]]),
+  prac: R([[1, '가정생활과 진로', 1, 34], [2, '농업 활동과 미래', 35, 28], [3, '지속 가능한 선택', 63, 26], [4, '발명과 특허', 89, 36], [5, '생활 속 인공지능', 125, 28], [6, '식생활과 의생활', 153, 44], [7, '로봇과 융합 기술', 197, 32]]),
+  pe: R([[1, '운동', 1, 46], [2, '스포츠', 47, 122], [3, '표현', 169, 77]]),
+  music: R([[1, '우리, 푸르고 아름답다', 1, 48], [2, '손, 함께 잡으면 멀리 갈 수 있다', 49, 50], [3, '기쁨, 온 우주가 노래하고 춤춘다', 99, 52], [4, '꿈, 정해지지 않아 무엇이든 될 수 있다', 151, 46]]),
+  art: R([[1, '하나로 어디까지', 1, 10], [2, '재미를 한 땀 한 땀', 11, 12], [3, '지구 나로부터', 23, 12], [4, '풍경에 풍덩', 35, 12], [5, '획을 따라 피어나다', 47, 16], [6, '내 마음이 보이니', 63, 12], [7, '살아나는 입체', 75, 15],
+    [8, '그동안 놓쳤던 이야기', 90, 12], [9, '영감 툭 생각 팡', 102, 12], [10, '지붕 없어도 미술관', 114, 12], [11, '색다르게 찍어', 126, 12], [12, '예술적 정리', 138, 12], [13, '참지 마 참여', 150, 11]]),
+  eng: R([[1, '1. What Grade Are You In?', 1, 32], [2, '2. What Do You Want to Be?', 33, 32], [3, '3. When Is the Field Trip?', 65, 32], [4, 'Around the World 1', 97, 2], [5, 'Digital World 1', 99, 2],
+    [6, '5. He Has Short Curly Hair', 101, 32], [7, '6. How Often Do You Exercise?', 133, 32], [8, "7. I'm Going to Go on a Trip", 165, 32], [9, 'Around the World 2', 197, 2], [10, 'Digital World 2', 199, 2],
+    [11, 'Wrap Up 1', 201, 6], [12, '10. What Season Do You Like?', 207, 32], [13, "11. I'm Faster Than You", 239, 32], [14, '12. How Can I Get to the Museum?', 271, 32], [15, 'Around the World 3', 303, 2],
+    [16, 'Digital World 3', 305, 2], [17, "14. I'd Like to Have the Fruit Salad", 307, 32], [18, '15. Do You Know About Songpyeon?', 339, 32], [19, '16. We Should Save the World', 371, 32],
+    [20, 'Around the World 4', 403, 2], [21, 'Digital World 4', 405, 2], [22, 'Wrap Up 2', 407, 6]]),
+};
+/* 시험판 예시 수업(수학 6-2 6단원 5차시)의 차시 목록 */
+UNIT_DATA['math-2'][5].lessons = ['단원 도입', '원기둥을 알아볼까요', '원기둥의 전개도를 알아볼까요', '원기둥의 전개도를 그려 볼까요', '원뿔을 알아볼까요', '구를 알아볼까요', '여러 가지 입체도형을 비교해 볼까요', '얼마나 알고 있나요', '탐구 수학'];
+const plainUnits = () => Array.from({ length: 6 }, (_, i) => ({ no: i + 1, name: `${i + 1}단원` }));
+let liveGuides = null; // 서버에 연결하면 드라이브 '6학년 지도서' 폴더의 합본 PDF 목록
+/* 지도서 파일 이름 → 교과서 (예: '6-2_수학_지도서_합본.pdf' → math-2, '공통_도덕_지도서_합본.pdf' → moral) */
+function bookOfName(name) {
+  const n = name.replace(/\s+/g, '');
+  const sem = /6[-_]1|1학기/.test(n) ? 1 : /6[-_]2|2학기/.test(n) ? 2 : 0;
+  if (/익힘/.test(n)) return sem ? `mathw-${sem}` : '';
+  if (/실험관찰/.test(n)) return sem ? `scibook-${sem}` : '';
+  if (/부도/.test(n)) return 'socatlas';
+  const map = { 국어: 'kor', 수학: 'math', 사회: 'soc', 과학: 'sci' };
+  const subj = Object.keys(map).find((k) => n.indexOf(k) >= 0);
+  if (subj) {
+    if (!sem) return '';
+    if (subj === '국어') return `kor-${sem}${/나/.test(n.replace(/국어|지도서|교사용/g, '')) ? 'b' : 'a'}`;
+    return `${map[subj]}-${sem}`;
+  }
+  const one = { 도덕: 'moral', 영어: 'eng', 음악: 'music', 미술: 'art', 체육: 'pe', 실과: 'prac' };
+  const k = Object.keys(one).find((x) => n.indexOf(x) >= 0);
+  return k ? one[k] : '';
+}
+function guideFromFile(f) {
+  const book = bookOfName(f.name), b = bookById(book);
+  return { id: f.id, fileId: f.id, book, subject: b ? b.subj : '', title: f.name.replace(/\.pdf$/i, '').replace(/_/g, ' '), sizeMB: f.sizeMB,
+    units: f.units && f.units.length ? f.units : (UNIT_DATA[book] || plainUnits()), ready: f.ready || [], lessons: f.lessons || {} };
+}
+/* 교과서마다 지도서: 드라이브에 있으면 그 파일, 없으면 단원 목록만(지도서 글 없이 교과서 기준으로 만들어요) */
+function guideOf(bookId) {
+  const b = bookById(bookId); if (!b) return null;
+  const live = liveGuides && liveGuides.find((g) => g.book === bookId);
+  if (live) return live;
+  const units = (UNIT_DATA[bookId] || plainUnits()).filter((u) => !u.sem || !b.sem || u.sem === b.sem);
+  return { id: b.id, book: b.id, subject: b.subj, title: b.name + ' 지도서', units, fileId: '', noGuide: api.live(), sample: bookId === 'math-2', ready: [], lessons: {} };
+}
+function lessonsOf(u, g) {
+  if (u.lessons) return u.lessons;
+  const live = g && g.lessons && g.lessons[u.no];
+  if (live && live.length) return live;
+  return Array.from({ length: 8 }, (_, i) => `${i + 1}차시`);
+}
+
+/* ---------- 로그인 정보 (유지하면 이 기기, 아니면 이 창에만) ---------- */
+const AUTH_K = 'lexio-auth';
+let sessMem = null;
+const sess = {
+  get() {
+    let v = null;
+    try { v = JSON.parse(sessionStorage.getItem(AUTH_K) || 'null'); } catch (e) { v = sessMem; }
+    v = v || store.get(AUTH_K, null);
+    return v && v.token && v.me && (v.srv || '') === (settings.url || '') ? v : null;
+  },
+  set(v, keep) {
+    const cur = keep == null ? !!store.get(AUTH_K, null) : keep;
+    this.clear();
+    if (cur) store.set(AUTH_K, v);
+    else { sessMem = v; try { sessionStorage.setItem(AUTH_K, JSON.stringify(v)); } catch (e) {} }
+  },
+  clear() { sessMem = null; try { sessionStorage.removeItem(AUTH_K); } catch (e) {} store.set(AUTH_K, null); },
+};
+const me = () => { const m = (sess.get() || {}).me || null; return m && m.me && !m.name ? m.me : m; }; // 1.5.4 이전에 잘못 저장된 모양도 읽어요
+
+/* ---------- 서버 연결 ---------- */
+const api = {
+  live() { return !!settings.url; },
+  async call(action, data) {
+    const s = sess.get();
+    const res = await fetch(settings.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 미리 묻는 요청(CORS) 없이 보내려고 text/plain
+      body: JSON.stringify(Object.assign({ action, token: s ? s.token : '' }, data || {})),
+    });
+    const out = await res.json();
+    if (!out.ok) {
+      if (out.auth && action !== 'login' && action !== 'signup') authLost();
+      throw new Error(out.error || '서버에서 문제가 생겼어요');
+    }
+    return out.data;
+  },
+};
+
+/* ---------- 시험 모드 회원 (이 브라우저에만 · 가입 코드 1234) ---------- */
+async function sha(t) {
+  t = 'lexio365:' + t;
+  try {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+    return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+  } catch (e) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return 'f' + h.toString(16); }
+}
+const localAcc = {
+  async db() { const d = store.get('lexio-users', null) || { list: [] }; if (!d.join) d.join = await sha('join:1234'); return d; },
+  save(d) { store.set('lexio-users', d); },
+  pub(u) { return { id: u.id, loginId: u.loginId, name: u.name, admin: !!u.admin, createdAt: u.createdAt, lastLogin: u.lastLogin }; },
+  async signup(v) {
+    const d = await this.db();
+    if ((await sha('join:' + String(v.joinCode || '').trim())) !== d.join) throw new Error('가입 코드가 맞지 않아요. 시험 모드의 가입 코드는 1234예요.');
+    const loginId = String(v.loginId || '').trim().toLowerCase(), name = String(v.name || '').trim(), pw = String(v.password || '');
+    if (!/^[^\s]{2,20}$/.test(loginId)) throw new Error('아이디는 띄어쓰기 없이 2~20자로 정해 주세요.');
+    if (!name || name.length > 20) throw new Error('이름을 20자 안으로 적어 주세요.');
+    if (pw.length < 4) throw new Error('비밀번호는 4자 이상으로 해 주세요.');
+    if (d.list.some((u) => u.loginId === loginId)) throw new Error('이미 쓰고 있는 아이디예요. 다른 아이디를 정해 주세요.');
+    const now = new Date().toISOString();
+    const u = { id: 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), loginId, name, pw: await sha('user:' + loginId + ':' + pw), admin: d.list.length === 0, createdAt: now, lastLogin: now };
+    d.list.push(u); this.save(d);
+    return { token: 'local.' + u.id, me: this.pub(u), first: u.admin };
+  },
+  async login(id, pw) {
+    const d = await this.db(), loginId = String(id || '').trim().toLowerCase(), u = d.list.find((x) => x.loginId === loginId);
+    if (!u || u.pw !== (await sha('user:' + loginId + ':' + pw))) throw new Error('아이디나 비밀번호가 맞지 않아요.');
+    u.lastLogin = new Date().toISOString(); this.save(d);
+    return { token: 'local.' + u.id, me: this.pub(u), joinDefault: u.admin && d.join === (await sha('join:1234')) };
+  },
+  async find() { const d = await this.db(), m = me(), u = m && d.list.find((x) => x.id === m.id); if (!u) throw new Error('회원 정보를 찾지 못했어요. 다시 로그인해 주세요.'); return { d, u }; },
+  async updateMe(name) { const { d, u } = await this.find(); u.name = name; this.save(d); return this.pub(u); },
+  async changePassword(cur, next) {
+    const { d, u } = await this.find();
+    if (u.pw !== (await sha('user:' + u.loginId + ':' + cur))) throw new Error('지금 비밀번호가 맞지 않아요.');
+    u.pw = await sha('user:' + u.loginId + ':' + next); this.save(d); return { token: 'local.' + u.id };
+  },
+  async changeJoinCode(next) { const d = await this.db(); d.join = await sha('join:' + next); this.save(d); return { changed: true }; },
+};
+/* 서버든 시험 모드든 같은 모양으로 */
+const Acc = {
+  async signup(v, keep) { const r = api.live() ? await api.call('signup', v) : await localAcc.signup(v); sess.set({ token: r.token, me: r.me, srv: settings.url || '' }, keep); return r; },
+  async login(id, pw, keep) { const r = api.live() ? await api.call('login', { loginId: id, password: pw }) : await localAcc.login(id, pw); sess.set({ token: r.token, me: r.me, srv: settings.url || '' }, keep); return r; },
+  async updateMe(name) {
+    name = String(name || '').trim();
+    if (!name || name.length > 20) throw new Error('이름을 20자 안으로 적어 주세요.');
+    const m = api.live() ? await api.call('updateMe', { name }) : await localAcc.updateMe(name);
+    const s = sess.get(); if (s) sess.set(Object.assign(s, { me: m }));
+    return m;
+  },
+  async changePassword(cur, next) {
+    if (String(next || '').length < 4) throw new Error('새 비밀번호는 4자 이상으로 해 주세요.');
+    const r = api.live() ? await api.call('changePassword', { current: cur, next }) : await localAcc.changePassword(cur, next);
+    const s = sess.get(); if (s && r.token) sess.set(Object.assign(s, { token: r.token }));
+    return r;
+  },
+  async changeJoinCode(next) {
+    next = String(next || '').trim();
+    if (next.length < 4) throw new Error('가입 코드는 4자 이상으로 해 주세요.');
+    return api.live() ? api.call('changeJoinCode', { next }) : localAcc.changeJoinCode(next);
+  },
+  logout() { sess.clear(); },
+};
+
+/* ---------- 수업함·피드백 ---------- */
+function seed() {
+  if (store.get('lexio-seeded', false)) return;
+  const L = clone(window.LEXIO_SAMPLE);
+  store.set('lexio-lessons', [{ id: L.id, savedAt: '2026-12-12', sample: true, book: 'math-2', lesson: L }]);
+  store.set('lexio-feedback', []);
+  store.set('lexio-seeded', true);
+}
+const getLessons = () => store.get('lexio-lessons', []);
+const getFeedback = () => store.get('lexio-feedback', []);
+const fbOf = (id) => getFeedback().filter((f) => f.lessonId === id);
+const bookOfItem = (it) => it.book || (it.sample ? 'math-2' : '');
+
+/* ---------- 화면 전환 ---------- */
+let view = 'home';
+let dirty = false; // 만들기 중 입력이 있으면 true
+function show(name, opt = {}) {
+  view = name;
+  document.body.classList.toggle('pg-home', name === 'home');
+  $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'v-' + name));
+  $$('.nv[data-go], .tab').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
+  if (name === 'home') renderHome();
+  if (name === 'library') renderLibrary();
+  if (name === 'feedback') renderFeedback(opt.lessonId);
+  if (name === 'tools') renderToolsView();
+  if (name === 'make' && opt.reset) resetMake(opt.book, opt.unit);
+  window.scrollTo({ top: 0, behavior: opt.instant ? 'auto' : 'smooth' });
+  updateBadge();
+}
+function askLeave(then) {
+  if (view !== 'make' || !dirty) return then();
+  $('#cfTitle').textContent = '만들던 수업이 있어요';
+  $('#cfText').textContent = '지금 나가면 고른 차시와 고친 내용이 사라져요.';
+  $('#cfNo').textContent = '계속 만들기'; $('#cfYes').textContent = '나가기';
+  openModal('#confirmModal');
+  $('#cfYes').onclick = () => { closeModals(); dirty = false; then(); };
+  $('#cfNo').onclick = closeModals;
+}
+document.addEventListener('click', (e) => {
+  const bk = e.target.closest('[data-book]');
+  if (bk) { const id = bk.dataset.book; return askLeave(() => show('make', { reset: true, book: id })); }
+  const go = e.target.closest('[data-go]');
+  if (!go) return;
+  const to = go.dataset.go;
+  if (to === view) return window.scrollTo({ top: 0, behavior: 'smooth' });
+  askLeave(() => show(to, { reset: to === 'make' && view !== 'make' }));
+});
+const goHome = () => askLeave(() => { closeModals(); closeFull(); $('#libSearch').value = ''; libFilter = '전체'; show('home'); });
+$('#brandBtn').addEventListener('click', goHome);
+$('#brandTop').addEventListener('click', goHome);
+window.addEventListener('scroll', () => $('#hdr').classList.toggle('scrolled', window.scrollY > 4), { passive: true });
+
+/* ---------- 대화 상자 ---------- */
+function openModal(sel) {
+  $(sel).classList.add('open');
+  const f = $(sel).querySelector('input:not([type=hidden]),select,textarea') || $(sel).querySelector('button');
+  if (f) try { f.focus({ preventScroll: true }); } catch (e) {}
+}
+function closeModals() { $$('.ov.open').forEach((m) => m.classList.remove('open')); }
+$$('.ov').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('open'); }));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (fullKind) return closeFull(); const top = $$('.ov.open').pop(); if (top) top.classList.remove('open'); return; }
+  const typing = /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '');
+  if (document.body.classList.contains('out')) return;
+  if (((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) || (e.key === '/' && !typing && !$('.ov.open'))) { e.preventDefault(); openSearch(); }
+});
+$$('[data-terms]').forEach((b) => b.addEventListener('click', () => openModal('#termsModal')));
+$('#footVer').textContent = 'v' + APP_VERSION;
+document.querySelectorAll('.ver-txt').forEach((e) => { e.textContent = 'v' + APP_VERSION; });
+
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+
+/* ---------- 설정 · 내 계정 ---------- */
+const initial = (n) => esc(String(n || '?').trim().slice(-2));
+function openSettings() {
+  const m = me(), inApp = !!m;
+  $('#setUrl').value = settings.url; $('#setSize').value = settings.classSize;
+  $('#sizeFld').hidden = !inApp;
+  $('#setMe').innerHTML = inApp ? `<div class="set-me"><span class="av-me big">${initial(m.name)}</span><span class="grow" style="min-width:0"><b>${esc(m.name)} 선생님</b><small class="muted">${esc(m.loginId || '')}${m.admin ? ' · 관리자' : ''} · ${api.live() ? '서버에 저장' : '시험 모드 · 이 브라우저에 저장'}</small></span>
+    <span class="acts row"><button class="btn sm keep" id="stName">${icon('edit')}이름 바꾸기</button><button class="btn sm keep" id="stPw">${icon('key')}비밀번호 바꾸기</button>${m.admin ? `<button class="btn sm keep" id="stJoin">${icon('key')}가입 코드 바꾸기</button>` : ''}<button class="btn sm keep" id="stOut">${icon('logout')}로그아웃</button></span></div>` : '';
+  if (inApp) {
+    $('#stName').onclick = nameDlg; $('#stPw').onclick = pwDlg; $('#stOut').onclick = logoutDlg;
+    if (m.admin) $('#stJoin').onclick = joinDlg;
+  }
+  $('#connState').textContent = api.live() ? '서버에 연결해서 써요' : '지금은 시험 모드예요';
+  if (!inApp) $('#prepBox').hidden = true; else fillPrep();
+  openModal('#setModal');
+}
+/* 작은 입력 창 하나로 이름·비밀번호·가입 코드를 바꿔요 */
+function formDlg(title, html, okText, run) {
+  $('#fmTitle').textContent = title; $('#fmBody').innerHTML = html; $('#fmMsg').textContent = '';
+  $('#fmOk').textContent = okText; $('#fmOk').disabled = false;
+  $('#fmForm').onsubmit = async (e) => {
+    e.preventDefault(); $('#fmOk').disabled = true; $('#fmMsg').textContent = '';
+    try { await run(); $('#formModal').classList.remove('open'); }
+    catch (err) { $('#fmMsg').textContent = err.message || '하지 못했어요'; }
+    $('#fmOk').disabled = false;
+  };
+  openModal('#formModal');
+}
+function nameDlg() {
+  formDlg('이름 바꾸기', `<label class="fld"><span>이름</span><input class="inp" id="nmV" maxlength="20" value="${esc((me() || {}).name || '')}"></label>`, '저장', async () => {
+    await Acc.updateMe($('#nmV').value); refreshAcct(); openSettings(); toast('이름을 바꿨어요');
+  });
+}
+function pwDlg() {
+  formDlg('비밀번호 바꾸기', `<label class="fld"><span>지금 비밀번호</span><input class="inp" type="password" id="pw0" autocomplete="current-password"></label><label class="fld"><span>새 비밀번호 (4자 이상)</span><input class="inp" type="password" id="pw1" autocomplete="new-password"></label><label class="fld"><span>한 번 더</span><input class="inp" type="password" id="pw2" autocomplete="new-password"></label>`, '바꾸기', async () => {
+    if ($('#pw1').value !== $('#pw2').value) throw new Error('새 비밀번호가 서로 달라요.');
+    await Acc.changePassword($('#pw0').value, $('#pw1').value); toast('비밀번호를 바꿨어요');
+  });
+}
+function joinDlg() {
+  formDlg('가입 코드 바꾸기', `<p class="muted">새로 가입하는 선생님이 넣는 학교 공통 코드예요. 이미 가입한 선생님은 그대로 들어올 수 있어요.</p><label class="fld"><span>새 가입 코드 (4자 이상)</span><input class="inp" type="password" id="jc1" autocomplete="off"></label><label class="fld"><span>한 번 더</span><input class="inp" type="password" id="jc2" autocomplete="off"></label>`, '바꾸기', async () => {
+    if ($('#jc1').value.trim() !== $('#jc2').value.trim()) throw new Error('두 코드가 서로 달라요.');
+    await Acc.changeJoinCode($('#jc1').value); toast('가입 코드를 바꿨어요');
+  });
+}
+function logoutDlg() {
+  $('#cfTitle').textContent = '로그아웃할까요?';
+  $('#cfText').textContent = api.live() ? '만든 수업은 서버에 그대로 있어서 다시 로그인하면 볼 수 있어요.' : '시험 모드에서 만든 수업은 이 브라우저에 그대로 남아요.';
+  $('#cfNo').textContent = '취소'; $('#cfYes').textContent = '로그아웃';
+  openModal('#confirmModal');
+  $('#cfNo').onclick = () => $('#confirmModal').classList.remove('open');
+  $('#cfYes').onclick = () => { closeModals(); dirty = false; Acc.logout(); showLogin(); toast('로그아웃했어요'); };
+}
+/* 오른쪽 위 · 왼쪽 메뉴 아래에 로그인한 선생님 */
+function refreshAcct() {
+  const m = me(); const hb = $('#hdrMe');
+  if (!m) { $('#sideAcct').innerHTML = ''; hb.hidden = true; return; }
+  $('#sideAcct').innerHTML = `<button class="acct" data-act="settings" title="내 계정 · 설정"><span class="av-me">${initial(m.name)}</span><span class="grow" style="min-width:0"><b>${esc(m.name)} 선생님</b><small>${m.admin ? '관리자 · ' : ''}${api.live() ? '서버에 저장' : '시험 모드'}</small></span></button>`;
+  hb.innerHTML = `<span class="av-me">${initial(m.name)}</span><span class="me-n">${esc(m.name)} 선생님</span>`;
+  hb.title = m.name + ' 선생님 · 내 계정'; hb.hidden = false;
+}
+$('#hdrMe').addEventListener('click', openSettings);
+$('#setBtn').addEventListener('click', openSettings);
+$('#lgSrv').addEventListener('click', openSettings);
+$('#setSave').addEventListener('click', () => {
+  const url = $('#setUrl').value.trim();
+  if (url && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) { $('#connState').textContent = '앱스 스크립트 웹 앱 주소(https://script.google.com/macros/s/…/exec)를 넣어 주세요'; return; }
+  const was = !!me(), moved = url !== settings.url;
+  settings.url = url;
+  if (!$('#sizeFld').hidden) settings.classSize = Math.max(1, Math.min(40, +$('#setSize').value || 18));
+  liveGuides = null;
+  store.set('lexio-settings', settings); closeModals();
+  if (was && !moved) syncMode();
+  if (moved) {
+    /* 서버를 바꾸면 그 서버의 계정으로 다시 들어와요 */
+    if (was) { dirty = false; Acc.logout(); showLogin('서버를 바꿨어요. 다시 로그인해 주세요.'); return; }
+    showLogin(url ? '서버에 연결했어요. 로그인하거나 가입해 주세요.' : '시험 모드로 바꿨어요.'); return;
+  }
+  toast('설정을 저장했어요');
+  if (was && view === 'home') renderHome();
+});
+$('#pingBtn').addEventListener('click', async () => {
+  const url = $('#setUrl').value.trim();
+  if (!url) { $('#connState').textContent = '서버 주소를 먼저 넣어 주세요'; return; }
+  $('#connState').textContent = '연결해 보는 중이에요…';
+  const keep = settings.url;
+  try {
+    settings.url = url;
+    const d = await api.call('ping');
+    /* 서버가 쓰는 AI(Claude 또는 Gemini)를 알려 주면 함께 보여 줘요 */
+    const pv = String(d.provider || d.ai || '').toLowerCase();
+    const aiName = /gemini/.test(pv) ? 'Gemini' : /claude/.test(pv) ? 'Claude' : d.gemini ? 'Gemini' : d.claude ? 'Claude' : '';
+    const aiTxt = aiName ? ` · AI ${aiName}` : (('claude' in d || 'gemini' in d || 'provider' in d) ? ' · AI 키 없음' : '');
+    $('#connState').textContent = `연결됐어요 · 서버 v${d.version || ''} · 지도서 폴더 ${d.guideFolder ? '확인됨' : '찾지 못함'}${aiTxt}`;
+  } catch (e) { $('#connState').textContent = '연결하지 못했어요. 서버 주소를 확인해 주세요'; }
+  settings.url = keep;
+});
+
+/* ---------- 로그인 · 가입 (스콜라 365와 같은 흐름) ---------- */
+function showLogin(msg) {
+  closeModals(); closeFull();
+  document.body.classList.add('out');
+  $('#login').hidden = false;
+  $('#lgHint').hidden = api.live();
+  refreshAcct();
+  setLoginTab('in'); $('#lgMsg').textContent = msg || '';
+  window.scrollTo(0, 0);
+}
+function setLoginTab(t) {
+  $$('[data-lt]').forEach((b) => b.classList.toggle('on', b.dataset.lt === t));
+  $('#lgIn').hidden = t !== 'in'; $('#lgUp').hidden = t !== 'up'; $('#lgMsg').textContent = '';
+  if (matchMedia('(pointer:fine)').matches) setTimeout(() => { const f = t === 'in' ? ($('#lgId').value ? $('#lgPw') : $('#lgId')) : $('#suName'); if (document.activeElement && document.activeElement.tagName === 'INPUT') return; try { f.focus({ preventScroll: true }); } catch (e) {} }, 30);
+}
+function enterApp() {
+  document.body.classList.remove('out'); $('#login').hidden = true;
+  syncMode(); refreshAcct();
+  show('home', { instant: true }); fitBrand();
+}
+/* 서버가 로그인을 다시 하라고 하면 */
+function authLost() {
+  if (document.body.classList.contains('out')) return;
+  dirty = false; sess.clear(); showLogin('다시 로그인해 주세요.');
+}
+function bindLogin() {
+  $$('[data-lt]').forEach((b) => b.addEventListener('click', () => setLoginTab(b.dataset.lt)));
+  $('#lgId').value = store.get('lexio-lid', '') || '';
+  const busy = (b, on, t) => { b.disabled = on; if (on) { b.dataset.t = b.textContent; b.textContent = t; } else if (b.dataset.t) b.textContent = b.dataset.t; };
+  $('#lgIn').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = $('#lgId').value.trim(), pw = $('#lgPw').value, b = $('#lgBtn');
+    if (!id) return void ($('#lgMsg').textContent = '아이디를 넣어 주세요.');
+    if (!pw) return void ($('#lgMsg').textContent = '비밀번호를 넣어 주세요.');
+    busy(b, true, '들어가는 중…'); $('#lgMsg').textContent = '';
+    try {
+      const r = await Acc.login(id, pw, $('#lgKeep').checked);
+      store.set('lexio-lid', id);
+      $('#lgPw').value = ''; enterApp();
+      toast(r.joinDefault ? '가입 코드가 처음 값(1234)이에요. 설정에서 꼭 바꿔 주세요.' : `반가워요, ${r.me.name} 선생님!`);
+    } catch (err) { $('#lgMsg').textContent = err.message || '들어가지 못했어요.'; }
+    busy(b, false);
+  });
+  $('#lgUp').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = { name: $('#suName').value.trim(), loginId: $('#suId').value.trim(), password: $('#suPw').value, joinCode: $('#suCode').value.trim() }, msg = (t) => { $('#lgMsg').textContent = t; };
+    if (!v.name) return msg('이름을 넣어 주세요.');
+    if (!v.loginId) return msg('아이디를 정해 주세요.');
+    if (v.password.length < 4) return msg('비밀번호는 4자 이상으로 해 주세요.');
+    if (v.password !== $('#suPw2').value) return msg('비밀번호가 서로 달라요.');
+    if (!v.joinCode) return msg('가입 코드를 넣어 주세요.');
+    const b = $('#suBtn'); busy(b, true, '가입하는 중…'); msg('');
+    try {
+      const r = await Acc.signup(v, true);
+      store.set('lexio-lid', v.loginId);
+      ['suPw', 'suPw2', 'suCode'].forEach((i) => { $('#' + i).value = ''; });
+      enterApp();
+      toast(r.first ? '가장 먼저 가입해서 관리자가 됐어요. 설정에서 가입 코드를 꼭 바꿔 주세요.' : `가입했어요. 반가워요, ${v.name} 선생님!`);
+    } catch (err) { msg(err.message || '가입하지 못했어요.'); }
+    busy(b, false);
+  });
+}
+function syncMode() { document.body.classList.toggle('is-live', api.live()); renderTemplates(); }
+
+/* 서버에 연결되어 있으면 지도서 폴더를 한 번 읽어요 */
+async function loadGuides() {
+  if (!api.live() || liveGuides) return;
+  try { liveGuides = (await api.call('listGuides')).map(guideFromFile).filter((g) => g.book); }
+  catch (e) { liveGuides = null; toast('지도서 목록을 읽지 못했어요'); return; }
+  if (!liveGuides.length) toast("드라이브 '6학년 지도서' 폴더에서 교과서에 맞는 PDF를 찾지 못했어요");
+  fillPrep();
+}
+
+/* ---------- 처음 화면 ---------- */
+const WX_DEF = { name: '고흥', lat: 34.6113, lon: 127.2852 };
+const WXI = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  csun: '<path d="M12 2v2M4.93 4.93l1.41 1.41M20 12h2M19.07 4.93l-1.41 1.41M15.95 12.65a4 4 0 0 0-5.93-4.13"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/>',
+  cmoon: '<path d="M13 16a3 3 0 1 1 0 6H7a5 5 0 1 1 4.9-6Z"/><path d="M10.1 9A6 6 0 0 1 16 4a4.24 4.24 0 0 0 6 6 6 6 0 0 1-3 5.2"/>',
+  rain: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M16 14v6M8 14v6M12 16v6"/>',
+  drizzle: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M8 19v1M8 14v1M16 19v1M16 14v1M12 21v1M12 16v1"/>',
+  snow: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01"/>',
+  storm: '<path d="M6 16.33A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.97"/><path d="m13 12-3 5h4l-3 5"/>',
+  fog: '<path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/><path d="M16 17H7M17 21H9"/>',
+};
+function wxOf(c, day) {
+  c = +c;
+  const r = c === 0 ? ['sun', '맑음'] : c === 1 ? ['sun', '대체로 맑음'] : c === 2 ? ['csun', '구름 조금'] : c === 3 ? ['cloud', '흐림']
+    : (c === 45 || c === 48) ? ['fog', '안개'] : (c >= 51 && c <= 57) ? ['drizzle', '이슬비'] : (c >= 61 && c <= 67) ? ['rain', '비']
+    : (c >= 71 && c <= 77) || c === 85 || c === 86 ? ['snow', '눈'] : (c >= 80 && c <= 82) ? ['rain', '소나기'] : c >= 95 ? ['storm', '뇌우'] : ['cloud', '흐림'];
+  if (!day) { if (r[0] === 'sun') r[0] = 'moon'; else if (r[0] === 'csun') r[0] = 'cmoon'; }
+  return r;
+}
+let wx = store.get('lexio-wx', null), wxAt = 0;
+function paintWx() {
+  const box = $('#hWx'); if (!box) return;
+  const p = WX_DEF;
+  if (!wx || wx.temp == null) { box.innerHTML = ''; return; }
+  const k = wxOf(wx.code, wx.day), deg = (v) => (v == null ? '–' : v + '°');
+  box.innerHTML = `<div class="wx" title="${esc(p.name + ' ' + k[1])}"><div class="wx-top"><svg class="wx-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WXI[k[0]]}</svg><b class="wx-t">${wx.temp}°</b></div>
+    <div class="wx-d">${esc(p.name)} · ${k[1]}</div><div class="wx-r"><span>${icon('up')}${deg(wx.hi)}</span><span>${icon('dn')}${deg(wx.lo)}</span>${wx.pop != null ? `<span>${icon('drop')}${wx.pop}%</span>` : ''}</div></div>`;
+}
+async function loadWx() {
+  if (wx && Date.now() - (wx.t || 0) < 25 * 60000) return;
+  if (Date.now() - wxAt < 60000 || typeof fetch !== 'function') return;
+  wxAt = Date.now();
+  try {
+    const p = WX_DEF;
+    const j = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1`)).json();
+    const c = j.current || {}, d = j.daily || {}, n = (a) => (a && a[0] != null ? Math.round(a[0]) : null);
+    wx = { t: Date.now(), temp: c.temperature_2m != null ? Math.round(c.temperature_2m) : null, code: c.weather_code, day: c.is_day !== 0, hi: n(d.temperature_2m_max), lo: n(d.temperature_2m_min), pop: n(d.precipitation_probability_max) };
+    store.set('lexio-wx', wx); paintWx();
+  } catch (e) { /* 날씨를 못 읽으면 조용히 비워 둠 */ }
+}
+function tick() {
+  const n = new Date(), c = $('#hClock'); if (!c) return;
+  c.textContent = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+  $('#hDate').textContent = n.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+  const h = n.getHours();
+  const nm = (me() || {}).name;
+  $('#hHi').textContent = (nm ? nm + ' 선생님, ' : '') + (h < 11 ? '좋은 아침이에요' : h < 17 ? '좋은 오후예요' : '오늘도 수고 많으셨어요');
+}
+setInterval(tick, 15000);
+
+function bookTile(b, opt = {}) {
+  const off = opt.off;
+  const inner = `<span class="cv"><img src="${cover(b.id)}" alt="" loading="lazy" decoding="async"><span class="ck">${icon('check')}</span></span><b>${esc(b.name)}</b>${off ? '<small>준비 중</small>' : ''}`;
+  if (opt.radio) return `<label class="bk${off ? ' off' : ''}"><input type="radio" name="guide" value="${b.id}" ${off ? 'disabled' : ''} aria-label="${esc(b.name)}">${inner}</label>`;
+  return `<button class="bk" data-book="${b.id}" aria-label="${esc(b.name)}${josaRo(b.name)} 새 수업 만들기">${inner}</button>`;
+}
+function semBooks(sem, extra) { return BOOKS.filter((b) => !!b.extra === !!extra && (b.sem === 0 || b.sem === sem)); }
+function lessonRow(item, mode) {
+  const L = item.lesson, m = L.meta, bk = bookOfItem(item);
+  const fbs = fbOf(item.id);
+  const lead = bk ? `<img class="cvs" src="${cover(bk)}" alt="">` : `<div class="subj" style="background:${SUBJECT_COLOR[m.subject] || '#0E8A6B'}">${esc(m.subject.slice(0, 1))}</div>`;
+  const tag = item.sample ? '<span class="chip">예시</span>' : '';
+  const fbChip = fbs.length ? `<span class="chip acc">별점 ${fbs[fbs.length - 1].stars}</span>` : '<span class="chip warn">피드백 전</span>';
+  const acts = mode === 'fb'
+    ? `<button class="btn sm" data-act="fb" data-id="${esc(item.id)}">${icon('star')}별점 남기기</button>`
+    : `<button class="btn sm" data-act="slide" data-id="${esc(item.id)}">${icon('slides')}슬라이드</button><button class="btn sm" data-act="sheet" data-id="${esc(item.id)}">${icon('doc')}활동지</button><button class="btn sm" data-act="fb" data-id="${esc(item.id)}">${icon('star')}피드백</button>`;
+  return `<div class="lesson">${lead}<div style="min-width:0"><h4>${esc(L.slides[0].title)}</h4><p>${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonNo)}차시</p><div class="chips">${fbChip}${tag}</div></div><div class="lesson-act">${acts}</div></div>`;
+}
+function renderHome() {
+  tick(); paintWx(); loadWx();
+  $('#homeBooks').innerHTML = semBooks(thisSem(), false).map((b) => bookTile(b)).join('');
+  const ls = getLessons().slice().reverse();
+  $('#homeRecent').innerHTML = ls.length ? ls.slice(0, 3).map((it) => lessonRow(it)).join('') : '<p class="empty">아직 만든 수업이 없어요</p>';
+  const waitFb = ls.filter((it) => !fbOf(it.id).length);
+  $('#homeFb').innerHTML = waitFb.length ? waitFb.slice(0, 3).map((it) => lessonRow(it, 'fb')).join('') : '<p class="empty">모든 수업에 피드백을 남겼어요</p>';
+  iconize($('#v-home'));
+}
+function updateBadge() {
+  const n = getLessons().filter((it) => !fbOf(it.id).length).length;
+  $('#sideCnt').hidden = !n; $('#sideCnt').textContent = n;
+  $('#tabFb .dotn').hidden = !n;
+}
+
+/* ---------- 만들기 ---------- */
+let step = 1, current = null, planDraft = null, sem = thisSem(), pickBook = null;
+function setStep(n) {
+  step = n;
+  $$('.step').forEach((s) => (s.hidden = +s.dataset.step !== n));
+  $$('#steps li').forEach((li, i) => { li.classList.toggle('done', i + 1 < n); li.classList.toggle('cur', i + 1 === n); });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+async function resetMake(bookId, unitNo) {
+  dirty = false; current = null; planDraft = null;
+  $('#classSize').value = settings.classSize; $('#memo').value = ''; $('#planFix').value = ''; $('#buildFix').value = '';
+  const b = bookById(bookId);
+  if (b && b.sem) sem = b.sem;
+  pickBook = bookId || pickBook || (api.live() ? null : 'math-2');
+  setStep(1);
+  await renderGuides();
+  if (unitNo) { $('#unitSel').value = String(unitNo); fillLessons(); }
+}
+const bookOn = (id) => !!guideOf(id); // 모든 교과서를 고를 수 있어요(지도서가 없으면 교과서 기준)
+async function renderGuides() {
+  if (api.live() && !liveGuides) { $('#guideList').innerHTML = '<p class="empty">지도서 폴더를 읽는 중이에요…</p>'; $('#guideList2').innerHTML = ''; await loadGuides(); }
+  $$('#semSeg button').forEach((x) => x.classList.toggle('on', +x.dataset.sem === sem));
+  const main = semBooks(sem, false), extra = semBooks(sem, true);
+  if (!pickBook || !bookOn(pickBook) || ![...main, ...extra].some((b) => b.id === pickBook)) {
+    const first = [...main, ...extra].find((b) => bookOn(b.id));
+    pickBook = first ? first.id : null;
+  }
+  $('#guideList').innerHTML = main.map((b) => bookTile(b, { radio: true, off: !bookOn(b.id) })).join('');
+  $('#guideList2').innerHTML = extra.map((b) => bookTile(b, { radio: true, off: !bookOn(b.id) })).join('');
+  const r = $(`#v-make input[name=guide][value="${pickBook}"]`); if (r) r.checked = true;
+  markPicked(); fillUnits();
+}
+$('#semSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sem]'); if (!b || +b.dataset.sem === sem) return;
+  sem = +b.dataset.sem; renderGuides(); dirty = true;
+});
+$('#v-make').addEventListener('change', (e) => {
+  if (e.target.name !== 'guide') return;
+  pickBook = e.target.value; markPicked(); fillUnits(); dirty = true;
+  if (window.innerWidth <= 680) $('#pickSum').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+/* :has()를 못 쓰는 브라우저도 고른 표지가 보이게 .on을 같이 붙임 */
+const markPicked = () => $$('#v-make label.bk').forEach((l) => l.classList.toggle('on', !!(l.querySelector('input') || {}).checked));
+const curGuide = () => guideOf(pickBook);
+function fillUnits() {
+  const g = curGuide(), b = bookById(pickBook);
+  $('#toPlan').disabled = !g;
+  if (!g) { $('#pickSum').innerHTML = '<div><b>교과서를 골라 주세요</b></div>'; $('#unitSel').innerHTML = ''; $('#lessonSel').innerHTML = ''; return; }
+  const state = g.fileId ? (g.ready.length ? `${icon('check')}지도서` : `${icon('book')}지도서`) : (api.live() ? `${icon('info')}지도서 없음` : '');
+  $('#pickSum').innerHTML = `<img src="${cover(b.id)}" alt=""><div style="min-width:0"><b>${esc(b.name)}</b><small class="gstate">${state}</small></div>`;
+  const units = g.units.filter((u) => !u.sem || !b.sem || u.sem === b.sem);
+  $('#unitSel').innerHTML = units.map((u) => `<option value="${u.no}">${/^\d|^[A-Z]/.test(u.name) && b.id === 'eng' ? '' : u.no + '. '}${esc(u.name)}</option>`).join('');
+  if (g.sample) $('#unitSel').value = '6';
+  fillLessons();
+}
+const curUnit = (g) => g.units.find((x) => x.no === +$('#unitSel').value) || g.units[0];
+function fillLessons() {
+  const g = curGuide(); if (!g) return;
+  const u = curUnit(g);
+  const paint = () => {
+    $('#lessonSel').innerHTML = lessonsOf(u, g).map((t, i) => `<option value="${i + 1}">${/차시$/.test(t) ? esc(t) : `${i + 1}차시 · ${esc(t)}`}</option>`).join('');
+    if (g.sample && u.no === 6 && !api.live()) $('#lessonSel').value = '5';
+  };
+  paint();
+  /* 서버: 단원 글이 준비돼 있고 차시 목록이 아직 없으면 지도서에서 찾아 와요(한 번 찾으면 기억) */
+  if (api.live() && g.fileId && g.ready.indexOf(u.no) >= 0 && !(g.lessons[u.no] && g.lessons[u.no].length) && !u.lessons) {
+    $('#lessonSel').innerHTML = '<option>차시를 찾는 중…</option>';
+    api.call('unitLessons', { fileId: g.fileId, no: u.no, unitName: u.name }).then((d) => {
+      if (d && d.lessons) g.lessons[u.no] = d.lessons;
+      if (curGuide() === g && curUnit(g) === u) paint();
+    }).catch(() => paint());
+  }
+}
+const isSamplePick = () => { const g = curGuide(); return !!(g && g.sample && +$('#unitSel').value === 6 && +$('#lessonSel').value === 5); };
+$('#unitSel').addEventListener('change', () => { fillLessons(); dirty = true; });
+$('#lessonSel').addEventListener('change', () => { dirty = true; });
+['#memo', '#classSize'].forEach((s) => $(s).addEventListener('input', () => (dirty = true)));
+$$('[data-back]').forEach((b) => b.addEventListener('click', () => setStep(+b.dataset.back)));
+
+function request() {
+  const g = curGuide(), u = curUnit(g);
+  return { book: pickBook, guideId: g.id, guideFileId: g.fileId || '', unitNo: u.no, subject: g.subject, unit: `${u.no}. ${u.name}`, lessonNo: +$('#lessonSel').value,
+    lessonTitle: lessonsOf(u, g)[+$('#lessonSel').value - 1], classSize: Math.max(1, Math.min(40, +$('#classSize').value || 18)),
+    minutes: +$('#minutes').value, memo: $('#memo').value.trim() };
+}
+
+/* ---------- 템플릿 (사진으로 올린 PPT 템플릿 → 색·배치 테마) ----------
+   기본 템플릿은 앱에 들어 있고, 선생님이 사진을 올리면 한 번 분석해 테마로 저장해요(서버: AI(Claude 또는 Gemini)가 분석, 시험 모드: 이 기기에서 색만 뽑음).
+   캐릭터 그림은 사진에서 깔끔히 오리기 어려워서 따로 올려요. */
+const BUILTIN_TPL = [
+  { id: 'earth', name: '지구 지킴이', thumb: 'templates/earth-cover.jpg', builtin: true,
+    theme: { bg: '#EFEFEF', surface: '#FFFFFF', ink: '#214832', band: '#214832', bandText: '#FFFFFF', point: '#35A967', accent: '#FD8E6A', frame: true, frameColor: '#214832', sparkles: true, titleStyle: 'band', radius: 36 } },
+];
+let userTpls = store.get('lexio-templates', []), tplChars = store.get('lexio-tpl-chars', {}), tplLoaded = false;
+let pickTpl = store.get('lexio-tpl-pick', 'earth');
+const allTemplates = () => BUILTIN_TPL.concat(userTpls);
+const tplById = (id) => allTemplates().find((t) => t.id === id) || null;
+function currentTheme() {
+  const t = tplById(pickTpl); if (!t || !t.theme) return null;
+  const th = Object.assign({}, t.theme);
+  if (tplChars[t.id]) th.character = tplChars[t.id];
+  return th;
+}
+async function loadTemplates() {
+  if (!api.live() || tplLoaded) return;
+  tplLoaded = true;
+  try {
+    const d = await api.call('listTemplates');
+    userTpls = (d.templates || []).map((t) => ({ id: t.id, name: t.name, thumb: t.thumb || t.src, hasFull: !!t.hasFull, theme: t.theme, server: true }));
+    tplChars = Object.assign({}, tplChars, d.characters || {});
+    renderTemplates();
+  } catch (e) { tplLoaded = false; }
+}
+/* 예전(v1.4.0까지)에 올린 템플릿의 흐린 썸네일을, 저장해 둔 큰 그림으로 다시 선명하게 만들어요 (이 브라우저에 저장된 시험 모드) */
+let thumbFixed = false;
+async function refreshOldThumbs() {
+  if (thumbFixed || api.live()) return; thumbFixed = true;
+  let changed = false;
+  for (const t of userTpls) {
+    if (t.builtin || t.q2) continue;
+    const full = t.full || (t.hasFull ? await idb.get('tpl-' + t.id) : null);
+    if (!full) continue;
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = full; });
+      const W = img.naturalWidth, H = img.naturalHeight, tw = 960, th = 540;
+      const c = W / H >= 16 / 9 ? stepScale(img, (W - H * 16 / 9) / 2, 0, H * 16 / 9, H, tw, th) : stepScale(img, 0, 0, W, W * 9 / 16, tw, th);
+      t.thumb = c.toDataURL('image/jpeg', 0.9); t.q2 = true; changed = true;
+    } catch (e) { /* 그대로 둬요 */ }
+  }
+  if (changed) { saveLocalTpls(); renderTemplates(); }
+}
+function renderTemplates() {
+  const box = $('#tplList'); if (!box) return;
+  if (api.live() && !tplLoaded) loadTemplates();
+  if (!api.live() && !thumbFixed) setTimeout(refreshOldThumbs, 300);
+  if (pickTpl && !tplById(pickTpl)) pickTpl = '';
+  const tile = (t) => `<div class="tpl${pickTpl === t.id ? ' on' : ''}" role="radio" tabindex="0" aria-checked="${pickTpl === t.id}" data-tpl="${esc(t.id)}" title="${esc(t.name)}" aria-label="${esc(t.name)}">
+      <img src="${esc(t.thumb)}" alt="" loading="lazy">${t.builtin ? '' : `<button type="button" class="del" data-del="${esc(t.id)}" aria-label="${esc(t.name)} 지우기">${icon('trash')}</button>`}<button type="button" class="vw" data-view="${esc(t.id)}" title="크게 보기" aria-label="${esc(t.name)} 크게 보기">${icon('zoom')}</button></div>`;
+  box.innerHTML = `<div class="tpl none${!pickTpl ? ' on' : ''}" role="radio" tabindex="0" aria-checked="${!pickTpl}" data-tpl="" title="흰 바탕" aria-label="템플릿 없이 흰 바탕">${icon('slides')}</div>`
+    + allTemplates().map(tile).join('')
+    + `<button type="button" class="tpl add" id="tplAdd" title="템플릿 사진 올리기" aria-label="템플릿 사진 올리기">${icon('upload')}</button>`
+    + charTile(tplById(pickTpl));
+}
+/* 캐릭터 칸: 템플릿 칸과 같은 모양·크기로 같은 줄에 (템플릿을 고른 때만) */
+function charTile(t) {
+  if (!t) return '';
+  return tplChars[t.id]
+    ? `<div class="tpl chr" title="캐릭터"><img src="${esc(tplChars[t.id])}" alt="캐릭터"><button type="button" class="del" data-chdel aria-label="캐릭터 그림 지우기">${icon('trash')}</button></div>`
+    : `<button type="button" class="tpl add" id="charAdd" title="캐릭터 그림 올리기" aria-label="캐릭터 그림 올리기">${icon('user')}</button>`;
+}
+function chooseTpl(id) { pickTpl = id; store.set('lexio-tpl-pick', id); renderTemplates(); dirty = true; }
+$('#v-make').addEventListener('click', async (e) => {
+  const del = e.target.closest('[data-del]');
+  if (del) { e.stopPropagation(); return removeTpl(del.dataset.del); }
+  const vw = e.target.closest('[data-view]');
+  if (vw) { e.stopPropagation(); return openTplView(vw.dataset.view); }
+  if (e.target.closest('[data-chdel]')) return setChar(pickTpl, '');
+  if (e.target.closest('#tplAdd')) return $('#tplFile').click();
+  if (e.target.closest('#charAdd')) return $('#charFile').click();
+  const t = e.target.closest('[data-tpl]'); if (t) chooseTpl(t.dataset.tpl);
+});
+$('#v-make').addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('button')) return; // 칸 안의 지우기·크게 보기 단추는 그대로
+  const t = e.target.closest && e.target.closest('[data-tpl]');
+  if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); chooseTpl(t.dataset.tpl); }
+});
+/* 올린 템플릿 사진 두 가지: 칸에 보이는 16:9 썸네일(맨 위 표지 부분), 크게 보기용 전체 그림(가로 1200px까지) */
+/* 사진을 선명하게 줄이기: 한 번에 크게 줄이면 계단·흐림이 생겨서 반씩 여러 번 줄여요 */
+function stepScale(src, sx, sy, sw, sh, tw, th) {
+  let cur = src, cx = sx, cy = sy, cw = sw, ch = sh;
+  while (cw / 2 >= tw && ch / 2 >= th) {
+    const c = document.createElement('canvas'); c.width = Math.round(cw / 2); c.height = Math.round(ch / 2);
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(cur, cx, cy, cw, ch, 0, 0, c.width, c.height);
+    cur = c; cx = 0; cy = 0; cw = c.width; ch = c.height;
+  }
+  const out = document.createElement('canvas'); out.width = tw; out.height = th;
+  const g = out.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, tw, th);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(cur, cx, cy, cw, ch, 0, 0, tw, th);
+  return out;
+}
+function tplPictures(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+      // 크게 보기: 전자칠판(가로 1920)에서도 선명하게
+      const k = Math.min(1, 1920 / W, 8000 / H);
+      const full = stepScale(img, 0, 0, W, H, Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))).toDataURL('image/jpeg', 0.88);
+      // 썸네일: 화면 화소(레티나 2배)에 맞춰 960×540, 가로를 꽉 채우고 위쪽부터 16:9만큼 (가로로 더 긴 사진이면 높이를 채우고 가운데)
+      const tw = Math.min(960, Math.max(640, Math.round(480 * Math.max(2, window.devicePixelRatio || 1)))), th = Math.round(tw * 9 / 16);
+      const t = W / H >= 16 / 9 ? stepScale(img, (W - H * 16 / 9) / 2, 0, H * 16 / 9, H, tw, th) : stepScale(img, 0, 0, W, W * 9 / 16, tw, th);
+      URL.revokeObjectURL(url);
+      res({ thumb: t.toDataURL('image/jpeg', 0.9), full });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('사진을 열지 못했어요')); };
+    img.src = url;
+  });
+}
+/* 시험 모드의 큰 그림은 브라우저 저장 공간(IndexedDB)에 (localStorage는 작아서) */
+const idb = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    try { const r = indexedDB.open('lexio', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); }
+  }));
+  const run = (mode, fn) => open().then((db) => new Promise((res, rej) => { const tx = db.transaction('kv', mode), q = fn(tx.objectStore('kv')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); }));
+  return {
+    set: (k, v) => run('readwrite', (st) => st.put(v, k)).then(() => true, () => false),
+    get: (k) => run('readonly', (st) => st.get(k)).catch(() => null),
+    del: (k) => run('readwrite', (st) => st.delete(k)).catch(() => null),
+  };
+})();
+const saveLocalTpls = () => store.set('lexio-templates', userTpls.map((t) => { const o = Object.assign({}, t); delete o.full; return o; }));
+
+/* 템플릿 크게 보기: 고르기(칸 누르기)와 따로, 돋보기 단추로 열어요 */
+let tvId = '';
+async function openTplView(id) {
+  const t = tplById(id); if (!t) return;
+  tvId = id;
+  $('#tvName').textContent = t.name;
+  const img = $('#tvImg'); img.src = t.full || t.thumb; img.alt = t.name + ' 전체 모습';
+  $('#tvBody').scrollTop = 0;
+  const use = $('#tvUse'), on = pickTpl === id;
+  use.disabled = on; use.innerHTML = icon('check') + (on ? '쓰는 중' : '이 템플릿 쓰기');
+  openModal('#tplView');
+  if (!t.full && t.hasFull) {
+    try {
+      const src = t.server ? (await api.call('getTemplate', { id })).src : await idb.get('tpl-' + id);
+      if (src) { t.full = src; if (tvId === id) img.src = src; }
+    } catch (e) { /* 썸네일로 둬요 */ }
+  }
+}
+$('#tvUse').addEventListener('click', () => { if (tvId) chooseTpl(tvId); closeModals(); toast('템플릿을 골랐어요'); });
+
+/* 사진 파일 → 줄인 그림 (png는 투명도 유지) */
+function shrink(file, max, type, q) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const g = c.getContext('2d');
+      if (type === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+      g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      res({ src: c.toDataURL(type, q), canvas: c });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('사진을 열지 못했어요')); };
+    img.src = url;
+  });
+}
+/* 시험 모드: 이 기기에서 색만 뽑아 테마로 (바탕 = 가장 많은 밝은 색, 글자·띠 = 가장 많은 진한 색, 포인트·보조 = 가장 많은 선명한 색 두 가지) */
+function localTheme(canvas) {
+  const w = 96, h = Math.max(1, Math.round(canvas.height * 96 / canvas.width)), c = document.createElement('canvas');
+  c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(canvas, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, light = {}, dark = {}, vivid = {};
+  const hex = (r, gg, b) => '#' + [r, gg, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const add = (o, k, r, gg, b) => { const x = o[k] || (o[k] = { n: 0, r: 0, g: 0, b: 0 }); x.n++; x.r += r; x.g += gg; x.b += b; };
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], gg = d[i + 1], b = d[i + 2]; if (d[i + 3] < 200) continue;
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 510, sat = mx === mn ? 0 : (mx - mn) / (255 - Math.abs(mx + mn - 255));
+    let hue = 0;
+    if (mx !== mn) { hue = mx === r ? ((gg - b) / (mx - mn)) % 6 : mx === gg ? (b - r) / (mx - mn) + 2 : (r - gg) / (mx - mn) + 4; hue = (hue * 60 + 360) % 360; }
+    if (l > 0.82 && sat < 0.35) add(light, (r >> 4) + '-' + (gg >> 4) + '-' + (b >> 4), r, gg, b);
+    else if (l < 0.33) add(dark, (r >> 5) + '-' + (gg >> 5) + '-' + (b >> 5), r, gg, b);
+    else if (sat > 0.35) add(vivid, String(Math.round(hue / 24)), r, gg, b);
+  }
+  const top = (o) => Object.values(o).sort((a, b) => b.n - a.n).map((x) => hex(x.r / x.n, x.g / x.n, x.b / x.n));
+  const v = Object.entries(vivid).sort((a, b) => b[1].n - a[1].n), L = top(light), D = top(dark);
+  const pv = v[0] ? hex(v[0][1].r / v[0][1].n, v[0][1].g / v[0][1].n, v[0][1].b / v[0][1].n) : '#0E8A6B';
+  const far = v.find((x) => Math.abs(+x[0] - +(v[0] || [0])[0]) >= 2 && Math.abs(+x[0] - +(v[0] || [0])[0]) <= 13);
+  const ac = far ? hex(far[1].r / far[1].n, far[1].g / far[1].n, far[1].b / far[1].n) : pv;
+  const ink = D[0] || '#191F28';
+  return { bg: L[0] || '#FFFFFF', surface: '#FFFFFF', ink, band: ink, bandText: '#FFFFFF', point: pv, accent: ac, frame: false, frameColor: ink, sparkles: false, titleStyle: 'band', radius: 32 };
+}
+$('#tplFile').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []).slice(0, 12); e.target.value = '';
+  for (const f of files) {
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast('사진 파일(png·jpg·webp)만 올릴 수 있어요'); continue; }
+    try {
+      toast('템플릿을 살펴보는 중이에요');
+      const big = await shrink(f, 1280, 'image/jpeg', 0.85);
+      const name = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 30) || '내 템플릿';
+      let t;
+      const pic = await tplPictures(f);
+      if (api.live()) {
+        const theme = await api.call('analyzeTemplate', { src: big.src });
+        const d = await api.call('saveTemplate', { src: pic.full, thumb: pic.thumb, name: theme.name || name, theme });
+        t = { id: d.id, name: theme.name || name, thumb: pic.thumb, full: pic.full, hasFull: true, theme, server: true, q2: true };
+      } else {
+        t = { id: 'u' + Date.now().toString(36), name, thumb: pic.thumb, theme: localTheme(big.canvas), q2: true };
+        t.hasFull = await idb.set('tpl-' + t.id, pic.full);
+        if (t.hasFull) t.full = pic.full;
+      }
+      userTpls = userTpls.concat([t]);
+      if (!api.live()) saveLocalTpls();
+      chooseTpl(t.id); toast(`'${t.name}' 템플릿을 넣었어요`);
+    } catch (err) { toast('템플릿을 넣지 못했어요. ' + err.message); }
+  }
+});
+async function removeTpl(id) {
+  const t = tplById(id); if (!t || t.builtin) return;
+  try {
+    if (t.server) await api.call('deleteTemplate', { id });
+    userTpls = userTpls.filter((x) => x.id !== id);
+    if (!api.live()) { saveLocalTpls(); idb.del('tpl-' + id); }
+    if (tplChars[id]) { delete tplChars[id]; store.set('lexio-tpl-chars', tplChars); }
+    if (pickTpl === id) pickTpl = '';
+    store.set('lexio-tpl-pick', pickTpl); renderTemplates();
+  } catch (e) { toast('지우지 못했어요. ' + e.message); }
+}
+async function setChar(id, src) {
+  if (!id) return;
+  try {
+    if (api.live()) await api.call(src ? 'saveCharacter' : 'deleteCharacter', { templateId: id, src });
+    if (src) tplChars[id] = src; else delete tplChars[id];
+    store.set('lexio-tpl-chars', tplChars); renderTemplates(); dirty = true;
+  } catch (e) { toast('캐릭터를 저장하지 못했어요. ' + e.message); }
+}
+$('#charFile').addEventListener('change', async (e) => {
+  const f = (e.target.files || [])[0]; e.target.value = '';
+  if (!f) return;
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast('사진 파일(png·jpg·webp)만 올릴 수 있어요'); return; }
+  try {
+    let s = (await shrink(f, 520, 'image/png')).src;
+    if (s.length > 600000) s = (await shrink(f, 520, 'image/webp', 0.86)).src;
+    await setChar(pickTpl, s);
+  } catch (err) { toast(err.message); }
+});
+
+/* ---------- 지도서 글 준비 (설정 · PC) ----------
+   합본 PDF는 커서 서버가 통째로 못 읽어요. PC에서 PDF를 한 번 골라 주면 단원 쪽만 글로 뽑아 서버(드라이브 '_텍스트' 폴더)에 보내 둬요.
+   PDF 파일 전체를 올리지 않고, 필요한 쪽만 조금씩 읽어요. */
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+function fillPrep() {
+  const sel = $('#prepGuide'); if (!sel) return;
+  const gs = (liveGuides || []).filter((g) => g.units && g.units.length && g.units[0].start);
+  $('#prepBox').hidden = !api.live();
+  sel.innerHTML = gs.length ? gs.map((g) => `<option value="${esc(g.fileId)}">${esc(g.title)} · ${g.ready.length}/${g.units.length}단원</option>`).join('') : '<option value="">지도서 목록을 읽는 중…</option>';
+}
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js';
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; res(window.pdfjsLib); };
+    sc.onerror = () => rej(new Error('PDF 읽기 도구를 불러오지 못했어요'));
+    document.head.appendChild(sc);
+  });
+}
+async function prepGuide(file) {
+  const g = (liveGuides || []).find((x) => x.fileId === $('#prepGuide').value);
+  const st = $('#prepState');
+  if (!g) { st.textContent = '지도서를 먼저 골라 주세요'; return; }
+  if (Math.abs(file.size / 1048576 - (g.sizeMB || 0)) > 1) { st.textContent = `고른 PDF가 '${g.title}'와 크기가 달라요. 같은 파일인지 확인해 주세요`; return; }
+  const lib = await loadPdfJs();
+  class Range extends lib.PDFDataRangeTransport {
+    requestDataRange(b, e) { file.slice(b, e).arrayBuffer().then((buf) => this.onDataRange(b, new Uint8Array(buf))); }
+  }
+  const first = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
+  const doc = await lib.getDocument({ range: new Range(file.size, first), length: file.size, disableAutoFetch: true, disableStream: true }).promise;
+  let done = 0;
+  for (const u of g.units) {
+    if (!u.start) continue;
+    const parts = [];
+    for (let p = u.start; p < u.start + u.pages && p <= doc.numPages; p++) {
+      st.textContent = `${u.name} 읽는 중 · ${p - u.start + 1}/${u.pages}쪽`;
+      const tc = await (await doc.getPage(p)).getTextContent();
+      parts.push(`[p.${p}]\n` + tc.items.map((it) => it.str + (it.hasEOL ? '\n' : '')).join(''));
+    }
+    const text = parts.join('\n');
+    if (text.replace(/\[p\.\d+\]|\s/g, '').length < 50) { st.textContent = `${u.name}: 글자를 찾지 못했어요(스캔한 PDF일 수 있어요)`; continue; }
+    await api.call('saveGuideText', { fileId: g.fileId, no: u.no, text });
+    if (g.ready.indexOf(u.no) < 0) g.ready.push(u.no);
+    delete g.lessons[u.no]; done++;
+  }
+  st.textContent = `${done}개 단원 글을 준비했어요`;
+  fillPrep(); $('#prepGuide').value = g.fileId;
+}
+$('#prepPick').addEventListener('click', () => $('#prepFile').click());
+$('#prepFile').addEventListener('change', async (e) => {
+  const f = (e.target.files || [])[0]; e.target.value = '';
+  if (!f) return;
+  $('#prepPick').disabled = true;
+  try { await prepGuide(f); } catch (err) { $('#prepState').textContent = '준비하지 못했어요. ' + err.message; }
+  $('#prepPick').disabled = false;
+});
+
+/* ---------- 이름 폭 맞춤: '수업 슬라이드 빌더'를 'lexio365' 글자 폭과 같게 ---------- */
+function fitBrand() {
+  $$('.bw').forEach((bw) => {
+    const n = $('.bw-n', bw), sb = $('.bw-s', bw); if (!n || !sb) return;
+    sb.style.fontSize = ''; sb.style.letterSpacing = '';
+    const W = n.getBoundingClientRect().width, S = sb.getBoundingClientRect().width;
+    if (!W || !S) return;
+    const fs = parseFloat(getComputedStyle(sb).fontSize);
+    const want = fs * W / S, min = 9.5;
+    sb.style.fontSize = Math.max(min, want).toFixed(2) + 'px';
+    const S2 = sb.getBoundingClientRect().width, gap = W - S2, chars = sb.textContent.length;
+    if (Math.abs(gap) > 0.5 && chars > 1) sb.style.letterSpacing = (gap / (chars - 1)).toFixed(2) + 'px';
+  });
+}
+let fitT;
+window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitBrand, 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBrand);
+
+/* 1 → 2 수업안 */
+let reqBook = null;
+async function makePlan(fix) {
+  if (!curGuide()) { toast('교과서를 먼저 골라 주세요'); return; }
+  const btns = ['#toPlan', '#rePlan'].map((s) => $(s));
+  btns.forEach((b) => (b.disabled = true));
+  try {
+    const req = request();
+    if (api.live()) {
+      planDraft = await api.call('planLesson', Object.assign(req, { fix: fix || '' }));
+      reqBook = req.book;
+      cleanPicks(planDraft); // 1.5.6: 타이머 같은 진행용 도구는 추천에서 빼요
+    } else {
+      await wait(700);
+      planDraft = clone(window.LEXIO_SAMPLE);
+      planDraft.meta.classSize = req.classSize;
+      reqBook = 'math-2'; // 시험 모드는 늘 수학 6-2 예시
+      if (fix) planDraft.plan.fixNote = fix;
+      if (!isSamplePick() && !fix) toast('시험 모드에서는 예시 수업으로 보여 드려요. 서버를 연결하면 고른 차시로 만들어요');
+    }
+    renderPlan(); setStep(2); dirty = true;
+    if (fix) toast(api.live() ? '고칠 점을 넣어 다시 짰어요' : '시험 모드라 같은 예시를 보여 드려요');
+  } catch (e) { toast('수업안을 짜지 못했어요. ' + e.message); }
+  btns.forEach((b) => (b.disabled = false));
+}
+$('#toPlan').addEventListener('click', () => makePlan());
+$('#rePlan').addEventListener('click', () => makePlan($('#planFix').value.trim() || '다시 짜 주세요'));
+
+const STEP_COLOR = { 도입: '#3CC79D', 전개: '#0E8A6B', 정리: '#0B5F4B' };
+const TYPE_NAME = { cover: '표지', hook: '생각 열기', sort: '끌어서 나누기', parts3d: '돌려 보기', concept: '개념 정리', revolve: '돌려 만들기', quiz: '퀴즈', activity: '활동', cases: '생활 속 사례' };
+function renderPlan() {
+  const L = planDraft, m = L.meta, p = L.plan, b = bookById(reqBook);
+  if (!Array.isArray(p.toolPicks)) {
+    const inSlides = L.slides.filter((s) => s.type === 'tool').map((s) => s.tool);
+    p.toolPicks = inSlides.length ? inSlides : TL.recommend(m);
+  }
+  p.toolPicks = p.toolPicks.filter((id, i, a) => TL.isTool(id) && a.indexOf(id) === i).slice(0, MAX_PICKS);
+  if (!Array.isArray(p.toolRec)) p.toolRec = p.toolPicks.slice();
+  applyToolPicks(L);
+  $('#planHead').innerHTML = `<div class="pick-sum">${b ? `<img src="${cover(b.id)}" alt="">` : ''}<div style="min-width:0"><span class="lbl">${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonNo)}차시</span><b style="font-size:1.2rem">${esc(m.lessonTitle)}</b></div></div>
+    <div class="plan-meta"><div class="kv"><span>학습 목표</span><b>${esc(m.goal)}</b></div><div class="kv"><span>성취기준</span><b>${esc(m.standard)}</b></div><div class="kv"><span>쪽수</span><b>${esc(m.pages)}</b></div></div>`;
+  const total = p.flow.reduce((a, f) => a + f.min, 0);
+  $('#flowBar').innerHTML = p.flow.map((f) => `<div style="flex:${f.min};background:${STEP_COLOR[f.step] || '#0E8A6B'}" title="${esc(f.step)} ${f.min}분">${f.min >= 8 ? esc(f.step) + ' ' : ''}${f.min}분</div>`).join('');
+  $('#flowRows').innerHTML = p.flow.map((f) => `<li><b>${esc(f.step)} ${f.min}분</b><span>${esc(f.what)} <span class="muted small">(${esc(f.slides)}장)</span></span></li>`).join('') + `<li><b>합계</b><span>${total}분</span></li>`;
+  $('#slideCount').textContent = `${L.slides.length}장`;
+  $('#slideEdit').innerHTML = L.slides.map((s, i) => `<li><span class="n">${i + 1}</span><span class="t">${esc(s.type === 'tool' ? TL.toolName(s.tool) : TYPE_NAME[s.type] || s.type)}</span>
+    <input class="inp" type="text" data-i="${i}" value="${esc(s.title || s.label || '')}" aria-label="${i + 1}장 제목"></li>`).join('');
+  $$('#slideEdit input').forEach((inp) => inp.addEventListener('input', () => {
+    const s = planDraft.slides[+inp.dataset.i], v = inp.value.trim();
+    if (!v) return;
+    if (s.type === 'quiz') s.label = v; else { s.title = v; s.hl = pickHl(v); }
+  }));
+  $('#planQs').innerHTML = p.questions.map((q) => `<li>${esc(q)}</li>`).join('');
+  renderPicks();
+  $('#planTools').innerHTML = (p.tools || []).map((t) => `<span class="chip">${esc(t)}</span>`).join('');
+  $('#planMats').innerHTML = p.materials.map((x) => `<li>${esc(x.slide)}장 ${esc(x.kind)}: ${esc(x.why)}</li>`).join('');
+}
+function pickHl(t) {
+  const words = ['어떻게', '무엇이', '무엇을', '무엇', '어디에', '어디', '어떤', '얼마나', '몇', '왜', '누가', '언제'];
+  return words.find((w) => t.indexOf(w) >= 0) || '';
+}
+
+/* ---------- 도구함 · 추천 도구 ----------
+   수업안에는 차시에 맞는 추천 도구가 먼저 들어가고(서버: AI(Claude 또는 Gemini)가 고름, 없으면 단원 이름으로 고름),
+   선생님이 도구함에서 바꾸면 그 도구가 슬라이드에 그대로 들어가요. */
+const TL = window.LexioTools, MAX_PICKS = 4;
+/* 서버(AI)가 추천한 도구 중 진행용(타이머·발표자 뽑기·점수판·모둠 나누기·돌림판)과 과목에 안 맞는 것은 빼요 (1.5.6) */
+function cleanPicks(L) {
+  const p = L && L.plan; if (!p || !Array.isArray(p.toolPicks)) return;
+  const subj = (L.meta && L.meta.subject) || '';
+  const fits = (id) => { const c = TL.CATALOG.find((x) => x.tool === id); return !c || !subj || c.subj.some((x) => x === '공통' || subj.indexOf(x) >= 0 || x.indexOf(subj) >= 0); };
+  p.toolPicks = p.toolPicks.filter((id) => TL.PROC.indexOf(id) < 0 && fits(id));
+}
+function applyToolPicks(L) {
+  const picks = ((L.plan && L.plan.toolPicks) || []).filter(TL.isTool);
+  L.slides = L.slides.filter((s) => s.type !== 'tool' || picks.indexOf(s.tool) >= 0);
+  const have = L.slides.filter((s) => s.type === 'tool').map((s) => s.tool);
+  let at = L.slides.findIndex((s, i) => i > 0 && (s.type === 'quiz' || s.type === 'activity' || s.type === 'cases'));
+  if (at < 0) at = L.slides.length;
+  picks.filter((id) => have.indexOf(id) < 0).forEach((id, k) => L.slides.splice(at + k, 0, TL.demoSlide(id, L.meta)));
+}
+const tlStar = () => `<i class="tl-rec" title="추천" aria-label="추천">${icon('star')}</i>`;
+function tlTile(x, mode, picks, rec) {
+  const face = `<span class="tl-ic">${TL.toolIcon(x.tool)}</span><b>${esc(x.name)}</b>`;
+  if (x.soon) return `<div class="tl soon" aria-disabled="true" title="${esc(x.name)} · 준비 중">${face}</div>`;
+  if (mode === 'try') return `<button type="button" class="tl" data-try="${esc(x.tool)}" title="${esc(x.name)} 써 보기">${face}</button>`;
+  const on = picks.indexOf(x.tool) >= 0;
+  return `<div class="tl${on ? ' on' : ''}" role="checkbox" tabindex="0" aria-checked="${on}" data-pick="${esc(x.tool)}" title="${esc(x.name)}">${face}${rec.indexOf(x.tool) >= 0 ? tlStar() : ''}<button type="button" class="tl-try" data-try="${esc(x.tool)}" title="써 보기" aria-label="${esc(x.name)} 써 보기">${icon('play')}</button></div>`;
+}
+const subjSeg = (cur) => ['전체'].concat(TL.SUBJECTS).map((x) => `<button type="button" data-subj="${x}" class="${x === cur ? 'on' : ''}">${x}</button>`).join('');
+function toolBoard(mode, subj, picks, rec) {
+  const fit = (x) => subj === '전체' || x.subj.indexOf(subj) >= 0;
+  const ready = TL.CATALOG.filter(fit).sort((a, b) => (rec.indexOf(b.tool) >= 0) - (rec.indexOf(a.tool) >= 0));
+  const soon = TL.LATER_LIST.filter(fit);
+  return (ready.length ? `<div class="tls">${ready.map((x) => tlTile(x, mode, picks, rec)).join('')}</div>` : '')
+    + (soon.length ? `<div class="sec-t soon-t">${icon('clock')}준비 중 <span class="chip">${soon.length}</span></div><div class="tls">${soon.map((x) => tlTile(x)).join('')}</div>` : '');
+}
+/* 도구함 화면: 눌러서 바로 써 보기 */
+let tlSubj = '전체';
+function renderToolsView() { $('#toolSubj').innerHTML = subjSeg(tlSubj); $('#toolBoard').innerHTML = toolBoard('try', tlSubj, [], []); }
+$('#toolSubj').addEventListener('click', (e) => { const b = e.target.closest('[data-subj]'); if (b) { tlSubj = b.dataset.subj; renderToolsView(); } });
+$('#toolBoard').addEventListener('click', (e) => { const t = e.target.closest('[data-try]'); if (t) tryTool(t.dataset.try); });
+function tryTool(id) {
+  if (!TL.isTool(id)) return;
+  const L = clone(window.LEXIO_SAMPLE);
+  L.id = 'try-' + id; L.slides = [TL.demoSlide(id, view === 'make' && planDraft ? planDraft.meta : null)];
+  L.meta.theme = null; L.meta.tryOnly = true; L.meta.lessonTitle = TL.toolName(id) + ' 써 보기';
+  openFull('slide', L);
+}
+/* 수업안의 도구 칸 */
+function renderPicks() {
+  const p = planDraft.plan;
+  $('#planPicks').innerHTML = p.toolPicks.map((id) => `<div class="tl sm on" data-try="${esc(id)}" role="button" tabindex="0" title="${esc(TL.toolName(id))} 써 보기"><span class="tl-ic">${TL.toolIcon(id)}</span><b>${esc(TL.toolName(id))}</b>${(p.toolRec || []).indexOf(id) >= 0 ? tlStar() : ''}<button type="button" class="tl-x" data-unpick="${esc(id)}" title="빼기" aria-label="${esc(TL.toolName(id))} 빼기">${icon('x')}</button></div>`).join('')
+    + `<button type="button" class="tl sm add" id="openToolBox" title="도구함에서 고르기" aria-label="도구함에서 고르기"><span class="tl-ic">${icon('tool')}</span></button>`;
+}
+function setPicks(list) {
+  planDraft.plan.toolPicks = list.filter(TL.isTool).slice(0, MAX_PICKS);
+  applyToolPicks(planDraft); renderPlan(); dirty = true;
+}
+$('#planPicks').addEventListener('click', (e) => {
+  const x = e.target.closest('[data-unpick]');
+  if (x) { e.stopPropagation(); return setPicks(planDraft.plan.toolPicks.filter((id) => id !== x.dataset.unpick)); }
+  if (e.target.closest('#openToolBox')) return openToolBox();
+  const t = e.target.closest('[data-try]'); if (t) tryTool(t.dataset.try);
+});
+$('#planPicks').addEventListener('keydown', (e) => {
+  if (e.target.closest('button')) return;
+  const t = e.target.closest('[data-try]');
+  if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tryTool(t.dataset.try); }
+});
+/* 도구함 고르기 창 */
+let tmPicks = [], tmSubj = '전체';
+function openToolBox() {
+  tmPicks = planDraft.plan.toolPicks.slice();
+  const sj = planDraft.meta && planDraft.meta.subject; tmSubj = TL.SUBJECTS.indexOf(sj) >= 0 ? sj : '전체';
+  renderToolBox(); openModal('#toolModal');
+}
+function renderToolBox() {
+  $('#tmSubj').innerHTML = subjSeg(tmSubj);
+  $('#tmBoard').innerHTML = toolBoard('pick', tmSubj, tmPicks, planDraft.plan.toolRec || []);
+  $('#tmCount').textContent = `${tmPicks.length} / ${MAX_PICKS}`;
+}
+$('#tmSubj').addEventListener('click', (e) => { const b = e.target.closest('[data-subj]'); if (b) { tmSubj = b.dataset.subj; renderToolBox(); } });
+function togglePick(id) {
+  const i = tmPicks.indexOf(id);
+  if (i >= 0) tmPicks.splice(i, 1);
+  else if (tmPicks.length >= MAX_PICKS) return toast(`도구는 ${MAX_PICKS}개까지 고를 수 있어요`);
+  else tmPicks.push(id);
+  renderToolBox();
+}
+$('#tmBoard').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-try]'); if (t) { e.stopPropagation(); return tryTool(t.dataset.try); }
+  const p = e.target.closest('[data-pick]'); if (p) togglePick(p.dataset.pick);
+});
+$('#tmBoard').addEventListener('keydown', (e) => {
+  if (e.target.closest('button')) return;
+  const p = e.target.closest('[data-pick]');
+  if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); togglePick(p.dataset.pick); }
+});
+$('#tmDone').addEventListener('click', () => { closeModals(); setPicks(tmPicks); });
+
+/* 2 → 3 → 4 만들기 */
+const BUILD_STEPS = ['지도서 해당 쪽 읽기', '수업안대로 흐름 맞추기', '그림·사진 고르기', '슬라이드 만들기', '활동지 만들기', '자동 검수'];
+async function build(fix) {
+  setStep(3);
+  $('#buildLead').textContent = fix ? '고칠 점을 넣어 다시 만들고 있어요' : '수업 자료를 만들고 있어요';
+  $('#progList').innerHTML = BUILD_STEPS.map((t) => `<li><span class="dot">${icon('check')}</span>${esc(t)}</li>`).join('');
+  const lis = $$('#progList li'), bar = $('#progBar');
+  const mark = (i) => { lis.forEach((li, k) => { li.classList.toggle('ok', k < i); li.classList.toggle('now', k === i); }); bar.style.width = Math.round((i / lis.length) * 100) + '%'; };
+  try {
+    let L;
+    if (api.live()) {
+      mark(0);
+      const base = await api.call('buildLesson', { part: 'slides', plan: planDraft, fix: fix || '' });
+      mark(4);
+      const ws = await api.call('buildLesson', { part: 'worksheet', plan: planDraft, lesson: base, fix: fix || '' });
+      base.worksheet = ws.worksheet || ws; L = base;
+      L.plan = Object.assign({}, planDraft.plan, L.plan || {}, { toolPicks: planDraft.plan.toolPicks, toolRec: planDraft.plan.toolRec });
+      applyToolPicks(L); // 선생님이 고른 도구가 빠졌으면 넣고, 빼신 도구는 빼요
+      mark(2); await fillPhotos(L);
+    } else {
+      for (let i = 0; i < lis.length; i++) { mark(i); await wait(i === 3 ? 900 : 520); }
+      L = clone(planDraft);
+    }
+    L.meta.theme = currentTheme();
+    mark(lis.length);
+    current = L; await wait(300);
+    renderResult(); setStep(4);
+  } catch (e) { toast('만들지 못했어요. ' + e.message); setStep(2); }
+}
+$('#toBuild').addEventListener('click', () => build());
+$('#reBuild').addEventListener('click', () => {
+  const fix = $('#buildFix').value.trim();
+  if (!fix) { toast('고칠 점을 먼저 적어 주세요'); $('#buildFix').focus(); return; }
+  if (!api.live()) toast('시험 모드라 같은 예시로 다시 보여 드려요');
+  build(fix);
+});
+
+/* 사진: 슬라이드의 photoQuery마다 서버에서 Unsplash → Pixabay → 캔바 AI 순서로 찾아요.
+   못 찾으면 그 자리는 그림으로 두고, 캔바 AI로 만들 사진 설명을 검수 탭에 모아 보여 줘요. */
+async function fillPhotos(L) {
+  L.meta.needAi = [];
+  const spots = [];
+  (L.slides || []).forEach((s, i) => {
+    if (s.photoQuery) spots.push({ obj: s, n: i + 1 });
+    // 1.5.6: 생활 속 사례(cases)는 photos에 사진 자리가 있어요. 전에는 이 칸을 빠뜨려 사진을 찾지 않았어요
+    (s.photos || s.items || s.cases || []).forEach((p) => { if (p && p.photoQuery) spots.push({ obj: p, n: i + 1 }); });
+  });
+  for (const sp of spots.slice(0, 8)) {
+    const q = sp.obj.photoQuery || {};
+    let d = null;
+    try { d = await api.call('fetchPhoto', { query: q.search || '', ai: q.ai || '' }); } catch (e) { d = null; }
+    if (!(d && d.found) && q.search) d = await openPhoto(q.search); // 서버에 사진 키가 없으면 키 없이 쓰는 Openverse에서 찾아요
+    if (d && d.found) sp.obj.photo = { src: d.dataUri, credit: d.credit };
+    else if (q.ai) L.meta.needAi.push({ slide: sp.n, prompt: q.ai });
+  }
+}
+/* Openverse: 키 없이 쓰는 공개 사진 검색(크리에이티브 커먼즈). 수업에 쓰고 출처를 적어요. 실패하면 그 자리는 그림으로 둬요 (1.5.6) */
+async function openPhoto(search) {
+  try {
+    const u = 'https://api.openverse.org/v1/images/?page_size=6&mature=false&aspect_ratio=wide&license=by,by-sa,cc0,pdm&q=' + encodeURIComponent(String(search).slice(0, 80));
+    const r = await fetch(u, { headers: { Accept: 'application/json' } }); if (!r.ok) return null;
+    const list = ((await r.json()).results || []).filter((p) => p && p.id);
+    for (const p of list.slice(0, 3)) {
+      try {
+        const img = await fetch('https://api.openverse.org/v1/images/' + encodeURIComponent(p.id) + '/thumb/'); if (!img.ok) continue;
+        const blob = await img.blob(); if (!/^image\/(jpeg|png|webp)$/.test(blob.type) || blob.size > 3 * 1048576) continue;
+        const dataUri = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(blob); });
+        const l = String(p.license || '').toLowerCase(), lic = l === 'pdm' ? '퍼블릭 도메인' : l === 'cc0' ? 'CC0' : l ? 'CC ' + l.toUpperCase() + (p.license_version ? ' ' + p.license_version : '') : '';
+        return { found: true, dataUri, credit: '사진: ' + (p.creator || '작가 미상') + ' / Openverse' + (lic ? ' (' + lic + ')' : '') };
+      } catch (e) { /* 다음 사진 */ }
+    }
+  } catch (e) { /* 연결이 안 되면 그림으로 */ }
+  return null;
+}
+
+/* 미리보기: 같은 페이지 안의 빈 iframe에 직접 써요(다른 사이트를 불러오지 않음) */
+function writeFrame(frame, html) {
+  const d = frame.contentDocument;
+  if (!d) return;
+  d.open(); d.write(html); d.close();
+}
+function renderResult() {
+  const L = current;
+  writeFrame($('#pvSlide'), LexioRender.renderSlides(L));
+  writeFrame($('#pvSheet'), LexioRender.renderWorksheet(L));
+  tab('slide');
+  renderChecks(LexioRender.review(L), null);
+  setTimeout(runLayoutCheck, 1600);
+}
+function renderChecks(list, layout) {
+  const ok = `<span class="ck">${icon('check')}</span>`;
+  const no = `<span class="ck no">${icon('info')}</span>`;
+  let html = list.map((c) => `<li>${c.ok ? ok : no}<div>${esc(c.item)}${c.note ? `<br><small>${esc(c.note)}</small>` : ''}</div><span class="grp">${esc(c.group)}</span></li>`).join('');
+  if (layout === null) html += `<li><span class="ck">${icon('clock')}</span><div>화면 밖으로 나가는 글자 찾는 중…</div><span class="grp">디자인</span></li>`;
+  else if (layout) html += layout.length
+    ? `<li>${no}<div>화면 밖으로 나가거나 잘린 글이 ${layout.length}곳 있어요<br><small>${layout.slice(0, 4).map((x) => `${x.slide}장 '${esc(x.what)}' ${esc(x.why)}`).join(' · ')}</small></div><span class="grp">디자인</span></li>`
+    : `<li>${ok}<div>모든 장에서 잘리거나 넘치는 글이 없어요<br><small>지금 미리보기 크기 기준</small></div><span class="grp">디자인</span></li>`;
+  const ai = (current && current.meta && current.meta.needAi) || [];
+  if (ai.length) html += `<li>${no}<div>사진을 못 찾아 그림으로 둔 곳이 ${ai.length}곳 있어요. 캔바 AI로 만들 때 쓸 설명이에요<br>${ai.map((x) => `<small>${x.slide}장 · ${esc(x.prompt)}</small>`).join('<br>')}</div><span class="grp">사진</span></li>`;
+  if (current && current.meta && current.meta.noGuide) html += `<li>${no}<div>지도서 글 없이 교과서 기준으로 만들었어요<br><small>설정에서 지도서 글을 준비하면 지도서대로 만들어요</small></div><span class="grp">내용</span></li>`;
+  $('#checkList').innerHTML = html;
+}
+function runLayoutCheck() {
+  let res = [];
+  try { const w = $('#pvSlide').contentWindow; if (w && w.__lexioCheck) res = w.__lexioCheck(); } catch (e) { res = []; }
+  if (current) renderChecks(LexioRender.review(current), res);
+}
+function tab(name) {
+  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  $$('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== name));
+}
+$$('#tabs button').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab)));
+
+/* 크게 보기 */
+let fullKind = null;
+function openFull(kind, L) {
+  fullKind = kind;
+  $('#full').classList.add('open');
+  writeFrame($('#fullFrame'), kind === 'sheet' ? LexioRender.renderWorksheet(L) : LexioRender.renderSlides(L));
+  setTimeout(() => { try { $('#fullFrame').contentWindow.focus(); } catch (e) {} }, 100);
+}
+function closeFull() { if (!fullKind) return; $('#full').classList.remove('open'); writeFrame($('#fullFrame'), ''); fullKind = null; }
+$('#fullX').addEventListener('click', closeFull);
+$$('[data-full]').forEach((b) => b.addEventListener('click', () => openFull(b.dataset.full, current)));
+$('#printBtn').addEventListener('click', () => {
+  try { $('#pvSheet').contentWindow.print(); } catch (e) { toast('여기서는 인쇄를 열 수 없어요. 저장한 뒤 활동지를 열어 인쇄해 주세요'); }
+});
+
+/* 승인하고 저장 */
+$('#saveLesson').addEventListener('click', async () => {
+  const L = current; if (!L) return;
+  const id = 'L' + Date.now().toString(36);
+  L.id = id;
+  try {
+    if (api.live()) await api.call('saveLesson', { lesson: L, book: reqBook });
+    const ls = getLessons(); ls.push({ id, savedAt: new Date().toISOString().slice(0, 10), book: reqBook, lesson: L });
+    store.set('lexio-lessons', ls);
+    dirty = false; toast('수업함에 저장했어요'); show('library');
+  } catch (e) { toast('저장하지 못했어요. ' + e.message); }
+});
+
+/* ---------- 수업함 ---------- */
+let libFilter = '전체';
+function renderLibrary() {
+  const subs = ['전체', '국어', '수학', '사회', '과학', '그 밖'];
+  $('#libFilter').innerHTML = subs.map((s) => `<button class="${s === libFilter ? 'on' : ''}" data-f="${s}">${s}</button>`).join('');
+  const q = $('#libSearch').value.trim();
+  const main4 = ['국어', '수학', '사회', '과학'];
+  const list = getLessons().slice().reverse().filter((it) => {
+    const m = it.lesson.meta;
+    if (libFilter === '그 밖' ? main4.includes(m.subject) : (libFilter !== '전체' && m.subject !== libFilter)) return false;
+    return !q || [it.lesson.slides[0].title, m.unit, m.lessonTitle, m.subject].join(' ').indexOf(q) >= 0;
+  });
+  $('#libList').innerHTML = list.length ? list.map((it) => lessonRow(it)).join('') : '<p class="empty">찾는 수업이 없어요</p>';
+  iconize($('#libList'));
+}
+$('#libSearch').addEventListener('input', renderLibrary);
+$('#libFilter').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { libFilter = b.dataset.f; renderLibrary(); } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'settings') return openSettings();
+  const it = getLessons().find((x) => x.id === b.dataset.id); if (!it) return;
+  if (b.dataset.act === 'fb') show('feedback', { lessonId: it.id });
+  else openFull(b.dataset.act, it.lesson);
+});
+
+/* ---------- 피드백 ---------- */
+let fbPick = null, stars = 0;
+function renderFeedback(lessonId) {
+  const ls = getLessons().slice().reverse();
+  if (!ls.length) { $('#fbForm').innerHTML = '<p class="empty">먼저 수업을 만들어 주세요</p>'; $('#fbList').innerHTML = ''; return; }
+  fbPick = lessonId || (ls.find((it) => !fbOf(it.id).length) || ls[0]).id; stars = 0;
+  $('#fbForm').innerHTML = `<label class="fld"><span>수업</span><select class="inp" id="fbLesson">${ls.map((it) => `<option value="${esc(it.id)}" ${it.id === fbPick ? 'selected' : ''}>${esc(it.lesson.slides[0].title)} (${esc(it.lesson.meta.subject)} ${esc(it.lesson.meta.lessonNo)}차시)</option>`).join('')}</select></label>
+    <div class="fld"><span>별점</span><div class="stars" id="stars">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-s="${n}" aria-label="별 ${n}개">${icon('star')}</button>`).join('')}</div></div>
+    <label class="fld"><span>한 줄 메모</span><input class="inp" type="text" id="fbMemo" maxlength="80" placeholder="예) 3D 돌려 보기 반응 최고, 퀴즈 4번은 어려웠어요"></label>
+    <div class="acts"><button class="btn acc" id="fbSave">남기기</button></div>`;
+  $('#fbLesson').addEventListener('change', (e) => (fbPick = e.target.value));
+  $('#stars').addEventListener('click', (e) => { const b = e.target.closest('[data-s]'); if (!b) return; stars = +b.dataset.s; $$('#stars button').forEach((x) => x.classList.toggle('on', +x.dataset.s <= stars)); });
+  $('#fbSave').addEventListener('click', saveFeedback);
+  renderFbList();
+}
+async function saveFeedback() {
+  if (!stars) { toast('별점을 먼저 골라 주세요'); return; }
+  const f = { lessonId: fbPick, stars, memo: $('#fbMemo').value.trim(), at: new Date().toISOString().slice(0, 10) };
+  try {
+    if (api.live()) await api.call('saveFeedback', { feedback: f });
+    const all = getFeedback(); all.push(f); store.set('lexio-feedback', all);
+    toast('고마워요. 다음 수업을 만들 때 반영할게요'); renderFeedback(); updateBadge();
+  } catch (e) { toast('남기지 못했어요. ' + e.message); }
+}
+function renderFbList() {
+  const all = getFeedback().slice().reverse(), ls = getLessons();
+  $('#fbList').innerHTML = all.length ? all.map((f) => {
+    const it = ls.find((x) => x.id === f.lessonId);
+    return `<div class="fb-item"><div><span class="st">${'★'.repeat(f.stars)}<i>${'★'.repeat(5 - f.stars)}</i></span> <span class="small muted">${esc(f.at)}</span></div>
+      <b>${esc(it ? it.lesson.slides[0].title : '지운 수업')}</b>${f.memo ? `<p>${esc(f.memo)}</p>` : ''}</div>`;
+  }).join('') : '<p class="empty">아직 남긴 피드백이 없어요</p>';
+}
+
+/* ---------- 찾기 (Ctrl K · /) ---------- */
+const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, '');
+function searchIndex() {
+  const out = [];
+  [['home', '처음', 'home'], ['make', '새 수업 만들기', 'plus'], ['library', '수업함', 'folder'], ['feedback', '피드백', 'star']].forEach(([go, t, ic]) =>
+    out.push({ g: '메뉴', ic, t, k: t + ' 화면', go: () => askLeave(() => show(go, { reset: go === 'make' && view !== 'make' })) }));
+  out.push({ g: '메뉴', ic: 'gear', t: '설정', k: '설정 서버 주소 학생 수 지도서 글 준비 내 계정 이름 비밀번호 로그아웃 가입 코드', go: openSettings });
+  allTemplates().forEach((t) => out.push({ g: '템플릿', ic: 'image', t: t.name, k: '템플릿 ' + t.name, go: () => { pickTpl = t.id; store.set('lexio-tpl-pick', t.id); askLeave(() => show('make', { reset: view !== 'make' })); } }));
+  BOOKS.forEach((b) => {
+    if (!bookOn(b.id)) return;
+    out.push({ g: '교과서', img: b.id, t: b.name, s: b.sem ? `${b.sem}학기` : '1년', k: [b.name, b.subj, b.sem ? b.sem + '학기' : ''].join(' '), go: () => askLeave(() => show('make', { reset: true, book: b.id })) });
+    const g = guideOf(b.id);
+    if (g && g.units && g.units[0] && g.units[0].name !== '1단원') g.units.forEach((u) => out.push({ g: '단원', img: b.id, t: `${u.no}. ${u.name}`, s: b.name, k: [u.name, b.name, b.subj].join(' '), go: () => askLeave(() => show('make', { reset: true, book: b.id, unit: u.no })) }));
+  });
+  getLessons().slice().reverse().forEach((it) => {
+    const m = it.lesson.meta;
+    out.push({ g: '수업함', img: bookOfItem(it), ic: 'slides', t: it.lesson.slides[0].title, s: `${m.subject} · ${m.unit} · ${m.lessonNo}차시`, k: [it.lesson.slides[0].title, m.subject, m.unit, m.lessonTitle].join(' '), go: () => openFull('slide', it.lesson) });
+  });
+  return out;
+}
+function openSearch() {
+  if ($('#srchModal').classList.contains('open')) return;
+  closeModals();
+  const inp = $('#srQ'), outEl = $('#srOut');
+  let hits = [], curI = 0;
+  const all = searchIndex();
+  const paint = () => {
+    const v = norm(inp.value);
+    $('#srX').hidden = !v;
+    hits = v ? all.filter((h) => norm(h.k + h.t).indexOf(v) >= 0).slice(0, 40)
+      : all.filter((h) => h.g === '메뉴' || (h.g === '교과서' && (() => { const b = bookById(h.img); return b && !b.extra && (b.sem === 0 || b.sem === thisSem()); })()));
+    curI = 0;
+    const groups = [...new Set(hits.map((h) => h.g))];
+    outEl.innerHTML = hits.length ? groups.map((g) => `<div class="sr-g"><div class="sr-gh">${esc(g)}</div>${hits.filter((h) => h.g === g).map((h) => `<button class="sr-i${hits.indexOf(h) === 0 ? ' cur' : ''}" data-i="${hits.indexOf(h)}"><span class="sr-ic">${h.img ? `<img src="${cover(h.img)}" alt="">` : icon(h.ic)}</span><span class="grow"><b>${esc(h.t)}</b>${h.s ? `<small>${esc(h.s)}</small>` : ''}</span></button>`).join('')}</div>`).join('') : '<div class="empty">찾는 것이 없어요</div>';
+  };
+  const mark = () => $$('.sr-i', outEl).forEach((b) => b.classList.toggle('cur', +b.dataset.i === curI));
+  const open = (i) => { const h = hits[i]; if (!h) return; closeModals(); h.go(); };
+  inp.value = ''; paint();
+  inp.oninput = paint;
+  inp.onkeydown = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); curI = Math.min(hits.length - 1, curI + 1); mark(); const c = $(`.sr-i[data-i="${curI}"]`, outEl); c && c.scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); curI = Math.max(0, curI - 1); mark(); const c = $(`.sr-i[data-i="${curI}"]`, outEl); c && c.scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'Enter') { e.preventDefault(); open(curI); }
+  };
+  outEl.onclick = (e) => { const b = e.target.closest('.sr-i'); if (b) open(+b.dataset.i); };
+  $('#srX').onclick = () => { inp.value = ''; paint(); inp.focus(); };
+  openModal('#srchModal');
+}
+$$('[data-search]').forEach((b) => b.addEventListener('click', openSearch));
+
+/* ---------- 여는 화면: 스콜라와 같은 움직임(점이 한 바퀴 돌며 고리 세 조각을 그림 → 판 → 점에 불 → 글자) ---------- */
+function opening() {
+  const cov = $('#cover');
+  const freeze = /[?&]op=(\d+)/.exec(location.search); // 확인용: ?op=3800 이면 그 순간(밀리초)에 멈춤
+  let seen = false; try { seen = sessionStorage.getItem('lexio-op') === '1'; sessionStorage.setItem('lexio-op', '1'); } catch (e) {}
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if ((seen || reduce || typeof requestAnimationFrame !== 'function') && !freeze) { cov.remove(); return; }
+  const plate = $('#oplate'), segs = $$('#oring path'), dot = $('#odot'), glow = $('#oglow'), wm = $('#owm'), sub = $('#osub');
+  const D = 5000, END = 92;
+  /* 조각마다 그리는 구간(%) — 점이 그 각도를 지나는 순간과 맞춤(점 각속도 9°/%, 8%에서 출발) */
+  const DRAW = [[[11.89, 0], [20.11, 1]], [[23.89, 0], [32.11, 1]], [[35.89, 0], [44.11, 1]]];
+  const OR = [14, 138, 107], WH = [255, 255, 255], YE = [217, 249, 157];
+  const bez = (x1, y1, x2, y2) => {
+    const X = (t) => ((1 - 3 * x2 + 3 * x1) * t + (3 * x2 - 6 * x1)) * t * t + 3 * x1 * t;
+    const Y = (t) => ((1 - 3 * y2 + 3 * y1) * t + (3 * y2 - 6 * y1)) * t * t + 3 * y1 * t;
+    return (k) => { if (k <= 0) return 0; if (k >= 1) return 1; let lo = 0, hi = 1, t = k; for (let i = 0; i < 26; i++) { t = (lo + hi) / 2; if (X(t) < k) lo = t; else hi = t; } return Y(t); };
+  };
+  const lin = (k) => k, eOut = bez(0, 0, .58, 1), pop = bez(.2, .9, .3, 1.15);
+  const kf = (p, st, ez) => {
+    if (p <= st[0][0]) return st[0][1];
+    for (let i = 0; i < st.length - 1; i++) {
+      const [a, va] = st[i], [b, vb] = st[i + 1];
+      if (p <= b) { const k = b === a ? 1 : ez((p - a) / (b - a)); return Array.isArray(va) ? va.map((v, j) => v + (vb[j] - v) * k) : va + (vb - va) * k; }
+    }
+    return st[st.length - 1][1];
+  };
+  const rgb = (c) => `rgb(${c.map(Math.round).join(',')})`;
+  function frame(p) {
+    const th = kf(p, [[8, 0], [48, 360]], lin) * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th);
+    const x = 50 + 14.03 * c + 14.03 * sn, y = 50 + 14.03 * sn - 14.03 * c;
+    const ds = kf(p, [[0, 0], [5, 1.6], [8, 1], [54, 1], [58, 1.5], [63, 1]], eOut);
+    dot.setAttribute('cx', x.toFixed(3)); dot.setAttribute('cy', y.toFixed(3)); dot.setAttribute('r', (4.71 * ds).toFixed(3));
+    dot.setAttribute('fill', rgb(kf(p, [[54, OR], [58, YE]], eOut)));
+    glow.setAttribute('cx', x.toFixed(3)); glow.setAttribute('cy', y.toFixed(3));
+    glow.setAttribute('r', (4.71 * kf(p, [[56, 1], [59, 1.4], [72, 3.4]], eOut)).toFixed(3));
+    glow.setAttribute('opacity', kf(p, [[56, 0], [59, .8], [72, 0]], eOut).toFixed(3));
+    const ps = kf(p, [[48, .2], [57, 1]], pop), po = Math.min(1, Math.max(0, kf(p, [[48, 0], [57, 1]], pop)));
+    plate.setAttribute('transform', `translate(50 50) scale(${ps.toFixed(4)}) translate(-50 -50)`); plate.setAttribute('opacity', po.toFixed(3));
+    const sc = rgb(kf(p, [[50, OR], [55, WH]], lin));
+    segs.forEach((el, i) => { const f = kf(p, DRAW[i], lin); el.style.strokeDashoffset = (100 - f * 100).toFixed(2); el.setAttribute('opacity', f < .004 ? 0 : 1); el.style.stroke = sc; });
+    const kw = kf(p, [[62, 0], [70, 1]], eOut); wm.style.opacity = kw; wm.style.transform = `translateY(${((1 - kw) * 14).toFixed(2)}px)`;
+    const ks = kf(p, [[66, 0], [74, 1]], eOut); sub.style.opacity = ks; sub.style.transform = `translateY(${((1 - ks) * 14).toFixed(2)}px)`;
+  }
+  if (freeze) { frame(Math.min(END, +freeze[1] / D * 100)); return; }
+  frame(0);
+  let last = 0, vt = 0, done = false;
+  const finish = () => { if (done) return; done = true; cov.classList.add('hide'); setTimeout(() => cov.remove(), 650); };
+  cov.addEventListener('click', finish);
+  const stepF = (now) => { if (done) return; const dt = last ? Math.min(64, now - last) : 0; last = now; vt += dt; frame(Math.min(END, vt / D * 100)); if (vt >= D * END / 100) finish(); else requestAnimationFrame(stepF); };
+  requestAnimationFrame(stepF);
+}
+
+/* ---------- PWA: 실제 배포 주소에서만 서비스 워커 등록 ---------- */
+function registerSW() {
+  try {
+    if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+    if (/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)) return;
+    navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
+    // 1.5.6: 새 버전이 깔리면 한 번 새로 고쳐 바로 새 화면을 보여 줘요(처음 깔릴 때는 빼고)
+    if (navigator.serviceWorker.controller) { let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (done || dirty) return; done = true; location.reload(); }); }
+  } catch (e) {}
+}
+
+iconize();
+seed(); opening(); registerSW(); bindLogin();
+if (sess.get()) {
+  enterApp();
+  /* 서버 모드면 이름·관리자 여부를 서버에서 새로 읽어요 (로그인이 끝났으면 로그인 화면으로) */
+  if (api.live()) api.call('me').then((d) => { const m = d && d.me ? d.me : d, s = sess.get(); if (s && m && m.id && m.name) { sess.set(Object.assign(s, { me: m })); refreshAcct(); } }).catch(() => {}); // 서버는 { me: {...} } 로 보내요 (1.5.5)
+} else showLogin();
+}

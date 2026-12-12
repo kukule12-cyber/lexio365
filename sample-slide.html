@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>원뿔을 알아볼까요 · 렉시오 365</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+:root{--point:#3182F6;--soft:#eaf3fe;--soft2:#d6e6fd;--ink:#191F28;--sub:#6B7684;--line:#E5E8EB;--face:#F5F6F8;--ok:#3182F6;--bad:#F04452}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;overflow:hidden}
+body{font-family:'Gowun Dodum',sans-serif;color:var(--ink);word-break:keep-all;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--s,1));overflow:hidden;background:#fff}
+.slide{position:absolute;inset:0;padding:128px 96px;display:none;flex-direction:column;gap:24px}
+.slide.on{display:flex}
+.top{position:absolute;z-index:6;top:40px;left:96px;right:96px;display:flex;justify-content:space-between;align-items:center;font-family:'Do Hyeon';font-size:28px;color:var(--sub);pointer-events:none}
+.top button{pointer-events:auto;border:0;background:none;padding:8px 0;font-size:28px;color:var(--sub)}
+.top .right{display:flex;gap:24px;align-items:center}.top .left-time{color:var(--point)}
+.label{margin:0;font-family:'Do Hyeon';font-size:36px;color:var(--point)}
+.title{margin:0;font-family:'Do Hyeon';font-weight:400;line-height:1.12;text-wrap:balance;letter-spacing:-.01em}
+.hl{color:var(--point);background:linear-gradient(var(--soft2),var(--soft2)) no-repeat 0 88%/0% 34%}
+.slide.in .hl{animation:hl .7s .55s ease-out forwards}
+@keyframes hl{to{background-size:100% 34%}}
+.body{margin:0;font-size:48px;line-height:1.45;text-wrap:pretty}
+.sub{margin:0;font-size:36px;line-height:1.45;color:var(--sub)}
+.key{margin:0;font-family:'Do Hyeon';font-size:56px;line-height:1.3;color:var(--ink)}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
+.col{display:flex;flex-direction:column;gap:36px;min-width:0}
+.art{margin:0;height:100%;max-height:640px;display:flex;align-items:center;justify-content:center}
+.art svg{width:100%;height:100%;max-height:640px}
+.zoomable{cursor:zoom-in}
+/* 표지 */
+.cover{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:48px;align-items:center}
+.cover-text{display:flex;flex-direction:column;gap:32px}
+.cover-title{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:200px;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+.cover-art{height:100%;max-height:760px;display:flex;align-items:center;justify-content:center}
+.chara{height:100%;max-height:720px;width:100%}
+.sway{transform-origin:200px 430px;animation:sway 3.6s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+/* 버튼 */
+.big-btn{min-height:88px;padding:0 48px;border:0;border-radius:24px;background:var(--point);color:#fff;font-family:'Do Hyeon';font-size:44px;align-self:flex-start}
+.big-btn.ghost{background:var(--face);color:var(--ink)}
+.big-btn:disabled{opacity:.35;cursor:default}
+.big-btn:active,.pill-btn:active,.round-btn:active{transform:scale(.97)}
+.reveal{display:flex;flex-direction:column;gap:24px}
+.reveal-box{display:none;background:var(--soft);border-radius:32px;padding:36px 40px}
+.reveal.open .big-btn{display:none}
+.reveal.open .reveal-box{display:block;animation:up .5s ease-out both}
+/* 분류 */
+.sort{flex:1;min-height:0;display:grid;grid-template-rows:200px minmax(0,1fr) auto;gap:24px}
+.tray{display:flex;gap:24px;justify-content:center;align-items:center}
+.sort-item{width:190px;height:190px;border:3px solid var(--line);border-radius:32px;background:#fff;padding:12px;touch-action:none;display:flex;align-items:center;justify-content:center}
+.sort-item svg{width:100%;height:100%;pointer-events:none}
+.sort-item.drag{position:relative;z-index:20;pointer-events:none;border-color:var(--point)}
+.sort-item.picked{border-color:var(--point);background:var(--soft)}
+.sort-item.done{width:150px;height:150px;border-color:var(--ok);cursor:default}
+.bins{display:grid;grid-template-columns:1fr 1fr;gap:32px;min-height:0}
+.bin{border:4px dashed var(--line);border-radius:40px;padding:24px 28px;display:flex;flex-direction:column;gap:12px;min-height:0;cursor:pointer}
+.bin.hot{border-color:var(--point);background:var(--soft)}
+.bin-name{margin:0;font-family:'Do Hyeon';font-size:48px}
+.bin-in{flex:1;display:flex;flex-wrap:wrap;gap:16px;align-content:flex-start}
+.state{min-height:52px;text-align:center}
+.state.good{color:var(--ok)}.state.bad{color:var(--bad)}
+/* 3D 보기 */
+.viewer{position:relative;height:100%;max-height:700px;background:var(--face);border-radius:40px;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.viewer svg{width:100%;height:100%}
+.viewer .hint{position:absolute;left:0;right:0;bottom:24px;margin:0;text-align:center;font-size:28px;color:var(--sub);pointer-events:none}
+.part-btns{display:flex;flex-wrap:wrap;gap:16px}
+.pill-btn{min-height:80px;padding:0 32px;border:3px solid var(--line);border-radius:24px;background:#fff;font-family:'Do Hyeon';font-size:40px}
+.pill-btn.on{border-color:var(--point);background:var(--point);color:#fff}
+.part-box{background:var(--soft);border-radius:32px;padding:32px 40px;display:flex;flex-direction:column;gap:12px;min-height:210px}
+.part-box .sub{color:var(--ink)}
+/* 개념 */
+.points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:32px}
+.points li{display:flex;gap:28px;align-items:flex-start;font-size:48px;line-height:1.4}
+.num{flex:none;width:72px;height:72px;border-radius:24px;background:var(--point);color:#fff;font-family:'Do Hyeon';font-size:44px;display:flex;align-items:center;justify-content:center;margin-top:-2px}
+.slide.in .num{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--i,0)*.11s + .25s)}
+.conclusion{margin:0;padding:32px 40px;border-radius:32px;background:var(--soft);font-family:'Do Hyeon';font-size:52px;line-height:1.3;color:var(--ink)}
+.draw{stroke-dasharray:2000;stroke-dashoffset:0}
+.slide.in .draw{animation:draw 1.1s ease-out both;animation-delay:var(--d,.2s)}
+@keyframes draw{from{stroke-dashoffset:2000}to{stroke-dashoffset:0}}
+.slide.in .pop{animation:fade .5s 1.2s both}
+/* 돌려 만들기 */
+.slider{display:flex;align-items:center;gap:28px}
+.slider input{flex:1;height:72px;accent-color:var(--point);touch-action:none}
+.slider input::-webkit-slider-thumb{width:56px;height:56px}
+.deg{font-family:'Do Hyeon';font-size:48px;width:130px;text-align:right}
+.round-btn{flex:none;width:88px;height:88px;border:0;border-radius:28px;background:var(--point);color:#fff;display:flex;align-items:center;justify-content:center}
+.round-btn svg{width:44px;height:44px;fill:#fff}
+.facts{border-collapse:collapse;width:100%;font-size:44px}
+.facts th{text-align:left;font-weight:400;color:var(--sub);padding:8px 0}
+.facts td{text-align:right;font-family:'Do Hyeon';font-size:56px;color:var(--point);padding:8px 0}
+/* 퀴즈 */
+.quiz-head{display:flex;justify-content:space-between;align-items:baseline}
+.score{margin:0;font-family:'Do Hyeon';font-size:40px;color:var(--sub)}.score b{color:var(--point);font-weight:400}
+.quiz{flex:1;min-height:0;position:relative}
+.q,.q-end{position:absolute;inset:0;display:none;flex-direction:column;gap:40px}
+.q.on,.q-end.on{display:flex}
+.qtype{margin:0;font-family:'Do Hyeon';font-size:32px;color:var(--sub)}
+.qtext{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:88px;line-height:1.18;text-wrap:balance}
+.qtext b{color:var(--point);font-weight:400}
+.ox{display:flex;gap:64px;justify-content:center}
+.ox-btn{width:240px;height:240px;border:4px solid var(--line);border-radius:48px;background:#fff;display:flex;align-items:center;justify-content:center}
+.ox-btn svg{width:150px;height:150px;stroke:var(--ink)}
+.mc{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.mc-btn{min-height:112px;border:4px solid var(--line);border-radius:32px;background:#fff;font-family:'Do Hyeon';font-size:56px;display:flex;align-items:center;gap:24px;padding:0 36px;text-align:left}
+.mc-btn .n{color:var(--sub)}
+.ok-pick{border-color:var(--ok)!important;background:var(--ok)!important;color:#fff!important;animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.ok-pick svg{stroke:#fff!important}.ok-pick .n{color:#fff!important}
+.bad-pick{border-color:var(--bad)!important;color:var(--bad)!important;animation:shake .45s}
+.bad-pick svg{stroke:var(--bad)!important}
+.explain{margin:0;font-size:44px;line-height:1.4;min-height:62px}
+.explain.good{color:var(--ok)}.explain.bad{color:var(--bad)}
+.quiz-nav{display:flex;justify-content:flex-end;margin-right:440px}
+.flash{position:absolute;inset:0;background:var(--bad);opacity:0;pointer-events:none;z-index:30}
+.flash.go{animation:flash .45s}
+@keyframes flash{30%{opacity:.14}100%{opacity:0}}
+@keyframes shake{20%,60%{transform:translateX(-18px)}40%,80%{transform:translateX(18px)}}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+/* 큰 타이머 */
+.big-timer{position:relative;height:100%;max-height:660px;aspect-ratio:1/1.08;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:28px}
+.big-timer svg{width:100%;flex:1;min-height:0}
+.t-num{position:absolute;left:0;right:0;top:36%;margin:0;text-align:center;font-family:'Do Hyeon';font-size:150px;line-height:1;transform:translateY(-50%)}
+.t-btns{display:flex;gap:20px}.t-btns .big-btn{align-self:auto}
+.big-timer.end .t-num{color:var(--point)}
+/* 생활 속 사례 */
+.cases{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}
+.case{display:flex;flex-direction:column;gap:20px;min-width:0}
+.case-art{position:relative;margin:0;height:300px;border-radius:32px;overflow:hidden;background:var(--face)}
+.case-art svg{width:100%;height:100%;display:block}
+.case-art figcaption{position:absolute;left:20px;top:20px;padding:6px 18px;border-radius:16px;background:#fff;font-family:'Do Hyeon';font-size:30px}
+.case-q{margin:0;font-size:38px;line-height:1.35}
+.case .big-btn{min-height:76px;font-size:38px;padding:0 36px}
+.case .reveal-box{padding:22px 28px;border-radius:24px}
+.case-a{margin:0;font-size:36px;line-height:1.35}
+.credit{position:absolute;left:96px;bottom:52px;margin:0;font-size:28px;color:var(--sub)}
+/* 도구 줄 */
+.tools{position:absolute;z-index:8;right:32px;bottom:28px;display:flex;gap:12px}
+.tool{width:72px;height:72px;border:2px solid var(--line);border-radius:20px;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center}
+.tool svg,.mclose svg{width:34px;height:34px;fill:none;stroke:var(--sub);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool.on{border-color:var(--point)}.tool.on svg{stroke:var(--point)}
+/* 모달 */
+.modal{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(25,31,40,.45)}
+.modal.open{display:flex}
+.panel{position:relative;width:1000px;max-height:900px;overflow:auto;background:#fff;border-radius:40px;padding:56px 64px;display:flex;flex-direction:column;gap:32px}
+.panel h2{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:64px}
+.mclose{position:absolute;right:24px;top:24px;width:72px;height:72px;border:0;border-radius:20px;background:var(--face);display:flex;align-items:center;justify-content:center}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.chip-btn{min-height:76px;padding:0 32px;border:3px solid var(--line);border-radius:22px;background:#fff;font-family:'Do Hyeon';font-size:40px}
+.chip-btn.on{border-color:var(--point);color:var(--point)}
+.m-num{margin:0;font-family:'Do Hyeon';font-size:200px;line-height:1;text-align:center}
+.m-num.end{color:var(--point)}
+.picked-list{font-size:32px;color:var(--sub);margin:0;min-height:44px}
+.toc{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.toc button{width:100%;min-height:76px;border:0;border-radius:20px;background:var(--face);font-size:34px;text-align:left;padding:12px 24px;display:flex;gap:16px;align-items:center}
+.toc button.cur{background:var(--soft);color:var(--point)}
+.toc b{font-family:'Do Hyeon';font-weight:400;color:var(--point);width:40px}
+.made{margin:0;font-size:26px;color:var(--sub);text-align:center}
+.note{margin:0;font-size:30px;color:var(--sub);text-align:center}
+/* 크게 보기 */
+.lightbox{position:absolute;inset:0;z-index:50;display:none;background:rgba(17,20,24,.94);align-items:center;justify-content:center;flex-direction:column;gap:24px}
+.lightbox.open{display:flex}
+.lb-img{width:94%;height:82%;display:flex;align-items:center;justify-content:center}
+.lb-img svg{width:100%;height:100%}
+.lb-cap{margin:0;color:#fff;font-family:'Do Hyeon';font-size:44px}
+.lb-btn{position:absolute;width:72px;height:72px;border:0;border-radius:20px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
+.lb-btn svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lb-x{right:32px;top:32px}.lb-l{left:32px;top:50%}.lb-r{right:32px;top:50%}
+canvas.confetti{position:absolute;inset:0;z-index:45;pointer-events:none}
+/* 등장 */
+.slide.in .rise{animation:up .6s ease-out both;animation-delay:calc(var(--i,0)*.11s)}
+.slide.in .grow{animation:grow .6s ease-out both;animation-delay:.2s}
+@keyframes up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes grow{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.hl{background-size:100% 34%}}
+</style></head>
+<body>
+<div id="stage">
+  <div class="top"><button id="homeBtn" aria-label="첫 화면으로">6학년 수학 · 원뿔을 알아볼까요</button><div class="right"><span class="left-time" id="tTop"></span><span id="pageNo"></span></div></div>
+  <section class="slide" data-type="cover" data-k="0" aria-label="1번 화면"><div class="cover">
+        <div class="cover-text">
+          <p class="label rise" style="--i:0">6학년 수학 · 6단원 원기둥, 원뿔, 구 · 5차시</p>
+          <h1 class="cover-title rise" style="--i:1">원뿔은 <span class="hl">어떻게</span> 생겼을까요?</h1>
+          <p class="sub rise" style="--i:2">고깔모자 친구와 함께 알아봐요</p>
+        </div>
+        <div class="cover-art grow"><svg class="chara" viewBox="0 0 400 460" role="img" aria-label="웃는 원뿔 친구">
+      <g class="sway">
+        <path d="M200 380 L80 360 L200 40 L320 360 Z" fill="#3182F6" stroke="#191F28" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M80 360 A120 30 0 0 0 320 360" fill="#8ebafa" stroke="#191F28" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M104 300 L296 300 M128 236 L272 236" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".55"/>
+        <circle cx="200" cy="40" r="20" fill="#FFD43B" stroke="#191F28" stroke-width="8"/>
+        <ellipse cx="200" cy="262" rx="74" ry="64" fill="#ffffff" stroke="#191F28" stroke-width="7"/>
+        <circle cx="168" cy="248" r="11" fill="#191F28"/><circle cx="232" cy="248" r="11" fill="#191F28"/><path d="M174 284 Q200 308 226 284" fill="none" stroke="#191F28" stroke-width="9" stroke-linecap="round"/><circle cx="146" cy="282" r="13" fill="#FFB3A7"/><circle cx="254" cy="282" r="13" fill="#FFB3A7"/>
+        <path d="M150 386 L140 430 M250 386 L260 430" stroke="#191F28" stroke-width="10" stroke-linecap="round"/>
+      </g>
+    </svg></div>
+      </div></section>
+<section class="slide" data-type="hook" data-k="1" aria-label="2번 화면"><p class="label rise" style="--i:0">생각 열기</p>
+      <h1 class="title rise" style="--i:1;font-size:96px">뾰족한 물건들은 <span class="hl">무엇이</span> 닮았을까요?</h1>
+        <div class="split">
+          <div class="col">
+            <p class="body rise" style="--i:2">고깔모자, 러버콘, 아이스크림콘을 잘 살펴보세요.</p>
+            <div class="reveal rise" style="--i:3"><button class="big-btn">생각해 볼까요</button><div class="reveal-box"><p class="key">밑면이 동그란 원이고, 위로 갈수록 좁아지다가 한 점에서 뾰족하게 만나요.</p></div></div>
+          </div>
+          <figure class="art grow zoomable" data-cap="뾰족한 물건들은 무엇이 닮았을까요?"><svg viewBox="0 0 800 560" role="img" aria-label="고깔모자, 러버콘, 아이스크림콘">
+          <rect x="0" y="430" width="800" height="130" fill="#F5F6F8"/>
+          <g transform="translate(150 300) scale(1.05)">
+        <path d="M0 -120 L-60 40 A60 16 0 0 0 60 40 Z" fill="#7C5CFF" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-30 -40 L30 -40 M-46 0 L46 0" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+        <circle cx="0" cy="-124" r="14" fill="#FFD43B" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(400 260) scale(1.15)">
+        <path d="M-70 150 L-70 136 L70 136 L70 150 Z" fill="#FF6B00" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M0 -10 L-50 136 L50 136 Z" fill="#FF7A1A" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-27 60 L27 60 L36 86 L-36 86 Z" fill="#ffffff" stroke="none"/>
+        <path d="M-12 18 L12 18 L18 36 L-18 36 Z" fill="#ffffff" stroke="none"/></g><g transform="translate(650 250) scale(1.05)">
+        <path d="M0 150 L-52 0 L52 0 Z" fill="#E7A35B" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-34 52 L22 120 M-14 4 L38 56 M34 52 L-22 120 M14 4 L-38 56" stroke="#B9732F" stroke-width="5" stroke-linecap="round"/>
+        <path d="M-58 4 A58 50 0 0 1 58 4 Z" fill="#FF8FB1" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></g>
+          <g font-family="Do Hyeon" font-size="40" fill="#191F28" text-anchor="middle"><text x="150" y="520">고깔모자</text><text x="400" y="520">러버콘</text><text x="650" y="520">아이스크림콘</text></g>
+        </svg></figure>
+        </div></section>
+<section class="slide" data-type="sort" data-k="2" aria-label="3번 화면"><p class="label rise" style="--i:0">직접 해 보기 · 끌어서 나누기</p>
+      <h1 class="title rise" style="--i:1;font-size:112px">어떤 도형이 <span class="hl">원뿔</span>일까요?</h1>
+        <div class="sort" data-nodrag>
+          <div class="tray rise" style="--i:2"><button class="sort-item" data-bin="0" data-k="0" aria-label="원뿔"><svg viewBox="0 0 200 200" role="img" aria-label="원뿔"><path d="M71 95 L100 28 L158 162 A58 16 0 0 1 42 162 Z" fill="#deebfe" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M42 162 A58 16 0 0 1 158 162" stroke="#191F28" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></button><button class="sort-item" data-bin="1" data-k="1" aria-label="원기둥"><svg viewBox="0 0 200 200" role="img" aria-label="원기둥"><path d="M40 100 L40 52 A60 16 0 0 1 160 52 L160 152 A60 16 0 0 1 40 152 Z" fill="#deebfe" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M40 52 A60 16 0 0 0 160 52" fill="none" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M40 152 A60 16 0 0 1 160 152" stroke="#191F28" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></button><button class="sort-item" data-bin="0" data-k="2" aria-label="납작한 원뿔"><svg viewBox="0 0 200 200" role="img" aria-label="납작한 원뿔"><path d="M60 117 L100 74 L180 160 A80 20 0 0 1 20 160 Z" fill="#deebfe" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 160 A80 20 0 0 1 180 160" stroke="#191F28" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></button><button class="sort-item" data-bin="1" data-k="3" aria-label="사각뿔"><svg viewBox="0 0 200 200" role="img" aria-label="사각뿔"><path d="M85 165 L36 156 L100 30 L148 168 Z" fill="#deebfe" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M148 168 L170 138 L100 30 Z" fill="#c5dcfc" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M36 156 L66 128 L170 138 M66 128 L100 30" stroke="#191F28" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></button><button class="sort-item" data-bin="0" data-k="4" aria-label="누운 원뿔"><svg viewBox="0 0 200 200" role="img" aria-label="누운 원뿔"><g transform="rotate(-90 100 100)"><path d="M75 95 L100 32 L150 158 A50 14 0 0 1 50 158 Z" fill="#deebfe" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M50 158 A50 14 0 0 1 150 158" stroke="#191F28" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></g></svg></button><button class="sort-item" data-bin="1" data-k="5" aria-label="구"><svg viewBox="0 0 200 200" role="img" aria-label="구"><circle cx="100" cy="100" r="70" fill="#deebfe" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M30 100 A70 18 0 0 0 170 100" fill="none" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M30 100 A70 18 0 0 1 170 100" stroke="#191F28" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></button></div>
+          <div class="bins rise" style="--i:3"><div class="bin" data-bin="0"><p class="bin-name">원뿔이에요</p><div class="bin-in"></div></div><div class="bin" data-bin="1"><p class="bin-name">원뿔이 아니에요</p><div class="bin-in"></div></div></div>
+          <p class="state sub" aria-live="polite">밑면이 원 하나이고, 옆면이 굽은 면이며, 뾰족한 점이 있는지 살펴봐요.</p>
+        </div></section>
+<section class="slide" data-type="parts3d" data-k="3" aria-label="4번 화면"><p class="label rise" style="--i:0">직접 해 보기 · 돌려 보기</p>
+      <h1 class="title rise" style="--i:1;font-size:96px">원뿔은 <span class="hl">어떤 부분</span>으로 되어 있을까요?</h1>
+        <div class="split">
+          <div class="viewer grow" data-nodrag data-tool="cone3d"><svg class="v3d" viewBox="-400 -400 800 800"></svg><p class="hint">손가락으로 돌려 보세요</p></div>
+          <div class="col">
+            <p class="body rise" style="--i:2">원뿔을 손가락으로 돌려 보고, 이름을 눌러 찾아보세요.</p>
+            <div class="part-btns rise" style="--i:3"><button class="pill-btn" data-part="base">밑면</button><button class="pill-btn" data-part="side">옆면</button><button class="pill-btn" data-part="apex">원뿔의 꼭짓점</button><button class="pill-btn" data-part="gen">모선</button><button class="pill-btn" data-part="height">높이</button></div>
+            <div class="part-box rise" style="--i:4" aria-live="polite"><p class="key">이름을 눌러 보세요</p><p class="sub"></p></div>
+          </div>
+        </div></section>
+<section class="slide" data-type="concept" data-k="4" aria-label="5번 화면"><p class="label rise" style="--i:0">개념 정리</p>
+      <h1 class="title rise" style="--i:1;font-size:96px">모선과 높이는 <span class="hl">어떻게</span> 다를까요?</h1>
+        <div class="split">
+          <figure class="art grow"><svg viewBox="0 0 760 700" role="img" aria-label="원뿔의 모선과 높이">
+      <path class="draw" d="M250 315 L380 70 L640 560 A260 66 0 0 1 120 560 Z" fill="#eaf3fe" stroke="#191F28" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M120 560 A260 66 0 0 1 640 560" fill="none" stroke="#191F28" stroke-width="6" stroke-dasharray="14 14" stroke-linecap="round"/>
+      <path class="draw" style="--d:0.3s" d="M380 70 L166.8 597.8" stroke="#3182F6" stroke-width="9" stroke-linecap="round"/><path class="draw" style="--d:0.42s" d="M380 70 L263.0 618.9" stroke="#3182F6" stroke-width="9" stroke-linecap="round"/><path class="draw" style="--d:0.54s" d="M380 70 L380.0 626.0" stroke="#3182F6" stroke-width="9" stroke-linecap="round"/><path class="draw" style="--d:0.6599999999999999s" d="M380 70 L497.0 618.9" stroke="#3182F6" stroke-width="9" stroke-linecap="round"/><path class="draw" style="--d:0.78s" d="M380 70 L593.2 597.8" stroke="#3182F6" stroke-width="9" stroke-linecap="round"/>
+      <path class="draw" style="--d:1s" d="M380 70 L380 560" stroke="#F04452" stroke-width="9" stroke-dasharray="18 16" stroke-linecap="round"/>
+      <path d="M380 526 L414 526 L414 560" fill="none" stroke="#F04452" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="380" cy="70" r="14" fill="#191F28"/>
+      <g class="pop" font-family="Do Hyeon" font-size="56" paint-order="stroke" stroke="#fff" stroke-width="14" stroke-linejoin="round">
+        <text x="410" y="76" fill="#191F28">원뿔의 꼭짓점</text>
+        <text x="600" y="355" fill="#3182F6">모선</text>
+        <text x="230" y="395" fill="#F04452">높이</text>
+      </g>
+    </svg></figure>
+          <div class="col">
+            <ol class="points"><li class="rise" style="--i:2"><span class="num">1</span><span>모선은 셀 수 없이 많고, 길이가 모두 같아요.</span></li><li class="rise" style="--i:3"><span class="num">2</span><span>높이는 꼭짓점에서 밑면에 수직인 선분의 길이예요.</span></li><li class="rise" style="--i:4"><span class="num">3</span><span>같은 원뿔에서 모선은 높이보다 길어요.</span></li></ol>
+            <p class="conclusion rise" style="--i:6">모선은 비스듬히, 높이는 곧게 내려와요.</p>
+          </div>
+        </div></section>
+<section class="slide" data-type="revolve" data-k="5" aria-label="6번 화면"><p class="label rise" style="--i:0">직접 해 보기 · 돌려 만들기</p>
+      <h1 class="title rise" style="--i:1;font-size:96px">직각삼각형을 돌리면 <span class="hl">무엇이</span> 생길까요?</h1>
+        <div class="split">
+          <div class="viewer grow" data-nodrag data-tool="revolve" data-axis="8" data-base="6" data-slant="10"><svg class="vrev" viewBox="-420 -400 840 800"></svg></div>
+          <div class="col">
+            <p class="body rise" style="--i:2">8 cm 변을 축으로 삼각형을 한 바퀴 돌려 보세요.</p>
+            <div class="slider rise" style="--i:3" data-nodrag>
+              <button class="round-btn play" aria-label="한 바퀴 돌리기"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+              <input type="range" min="0" max="360" step="1" value="0" aria-label="돌린 각도">
+              <span class="deg">0°</span>
+            </div>
+            <div class="reveal rise" style="--i:4">
+              <button class="big-btn">길이를 알아볼까요</button>
+              <div class="reveal-box"><table class="facts"><tr><th>밑면의 지름</th><td>12 cm</td></tr><tr><th>모선의 길이</th><td>10 cm</td></tr><tr><th>높이</th><td>8 cm</td></tr></table><p class="sub">밑면의 반지름이 6 cm라서 지름은 12 cm예요.</p></div>
+            </div>
+          </div>
+        </div></section>
+<section class="slide" data-type="quiz" data-k="6" aria-label="7번 화면"><div class="quiz-head"><p class="label rise" style="--i:0">얼마나 알고 있을까요?</p><p class="score">맞힌 문제 <b>0</b>개</p></div>
+        <div class="quiz rise" style="--i:1" data-nodrag><div class="q" data-k="0" data-kind="ox" data-a="false">
+          <p class="qtype">OX · 1 / 5</p>
+          <h2 class="qtext">원뿔의 모선은 하나뿐일까요?</h2><div class="ox"><button class="ox-btn" data-v="true" aria-label="O"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="38" fill="none" stroke-width="14"/></svg></button><button class="ox-btn" data-v="false" aria-label="X"><svg viewBox="0 0 120 120"><path d="M28 28l64 64M92 28l-64 64" fill="none" stroke-width="14" stroke-linecap="round"/></svg></button></div>
+          <p class="explain" aria-live="polite" data-text="모선은 셀 수 없이 많이 그을 수 있어요."></p></div><div class="q" data-k="1" data-kind="mc" data-a="2">
+          <p class="qtype">객관식 · 2 / 5</p>
+          <h2 class="qtext">원뿔에서 뾰족한 부분의 점은 무엇일까요?</h2><div class="mc"><button class="mc-btn" data-v="0"><span class="n">①</span>밑면</button><button class="mc-btn" data-v="1"><span class="n">②</span>모선</button><button class="mc-btn" data-v="2"><span class="n">③</span>원뿔의 꼭짓점</button><button class="mc-btn" data-v="3"><span class="n">④</span>높이</button></div>
+          <p class="explain" aria-live="polite" data-text="뾰족한 부분의 점을 원뿔의 꼭짓점이라고 해요."></p></div><div class="q" data-k="2" data-kind="ox" data-a="true">
+          <p class="qtype">OX · 3 / 5</p>
+          <h2 class="qtext">같은 원뿔에서 모선은 높이보다 길까요?</h2><div class="ox"><button class="ox-btn" data-v="true" aria-label="O"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="38" fill="none" stroke-width="14"/></svg></button><button class="ox-btn" data-v="false" aria-label="X"><svg viewBox="0 0 120 120"><path d="M28 28l64 64M92 28l-64 64" fill="none" stroke-width="14" stroke-linecap="round"/></svg></button></div>
+          <p class="explain" aria-live="polite" data-text="모선은 비스듬히 내려오니까 높이보다 길어요."></p></div><div class="q" data-k="3" data-kind="mc" data-a="3">
+          <p class="qtype">객관식 · 4 / 5</p>
+          <h2 class="qtext">8 cm 변을 축으로 돌려 만든 원뿔의 밑면 지름은 몇 cm일까요?</h2><div class="mc"><button class="mc-btn" data-v="0"><span class="n">①</span>6 cm</button><button class="mc-btn" data-v="1"><span class="n">②</span>8 cm</button><button class="mc-btn" data-v="2"><span class="n">③</span>10 cm</button><button class="mc-btn" data-v="3"><span class="n">④</span>12 cm</button></div>
+          <p class="explain" aria-live="polite" data-text="반지름이 6 cm이므로 지름은 12 cm예요."></p></div><div class="q" data-k="4" data-kind="ox" data-a="false">
+          <p class="qtype">OX · 5 / 5</p>
+          <h2 class="qtext">원뿔의 밑면은 2개일까요?</h2><div class="ox"><button class="ox-btn" data-v="true" aria-label="O"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="38" fill="none" stroke-width="14"/></svg></button><button class="ox-btn" data-v="false" aria-label="X"><svg viewBox="0 0 120 120"><path d="M28 28l64 64M92 28l-64 64" fill="none" stroke-width="14" stroke-linecap="round"/></svg></button></div>
+          <p class="explain" aria-live="polite" data-text="원뿔의 밑면은 1개예요. 밑면이 2개인 것은 원기둥이에요."></p></div>
+          <div class="q-end"><h2 class="qtext">5문제 중 <b class="final">0</b>개 맞혔어요</h2><button class="big-btn again">다시 풀어 볼까요</button></div>
+        </div>
+        <div class="quiz-nav"><button class="big-btn next-q" disabled>다음 문제</button></div></section>
+<section class="slide" data-type="activity" data-k="7" aria-label="8번 화면"><p class="label rise" style="--i:0">함께 해 보기 · 5분</p>
+      <h1 class="title rise" style="--i:1;font-size:96px">친구에게 원뿔을 <span class="hl">어떻게</span> 설명할까요?</h1>
+        <div class="split">
+          <ol class="points"><li class="rise" style="--i:2"><span class="num">1</span><span>짝과 함께 원뿔 모양 물건을 하나 떠올려요.</span></li><li class="rise" style="--i:3"><span class="num">2</span><span>밑면, 꼭짓점, 모선, 높이를 넣어 설명해요.</span></li><li class="rise" style="--i:4"><span class="num">3</span><span>설명한 내용을 활동지에 적어요.</span></li></ol>
+          <div class="big-timer grow" data-nodrag data-min="5">
+            <svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="180" fill="none" stroke="#F2F4F6" stroke-width="22"/><circle class="ring" cx="200" cy="200" r="180" fill="none" stroke="#3182F6" stroke-width="22" stroke-linecap="round" transform="rotate(-90 200 200)" pathLength="1" stroke-dasharray="1 1"/></svg>
+            <p class="t-num">05:00</p>
+            <div class="t-btns"><button class="big-btn t-go">시작</button><button class="big-btn ghost t-reset">다시</button></div>
+          </div>
+        </div></section>
+<section class="slide" data-type="cases" data-k="8" aria-label="9번 화면"><p class="label rise" style="--i:0">생활 속 원뿔</p>
+      <h1 class="title rise" style="--i:1;font-size:96px">우리 주변의 원뿔은 <span class="hl">어디에</span> 있을까요?</h1>
+        <div class="cases"><div class="case rise" style="--i:2">
+          <figure class="case-art zoomable" data-cap="도로 공사장" data-group="cases" tabindex="0"><svg viewBox="0 0 800 520" role="img" aria-label="도로 공사장의 러버콘">
+          <rect width="800" height="520" fill="#DCEBFE"/><rect y="300" width="800" height="220" fill="#4E5968"/>
+          <path d="M40 410 L200 410 M300 410 L460 410 M560 410 L720 410" stroke="#FFD43B" stroke-width="12" stroke-linecap="round"/>
+          <rect x="520" y="150" width="210" height="150" fill="#FFD43B" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><path d="M560 300 L560 360 M690 300 L690 360" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="M555 210 L695 210 M555 250 L655 250" stroke="#191F28" stroke-width="10" stroke-linecap="round"/>
+          <g transform="translate(150 240) scale(0.95)">
+        <path d="M-70 150 L-70 136 L70 136 L70 150 Z" fill="#FF6B00" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M0 -10 L-50 136 L50 136 Z" fill="#FF7A1A" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-27 60 L27 60 L36 86 L-36 86 Z" fill="#ffffff" stroke="none"/>
+        <path d="M-12 18 L12 18 L18 36 L-18 36 Z" fill="#ffffff" stroke="none"/></g><g transform="translate(330 250) scale(0.9)">
+        <path d="M-70 150 L-70 136 L70 136 L70 150 Z" fill="#FF6B00" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M0 -10 L-50 136 L50 136 Z" fill="#FF7A1A" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-27 60 L27 60 L36 86 L-36 86 Z" fill="#ffffff" stroke="none"/>
+        <path d="M-12 18 L12 18 L18 36 L-18 36 Z" fill="#ffffff" stroke="none"/></g><g transform="translate(480 262) scale(0.85)">
+        <path d="M-70 150 L-70 136 L70 136 L70 150 Z" fill="#FF6B00" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M0 -10 L-50 136 L50 136 Z" fill="#FF7A1A" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-27 60 L27 60 L36 86 L-36 86 Z" fill="#ffffff" stroke="none"/>
+        <path d="M-12 18 L12 18 L18 36 L-18 36 Z" fill="#ffffff" stroke="none"/></g></svg><figcaption>도로 공사장</figcaption></figure>
+          <p class="case-q">어디가 원뿔과 닮았을까요?</p>
+          <div class="reveal small"><button class="big-btn">정답 보기</button><div class="reveal-box"><p class="case-a">러버콘의 몸통이 뾰족한 원뿔과 닮았어요.</p></div></div>
+        </div><div class="case rise" style="--i:3">
+          <figure class="case-art zoomable" data-cap="생일 파티" data-group="cases" tabindex="0"><svg viewBox="0 0 800 520" role="img" aria-label="생일 파티의 고깔모자">
+          <rect width="800" height="520" fill="#FFF4E6"/><rect y="380" width="800" height="140" fill="#F1D3B3"/>
+          <rect x="300" y="270" width="200" height="110" rx="12" fill="#ffffff" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><path d="M300 310 Q350 336 400 310 Q450 284 500 310" fill="none" stroke="#FF8FB1" stroke-width="12" stroke-linecap="round"/>
+          <path d="M360 270 L360 222 M400 270 L400 214 M440 270 L440 222" stroke="#191F28" stroke-width="8" stroke-linecap="round"/>
+          <path d="M360 200 Q352 212 360 220 Q368 212 360 200 Z M400 192 Q392 204 400 212 Q408 204 400 192 Z M440 200 Q432 212 440 220 Q448 212 440 200 Z" fill="#FF6B00"/>
+          <g transform="translate(140 300) scale(1)">
+        <path d="M0 -120 L-60 40 A60 16 0 0 0 60 40 Z" fill="#03B26C" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-30 -40 L30 -40 M-46 0 L46 0" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+        <circle cx="0" cy="-124" r="14" fill="#FFD43B" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(660 300) scale(1)">
+        <path d="M0 -120 L-60 40 A60 16 0 0 0 60 40 Z" fill="#3182F6" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-30 -40 L30 -40 M-46 0 L46 0" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+        <circle cx="0" cy="-124" r="14" fill="#FFD43B" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></g>
+          <path d="M60 60 L120 110 L180 60 L240 110 L300 60 L360 110 L420 60 L480 110 L540 60 L600 110 L660 60 L720 110" fill="none" stroke="#FFD43B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><figcaption>생일 파티</figcaption></figure>
+          <p class="case-q">고깔모자는 원뿔과 무엇이 다를까요?</p>
+          <div class="reveal small"><button class="big-btn">정답 보기</button><div class="reveal-box"><p class="case-a">고깔모자는 옆면만 있고 밑면이 뚫려 있어요.</p></div></div>
+        </div><div class="case rise" style="--i:4">
+          <figure class="case-art zoomable" data-cap="아이스크림 가게" data-group="cases" tabindex="0"><svg viewBox="0 0 800 520" role="img" aria-label="아이스크림 가게의 콘">
+          <rect width="800" height="520" fill="#EAF7F0"/><rect y="400" width="800" height="120" fill="#C9E8D7"/>
+          <rect x="60" y="70" width="680" height="70" rx="16" fill="#ffffff" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+          <g font-family="Do Hyeon" font-size="44" fill="#191F28" text-anchor="middle"><text x="400" y="122">아이스크림</text></g>
+          <g transform="translate(220 210) scale(1.05)">
+        <path d="M0 150 L-52 0 L52 0 Z" fill="#E7A35B" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-34 52 L22 120 M-14 4 L38 56 M34 52 L-22 120 M14 4 L-38 56" stroke="#B9732F" stroke-width="5" stroke-linecap="round"/>
+        <path d="M-58 4 A58 50 0 0 1 58 4 Z" fill="#FF8FB1" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(400 200) scale(1.1)">
+        <path d="M0 150 L-52 0 L52 0 Z" fill="#E7A35B" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-34 52 L22 120 M-14 4 L38 56 M34 52 L-22 120 M14 4 L-38 56" stroke="#B9732F" stroke-width="5" stroke-linecap="round"/>
+        <path d="M-58 4 A58 50 0 0 1 58 4 Z" fill="#9BE3B6" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></g><g transform="translate(580 210) scale(1.05)">
+        <path d="M0 150 L-52 0 L52 0 Z" fill="#E7A35B" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M-34 52 L22 120 M-14 4 L38 56 M34 52 L-22 120 M14 4 L-38 56" stroke="#B9732F" stroke-width="5" stroke-linecap="round"/>
+        <path d="M-58 4 A58 50 0 0 1 58 4 Z" fill="#FFE08A" stroke="#191F28" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></g></svg><figcaption>아이스크림 가게</figcaption></figure>
+          <p class="case-q">어느 부분이 원뿔 모양일까요?</p>
+          <div class="reveal small"><button class="big-btn">정답 보기</button><div class="reveal-box"><p class="case-a">아래쪽 과자 콘이 원뿔 모양이에요.</p></div></div>
+        </div></div>
+        <p class="credit">그림을 누르면 크게 볼 수 있어요. · 그림: 렉시오가 그린 그림</p></section>
+  <div class="tools">
+    <button class="tool" id="timerBtn" aria-label="타이머"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg></button>
+    <button class="tool" id="pickBtn" aria-label="발표자 뽑기"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></button>
+    <button class="tool" id="tocBtn" aria-label="목차"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+    <button class="tool" id="fullBtn" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="tool" id="prevBtn" aria-label="이전"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="tool" id="nextBtn" aria-label="다음"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div class="modal" id="timerModal"><div class="panel"><button class="mclose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2>타이머</h2>
+    <div class="row"><button class="chip-btn" data-sec="60">1분</button><button class="chip-btn on" data-sec="180">3분</button><button class="chip-btn" data-sec="300">5분</button><button class="chip-btn" data-sec="600">10분</button><button class="chip-btn" id="tPlus">+30초</button></div>
+    <p class="m-num" id="tNum">03:00</p>
+    <div class="row" style="justify-content:center"><button class="big-btn" id="tGo">시작</button><button class="big-btn ghost" id="tReset">다시</button></div></div></div>
+  <div class="modal" id="pickModal"><div class="panel"><button class="mclose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2>발표자 뽑기</h2>
+    <div class="row"><button class="chip-btn" id="pkMinus" aria-label="한 명 빼기">−</button><span class="chip-btn" id="pkN" style="border:0">18명</span><button class="chip-btn" id="pkPlus" aria-label="한 명 더하기">+</button></div>
+    <p class="m-num" id="pkNum">?</p><p class="picked-list" id="pkOut"></p>
+    <div class="row" style="justify-content:center"><button class="big-btn" id="pkGo">뽑기</button><button class="big-btn ghost" id="pkReset">처음부터</button></div></div></div>
+  <div class="modal" id="tocModal"><div class="panel"><button class="mclose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2>목차</h2><ul class="toc"><li><button><b>1</b>원뿔은 어떻게 생겼을까요?</button></li><li><button><b>2</b>뾰족한 물건들은 무엇이 닮았을까요?</button></li><li><button><b>3</b>어떤 도형이 원뿔일까요?</button></li><li><button><b>4</b>원뿔은 어떤 부분으로 되어 있을까요?</button></li><li><button><b>5</b>모선과 높이는 어떻게 다를까요?</button></li><li><button><b>6</b>직각삼각형을 돌리면 무엇이 생길까요?</button></li><li><button><b>7</b>얼마나 알고 있을까요?</button></li><li><button><b>8</b>친구에게 원뿔을 어떻게 설명할까요?</button></li><li><button><b>9</b>우리 주변의 원뿔은 어디에 있을까요?</button></li></ul>
+    <p class="made">렉시오 365로 만든 수업 · v1.0.0 · 제작자 김동규</p></div></div>
+  <div class="lightbox" role="dialog" aria-label="크게 보기"><div class="lb-img"></div><p class="lb-cap"></p>
+    <button class="lb-btn lb-x" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="lb-btn lb-l" aria-label="이전 그림"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="lb-btn lb-r" aria-label="다음 그림"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div class="modal" id="toast" style="background:none;pointer-events:none;align-items:flex-end;padding-bottom:140px"><p class="panel note" style="width:auto;padding:24px 40px"></p></div>
+  <div class="flash"></div><canvas class="confetti"></canvas>
+</div>
+<script>window.LESSON={"id":"sample-math-6-6-5","version":"1.0.0","meta":{"grade":6,"semester":2,"subject":"수학","unit":"6. 원기둥, 원뿔, 구","lessonNo":5,"lessonTitle":"원뿔을 알아볼까요","standard":"[6수03-07]","pages":"교과서 128~129쪽, 수학 익힘 82~83쪽","goal":"원뿔을 알고, 원뿔의 구성 요소와 성질을 이해할 수 있다.","minutes":40,"point":"#3182F6","classSize":18,"guideFile":"6_2_수학_6_원기둥원뿔구_지도서.pdf"},"plan":{"flow":[{"step":"도입","min":5,"what":"뾰족한 물건 살펴보기, 학습 문제 확인","slides":"1~2"},{"step":"전개","min":12,"what":"원뿔 찾기(끌어서 나누기), 구성 요소 돌려 보며 찾기","slides":"3~4"},{"step":"전개","min":18,"what":"모선과 높이 비교, 직각삼각형 돌려 원뿔 만들기, 짝 설명 활동","slides":"5~6, 8"},{"step":"정리","min":5,"what":"OX·객관식 퀴즈, 생활 속 원뿔 찾기","slides":"7, 9"}],"questions":["고깔모자와 러버콘은 무엇이 닮았을까요?","원뿔의 모선은 몇 개나 그을 수 있을까요?","직각삼각형의 다른 변을 축으로 돌리면 어떤 원뿔이 생길까요?"],"tools":["끌어서 나누기","3D 원뿔 돌려 보기","직각삼각형 돌려 만들기","OX·객관식 퀴즈","타이머","발표자 뽑기"],"materials":[{"slide":2,"kind":"그림","from":"렉시오가 그린 SVG","why":"고깔모자·러버콘·아이스크림콘을 한 장면에"},{"slide":9,"kind":"그림 3장","from":"렉시오가 그린 SVG","why":"시험판이라 사진 대신 그림(실제 앱은 Unsplash·Pixabay 사진)"}]},"slides":[{"type":"cover","label":"6학년 수학 · 6단원 원기둥, 원뿔, 구 · 5차시","title":"원뿔은 어떻게 생겼을까요?","hl":"어떻게","sub":"고깔모자 친구와 함께 알아봐요","character":"happy"},{"type":"hook","label":"생각 열기","title":"뾰족한 물건들은 무엇이 닮았을까요?","hl":"무엇이","body":"고깔모자, 러버콘, 아이스크림콘을 잘 살펴보세요.","scene":"cone-things","reveal":{"button":"생각해 볼까요","text":"밑면이 동그란 원이고, 위로 갈수록 좁아지다가 한 점에서 뾰족하게 만나요."}},{"type":"sort","label":"직접 해 보기 · 끌어서 나누기","title":"어떤 도형이 원뿔일까요?","hl":"원뿔","bins":["원뿔이에요","원뿔이 아니에요"],"items":[{"shape":"cone","bin":0},{"shape":"cylinder","bin":1},{"shape":"cone-wide","bin":0},{"shape":"pyramid4","bin":1},{"shape":"cone-side","bin":0},{"shape":"sphere","bin":1}],"hint":"밑면이 원 하나이고, 옆면이 굽은 면이며, 뾰족한 점이 있는지 살펴봐요."},{"type":"parts3d","label":"직접 해 보기 · 돌려 보기","title":"원뿔은 어떤 부분으로 되어 있을까요?","hl":"어떤 부분","body":"원뿔을 손가락으로 돌려 보고, 이름을 눌러 찾아보세요.","parts":[{"key":"base","name":"밑면","text":"평평한 면이에요. 모양은 원이에요."},{"key":"side","name":"옆면","text":"옆을 둘러싼 굽은 면이에요."},{"key":"apex","name":"원뿔의 꼭짓점","text":"뾰족한 부분의 점이에요."},{"key":"gen","name":"모선","text":"꼭짓점과 밑면 둘레의 한 점을 이은 선분이에요."},{"key":"height","name":"높이","text":"꼭짓점에서 밑면에 수직인 선분의 길이예요."}]},{"type":"concept","label":"개념 정리","title":"모선과 높이는 어떻게 다를까요?","hl":"어떻게","diagram":"cone-gen-height","points":["모선은 셀 수 없이 많고, 길이가 모두 같아요.","높이는 꼭짓점에서 밑면에 수직인 선분의 길이예요.","같은 원뿔에서 모선은 높이보다 길어요."],"conclusion":"모선은 비스듬히, 높이는 곧게 내려와요."},{"type":"revolve","label":"직접 해 보기 · 돌려 만들기","title":"직각삼각형을 돌리면 무엇이 생길까요?","hl":"무엇이","body":"8 cm 변을 축으로 삼각형을 한 바퀴 돌려 보세요.","tri":{"axis":8,"base":6,"slant":10},"reveal":{"button":"길이를 알아볼까요","rows":[["밑면의 지름","12 cm"],["모선의 길이","10 cm"],["높이","8 cm"]],"note":"밑면의 반지름이 6 cm라서 지름은 12 cm예요."}},{"type":"quiz","label":"얼마나 알고 있을까요?","questions":[{"kind":"ox","q":"원뿔의 모선은 하나뿐일까요?","a":false,"explain":"모선은 셀 수 없이 많이 그을 수 있어요."},{"kind":"mc","q":"원뿔에서 뾰족한 부분의 점은 무엇일까요?","options":["밑면","모선","원뿔의 꼭짓점","높이"],"a":2,"explain":"뾰족한 부분의 점을 원뿔의 꼭짓점이라고 해요."},{"kind":"ox","q":"같은 원뿔에서 모선은 높이보다 길까요?","a":true,"explain":"모선은 비스듬히 내려오니까 높이보다 길어요."},{"kind":"mc","q":"8 cm 변을 축으로 돌려 만든 원뿔의 밑면 지름은 몇 cm일까요?","options":["6 cm","8 cm","10 cm","12 cm"],"a":3,"explain":"반지름이 6 cm이므로 지름은 12 cm예요."},{"kind":"ox","q":"원뿔의 밑면은 2개일까요?","a":false,"explain":"원뿔의 밑면은 1개예요. 밑면이 2개인 것은 원기둥이에요."}]},{"type":"activity","label":"함께 해 보기 · 5분","title":"친구에게 원뿔을 어떻게 설명할까요?","hl":"어떻게","tasks":["짝과 함께 원뿔 모양 물건을 하나 떠올려요.","밑면, 꼭짓점, 모선, 높이를 넣어 설명해요.","설명한 내용을 활동지에 적어요."],"minutes":5},{"type":"cases","label":"생활 속 원뿔","title":"우리 주변의 원뿔은 어디에 있을까요?","hl":"어디에","body":"그림을 누르면 크게 볼 수 있어요.","photos":[{"scene":"case-cone-road","caption":"도로 공사장","q":"어디가 원뿔과 닮았을까요?","answer":"러버콘의 몸통이 뾰족한 원뿔과 닮았어요."},{"scene":"case-party","caption":"생일 파티","q":"고깔모자는 원뿔과 무엇이 다를까요?","answer":"고깔모자는 옆면만 있고 밑면이 뚫려 있어요."},{"scene":"case-icecream","caption":"아이스크림 가게","q":"어느 부분이 원뿔 모양일까요?","answer":"아래쪽 과자 콘이 원뿔 모양이에요."}],"credit":"그림: 렉시오가 그린 그림"}],"worksheet":{"problem":"원뿔을 알고, 원뿔의 구성 요소를 설명해 볼까요?","acts":[{"title":"활동 1. 원뿔을 모두 찾아볼까요?","guide":"원뿔인 것에 ○표 하세요.","kind":"circle-shapes","shapes":["cone","cylinder","cone-wide","pyramid4","cone-side","sphere"]},{"title":"활동 2. 원뿔의 각 부분은 이름이 무엇일까요?","guide":"빈칸에 알맞은 이름을 써넣으세요.","kind":"label-diagram","diagram":"cone-parts-blank","blanks":["①","②","③","④"]},{"title":"활동 3. 직각삼각형을 돌리면 어떤 원뿔이 생길까요?","guide":"8 cm 변을 축으로 한 바퀴 돌렸어요. 빈칸을 채우세요.","kind":"blanks","diagram":"revolve-tri","rows":["밑면의 지름: (        ) cm","모선의 길이: (        ) cm","높이: (        ) cm"]},{"title":"생각 넓히기. 6 cm 변을 축으로 돌리면 무엇이 달라질까요?","guide":"달라지는 점을 써 보세요.","kind":"lines","lines":3}],"self":["원뿔을 찾고, 원뿔의 구성 요소를 말할 수 있어요.","원뿔의 모선과 높이를 비교해 설명할 수 있어요."]},"sources":[{"what":"차시 목표·발문·수치","from":"6-2 수학 지도서 6단원 5차시(교과서 128~129쪽)"},{"what":"그림","from":"렉시오가 직접 그린 SVG"}]};</script>
+<script>{(function deckRuntime() {
+    const L = window.LESSON;
+    const stage = document.getElementById('stage');
+    const slides = Array.from(stage.querySelectorAll('.slide'));
+    const KEY = 'lexio-deck-' + L.id;
+    let S = 1, cur = 0;
+    const store = {
+      get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+      set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    };
+    const $ = (sel, el) => (el || document).querySelector(sel);
+    const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
+
+    function fit() {
+      const w = window.innerWidth, h = window.innerHeight, a = w / h;
+      const sw = a >= 16 / 9 ? Math.min(1080 * a, 2560) : 1920;
+      const sh = a >= 16 / 9 ? 1080 : 1920 / a;
+      S = Math.min(w / sw, h / sh);
+      stage.style.width = sw + 'px'; stage.style.height = sh + 'px';
+      stage.style.setProperty('--s', S);
+    }
+    window.addEventListener('resize', fit); fit();
+
+    /* 넘기기 */
+    const pageNo = $('#pageNo');
+    function go(n, quiet) {
+      n = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => { s.classList.toggle('on', i === n); s.classList.remove('in'); });
+      cur = n; store.set(KEY, n);
+      const s = slides[n]; void s.offsetWidth; s.classList.add('in');
+      pageNo.textContent = (n + 1) + ' / ' + slides.length;
+      $$('.toc button').forEach((b, i) => b.classList.toggle('cur', i === n));
+      if (!quiet && s.dataset.type && enter[s.dataset.type]) enter[s.dataset.type](s);
+    }
+    const enter = {};
+    const modalOpen = () => !!$('.modal.open, .lightbox.open');
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeAll(); return; }
+      if (modalOpen()) { if ($('.lightbox.open')) { if (e.key === 'ArrowRight') lbStep(1); if (e.key === 'ArrowLeft') lbStep(-1); } return; }
+      if (e.target.matches && e.target.matches('input')) return;
+      if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.key === 'Enter' && e.target.matches && e.target.matches('button')) return; e.preventDefault(); go(cur + 1); }
+      else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+      else if (/^[0-9]$/.test(e.key)) { go(e.key === '0' ? 9 : +e.key - 1); }
+    });
+    let sx = null, sy = 0;
+    stage.addEventListener('pointerdown', (e) => { if (modalOpen() || e.target.closest('[data-nodrag],button,input')) { sx = null; return; } sx = e.clientX; sy = e.clientY; });
+    stage.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 80 * S + 30 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1)); });
+    $('#homeBtn').onclick = () => go(0);
+    $('#prevBtn').onclick = () => go(cur - 1);
+    $('#nextBtn').onclick = () => go(cur + 1);
+    $('#fullBtn').onclick = () => {
+      try {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => toast('키보드의 F11을 눌러 전체 화면으로 볼 수 있어요')); }
+      } catch (e) { toast('키보드의 F11을 눌러 전체 화면으로 볼 수 있어요'); }
+    };
+    function toast(t) { const n = $('#toast'); n.textContent = t; n.classList.add('open'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('open'), 2600); }
+
+    /* 모달 */
+    function openModal(id) { closeAll(); $('#' + id).classList.add('open'); }
+    function closeAll() { $$('.modal.open,.lightbox.open').forEach((m) => m.classList.remove('open')); }
+    $$('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('.mclose')) m.classList.remove('open'); }));
+    $('#tocBtn').onclick = () => openModal('tocModal');
+    $$('.toc button').forEach((b, i) => b.onclick = () => { closeAll(); go(i); });
+
+    /* 도구: 타이머 */
+    const tm = { total: 180, left: 180, run: false, id: 0 };
+    const tNum = $('#tNum'), tTop = $('#tTop');
+    const fmt = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    function tDraw() { tNum.textContent = fmt(tm.left); tNum.classList.toggle('end', tm.left === 0); tTop.textContent = tm.run || (tm.left < tm.total && tm.left > 0) ? fmt(tm.left) : ''; $('#tGo').textContent = tm.run ? '멈춤' : '시작'; $('#timerBtn').classList.toggle('on', tm.run); }
+    function tSet(sec) { tm.total = tm.left = sec; tm.run = false; clearInterval(tm.id); tDraw(); }
+    $$('#timerModal [data-sec]').forEach((b) => b.onclick = () => { $$('#timerModal [data-sec]').forEach((x) => x.classList.toggle('on', x === b)); tSet(+b.dataset.sec); });
+    $('#tPlus').onclick = () => { tm.left += 30; tm.total = Math.max(tm.total, tm.left); tDraw(); };
+    $('#tGo').onclick = () => {
+      if (tm.run) { tm.run = false; clearInterval(tm.id); }
+      else { if (tm.left === 0) tm.left = tm.total; tm.run = true; tm.id = setInterval(() => { tm.left--; if (tm.left <= 0) { tm.left = 0; tm.run = false; clearInterval(tm.id); openModal('timerModal'); } tDraw(); }, 1000); }
+      tDraw();
+    };
+    $('#tReset').onclick = () => tSet(tm.total);
+    $('#timerBtn').onclick = () => openModal('timerModal');
+    tDraw();
+
+    /* 도구: 발표자 뽑기 */
+    const pk = { n: store.get('lexio-pick-n', L.meta.classSize || 18), out: [] };
+    function pkDraw() { $('#pkN').textContent = pk.n + '명'; $('#pkOut').textContent = pk.out.length ? '뽑힌 번호: ' + pk.out.join(', ') : ''; }
+    $('#pkMinus').onclick = () => { pk.n = Math.max(2, pk.n - 1); store.set('lexio-pick-n', pk.n); pkDraw(); };
+    $('#pkPlus').onclick = () => { pk.n = Math.min(40, pk.n + 1); store.set('lexio-pick-n', pk.n); pkDraw(); };
+    $('#pkReset').onclick = () => { pk.out = []; $('#pkNum').textContent = '?'; pkDraw(); };
+    $('#pkGo').onclick = () => {
+      const left = []; for (let i = 1; i <= pk.n; i++) if (!pk.out.includes(i)) left.push(i);
+      if (!left.length) { $('#pkNum').textContent = '끝'; return; }
+      const pick = left[Math.floor(Math.random() * left.length)];
+      let k = 0; const el = $('#pkNum'); el.classList.remove('end');
+      const id = setInterval(() => { el.textContent = left[Math.floor(Math.random() * left.length)]; if (++k > 14) { clearInterval(id); el.textContent = pick + '번'; el.classList.add('end'); pk.out.push(pick); pkDraw(); } }, 70);
+    };
+    $('#pickBtn').onclick = () => openModal('pickModal');
+    pkDraw();
+
+    /* 꽃가루 */
+    const cv = $('canvas.confetti'), cx = cv.getContext('2d');
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function confetti() {
+      if (reduce) return;
+      cv.width = stage.offsetWidth; cv.height = stage.offsetHeight;
+      const cols = ['#3182F6', '#03B26C', '#FF6B00', '#FFD43B', '#F04452', '#7C5CFF'];
+      const ps = Array.from({ length: 140 }, () => ({ x: cv.width / 2 + (Math.random() - .5) * 300, y: cv.height * .55, vx: (Math.random() - .5) * 34, vy: -Math.random() * 30 - 12, r: Math.random() * 10 + 8, c: cols[Math.floor(Math.random() * cols.length)], a: Math.random() * 6 }));
+      const t0 = performance.now();
+      (function f(t) { const k = (t - t0) / 1700; cx.clearRect(0, 0, cv.width, cv.height); if (k >= 1) return; ps.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += 1.1; p.a += .2; cx.save(); cx.globalAlpha = 1 - k; cx.translate(p.x, p.y); cx.rotate(p.a); cx.fillStyle = p.c; cx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); cx.restore(); }); requestAnimationFrame(f); })(t0);
+    }
+    function flash() { const f = $('.flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+
+    /* 눌러서 공개 */
+    $$('.reveal .big-btn').forEach((b) => b.onclick = () => b.closest('.reveal').classList.add('open'));
+
+    /* 크게 보기 */
+    let lbList = [], lbI = 0;
+    function lbShow() { const f = lbList[lbI]; $('.lb-img').innerHTML = f.querySelector('svg').outerHTML; $('.lb-cap').textContent = f.dataset.cap || ''; $$('.lb-l,.lb-r').forEach((b) => b.style.display = lbList.length > 1 ? 'flex' : 'none'); }
+    function lbStep(d) { lbI = (lbI + d + lbList.length) % lbList.length; lbShow(); }
+    $$('.zoomable').forEach((f) => {
+      const open = () => { lbList = f.dataset.group ? $$('.zoomable[data-group="' + f.dataset.group + '"]', f.closest('.slide')) : [f]; lbI = lbList.indexOf(f); lbShow(); $('.lightbox').classList.add('open'); };
+      f.addEventListener('click', open); f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    });
+    $('.lightbox').addEventListener('click', (e) => { if (e.target.closest('.lb-l')) lbStep(-1); else if (e.target.closest('.lb-r')) lbStep(1); else $('.lightbox').classList.remove('open'); });
+
+    /* 끌어서 나누기 */
+    $$('.slide[data-type="sort"]').forEach((sl) => {
+      const tray = $('.tray', sl), state = $('.state', sl), hint = state.textContent;
+      const total = $$('.sort-item', sl).length; let picked = null;
+      const say = (t, cls) => { state.textContent = t; state.className = 'state sub ' + (cls || ''); };
+      function judge(item, bin) {
+        if (+item.dataset.bin === +bin.dataset.bin) {
+          $('.bin-in', bin).appendChild(item); item.classList.add('done'); item.classList.remove('picked');
+          const left = total - $$('.sort-item.done', sl).length;
+          if (left === 0) { say('모두 맞혔어요! 밑면이 원이고 뾰족한 꼭짓점이 있는 도형이 원뿔이에요.', 'good'); confetti(); }
+          else say('맞았어요! 남은 도형 ' + left + '개', 'good');
+        } else {
+          item.classList.remove('picked'); item.animate([{ transform: 'translateX(-16px)' }, { transform: 'translateX(16px)' }, { transform: 'none' }], { duration: 360 });
+          flash(); say(bin.dataset.bin === '0' ? '다시 볼까요? 밑면이 원 하나인지, 뾰족한 점이 있는지 살펴봐요.' : '다시 볼까요? 이 도형은 밑면이 원이고 꼭짓점이 하나예요.', 'bad');
+        }
+        picked = null;
+      }
+      $$('.sort-item', sl).forEach((it) => {
+        let st = null;
+        it.addEventListener('pointerdown', (e) => { if (it.classList.contains('done')) return; it.setPointerCapture(e.pointerId); st = { x: e.clientX, y: e.clientY, moved: false }; });
+        it.addEventListener('pointermove', (e) => {
+          if (!st) return; const dx = (e.clientX - st.x) / S, dy = (e.clientY - st.y) / S;
+          if (!st.moved && Math.hypot(dx, dy) < 8) return; st.moved = true; it.classList.add('drag');
+          it.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.06)';
+          const under = document.elementFromPoint(e.clientX, e.clientY); $$('.bin', sl).forEach((b) => b.classList.toggle('hot', !!under && b.contains(under)));
+        });
+        const end = (e) => {
+          if (!st) return; const moved = st.moved; st = null; it.classList.remove('drag'); it.style.transform = '';
+          $$('.bin', sl).forEach((b) => b.classList.remove('hot'));
+          if (!moved) { if (picked === it) { it.classList.remove('picked'); picked = null; say(hint); } else { $$('.sort-item', sl).forEach((x) => x.classList.remove('picked')); it.classList.add('picked'); picked = it; say('어느 칸에 넣을까요? 칸을 눌러 보세요.'); } return; }
+          const under = document.elementFromPoint(e.clientX, e.clientY); const bin = under && under.closest('.bin');
+          if (bin && sl.contains(bin)) judge(it, bin);
+        };
+        it.addEventListener('pointerup', end); it.addEventListener('pointercancel', () => { st = null; it.classList.remove('drag'); it.style.transform = ''; });
+      });
+      $$('.bin', sl).forEach((b) => b.addEventListener('click', (e) => { if (picked && !e.target.closest('.sort-item')) judge(picked, b); }));
+    });
+
+    /* 3D 원뿔 (돌려 보기) */
+    function rot(p, yaw, pitch) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x = p[0] * cy + p[2] * sy, z1 = -p[0] * sy + p[2] * cy;
+      const y = p[1] * cp - z1 * sp, z = p[1] * sp + z1 * cp;
+      return [x, y, z];
+    }
+    function coneSvg(o) { // o: {R,H,yaw,pitch,k,part,sweep,tri}
+      const N = 72, R = o.R, H = o.H, k = o.k, off = H / 2;
+      const P = (p) => rot([p[0], p[1] - off, p[2]], o.yaw, o.pitch);
+      const sc = (q) => [q[0] * k, -q[1] * k];
+      const apex = P([0, H, 0]), ctr = P([0, 0, 0]);
+      const base = []; for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2; base.push(P([R * Math.cos(t), 0, R * Math.sin(t)])); }
+      const tri = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return u[0] * v[1] - u[1] * v[0]; };
+      const visSide = base.map((b, i) => tri(apex, base[(i + 1) % N], b) > 0); // 시계 반대 방향 = 보임
+      const baseVis = tri(base[0], base[N / 4], base[N / 2]) > 0;
+      const pt = (q) => sc(q).map((v) => v.toFixed(1)).join(' ');
+      const pc = o.color, soft = o.soft, soft2 = o.soft2;
+      let out = '';
+      // 면
+      const sweepN = o.sweep == null ? N : Math.round(o.sweep / 360 * N);
+      if (baseVis && sweepN === N) out += `<path d="M${base.map(pt).join(' L')} Z" fill="${o.part === 'base' ? soft2 : '#F2F7FF'}" stroke="none"/>`;
+      for (let i = 0; i < sweepN; i++) { if (!visSide[i] && sweepN === N) continue; out += `<path d="M${pt(apex)} L${pt(base[i])} L${pt(base[(i + 1) % N])} Z" fill="${o.part === 'side' ? soft2 : soft}" stroke="${o.part === 'side' ? soft2 : soft}" stroke-width="1.5" ${sweepN < N ? 'opacity=".75"' : ''}/>`; }
+      // 밑면 둘레 (보이는 부분 실선, 가려진 부분 점선)
+      const edgeVis = (i) => baseVis || visSide[i];
+      for (let i = 0; i < sweepN; i++) {
+        const a = base[i], b = base[(i + 1) % N];
+        const hidden = sweepN === N && !edgeVis(i);
+        out += `<path d="M${pt(a)} L${pt(b)}" stroke="${o.part === 'base' ? pc : '#191F28'}" stroke-width="${o.part === 'base' ? 10 : 6}" stroke-linecap="round" ${hidden ? 'stroke-dasharray="0.1 16" opacity=".55"' : ''}/>`;
+      }
+      if (sweepN < N) { // 아직 다 돌리지 않은 원은 점선으로
+        for (let i = sweepN; i < N; i += 2) out += `<path d="M${pt(base[i])} L${pt(base[(i + 1) % N])}" stroke="#B0B8C1" stroke-width="4" stroke-linecap="round"/>`;
+      }
+      // 옆선(윤곽)
+      if (sweepN === N) for (let i = 0; i < N; i++) { if (visSide[i] !== visSide[(i - 1 + N) % N]) out += `<path d="M${pt(apex)} L${pt(base[i])}" stroke="#191F28" stroke-width="6" stroke-linecap="round"/>`; }
+      // 강조
+      const lab = (q, t, dx, dy, col) => { const s = sc(q); return `<text x="${(s[0] + dx).toFixed(0)}" y="${(s[1] + dy).toFixed(0)}" font-family="Do Hyeon" font-size="46" fill="${col || pc}" paint-order="stroke" stroke="#fff" stroke-width="12" stroke-linejoin="round" text-anchor="middle">${t}</text>`; };
+      if (o.part === 'height' || o.tri) {
+        out += `<path d="M${pt(apex)} L${pt(ctr)}" stroke="${o.tri ? '#191F28' : pc}" stroke-width="${o.tri ? 5 : 9}" stroke-dasharray="16 14" stroke-linecap="round"/>`;
+      }
+      if (o.part === 'height') out += lab([(apex[0] + ctr[0]) / 2, (apex[1] + ctr[1]) / 2, 0], '높이', -70, 10);
+      if (o.part === 'gen') {
+        let bi = 0; base.forEach((b, i) => { if (b[2] > base[bi][2]) bi = i; });
+        out += `<path d="M${pt(apex)} L${pt(base[bi])}" stroke="${pc}" stroke-width="11" stroke-linecap="round"/>`;
+        out += lab([(apex[0] + base[bi][0]) / 2, (apex[1] + base[bi][1]) / 2, 0], '모선', 70, 0);
+      }
+      if (o.part === 'base') out += lab(ctr, '밑면', 0, 16);
+      if (o.part === 'side') out += lab([(apex[0] * .45 + ctr[0] * .55), (apex[1] * .45 + ctr[1] * .55), 0], '옆면', 0, 16);
+      if (o.part === 'apex') out += `<circle cx="${sc(apex)[0].toFixed(1)}" cy="${sc(apex)[1].toFixed(1)}" r="18" fill="${pc}"/>` + lab(apex, '원뿔의 꼭짓점', 0, -36);
+      if (o.tri) { // 돌리는 직각삼각형
+        const t = o.sweep / 180 * Math.PI, q = P([R * Math.cos(t), 0, R * Math.sin(t)]);
+        out += `<path d="M${pt([(apex[0] + ctr[0]) / 2, (apex[1] + ctr[1]) / 2])} L${pt(apex)} L${pt(q)} L${pt(ctr)} Z" fill="${pc}" fill-opacity=".55" stroke="${pc}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>`;
+        const top = P([0, H + 1.6, 0]), bot = P([0, -1.4, 0]);
+        out += `<path d="M${pt(top)} L${pt(bot)}" stroke="#191F28" stroke-width="4" stroke-dasharray="4 12" stroke-linecap="round"/>`;
+        out += lab([(apex[0] + ctr[0]) / 2, (apex[1] + ctr[1]) / 2, 0], o.tri.axis + ' cm', -78, 14, '#191F28');
+        out += lab([(ctr[0] + q[0]) / 2, (ctr[1] + q[1]) / 2, 0], o.tri.base + ' cm', 0, 54, '#191F28');
+        out += lab([(apex[0] + q[0]) / 2, (apex[1] + q[1]) / 2, 0], o.tri.slant + ' cm', 76, 0, '#191F28');
+        out += `<circle cx="${sc(apex)[0].toFixed(1)}" cy="${sc(apex)[1].toFixed(1)}" r="9" fill="#191F28"/>`;
+      }
+      return out;
+    }
+    const tint = (hex, a) => { const n = parseInt(hex.slice(1), 16), m = (c) => Math.round(255 - (255 - c) * a); return 'rgb(' + m(n >> 16) + ',' + m((n >> 8) & 255) + ',' + m(n & 255) + ')'; };
+    const PC = L.meta.point, SOFT = tint(PC, .14), SOFT2 = tint(PC, .45);
+
+    $$('.slide[data-type="parts3d"]').forEach((sl) => {
+      const svg = $('.v3d', sl), view = $('.viewer', sl);
+      const st = { yaw: -0.5, pitch: 0.32, part: null, touched: false };
+      const parts = (L.slides[+sl.dataset.k].parts || []);
+      const draw = () => { svg.innerHTML = coneSvg({ R: 6, H: 8, k: 38, yaw: st.yaw, pitch: st.pitch, part: st.part, color: PC, soft: SOFT, soft2: SOFT2 }); };
+      let drag = null;
+      view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch }; st.touched = true; $('.hint', sl).style.opacity = 0; view.style.cursor = 'grabbing'; });
+      view.addEventListener('pointermove', (e) => { if (!drag) return; st.yaw = drag.yaw + (e.clientX - drag.x) / S * 0.008; st.pitch = Math.max(-1.1, Math.min(1.3, drag.pitch + (e.clientY - drag.y) / S * 0.006)); draw(); });
+      const up = () => { drag = null; view.style.cursor = ''; };
+      view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+      $$('.pill-btn', sl).forEach((b) => b.onclick = () => {
+        const p = parts.find((x) => x.key === b.dataset.part); st.part = st.part === p.key ? null : p.key;
+        $$('.pill-btn', sl).forEach((x) => x.classList.toggle('on', x.dataset.part === st.part));
+        $('.part-box .key', sl).textContent = st.part ? p.name : '이름을 눌러 보세요';
+        $('.part-box .sub', sl).textContent = st.part ? p.text : '';
+        if (p.key === 'base' && st.part && st.pitch > -0.2) { st.pitch = -0.45; }
+        if (p.key !== 'base' && st.part && st.pitch < 0.1) { st.pitch = 0.32; }
+        draw();
+      });
+      (function idle() { if (!st.touched && sl.classList.contains('on') && !reduce) { st.yaw += 0.004; draw(); } requestAnimationFrame(idle); })();
+      draw();
+    });
+
+    $$('.slide[data-type="revolve"]').forEach((sl) => {
+      const v = $('.viewer', sl), svg = $('.vrev', sl), range = $('input', sl), deg = $('.deg', sl);
+      const tri = { axis: +v.dataset.axis, base: +v.dataset.base, slant: +v.dataset.slant };
+      const draw = () => { const a = +range.value; deg.textContent = a + '°'; svg.innerHTML = coneSvg({ R: tri.base, H: tri.axis, k: 34, yaw: -0.38, pitch: 0.3, sweep: a, tri, color: PC, soft: SOFT, soft2: SOFT2 }); };
+      range.addEventListener('input', draw);
+      let anim = 0;
+      $('.play', sl).onclick = () => { cancelAnimationFrame(anim); const from = +range.value >= 360 ? 0 : +range.value, t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 3200); range.value = Math.round(from + (360 - from) * k); draw(); if (k < 1) anim = requestAnimationFrame(f); })(t0); };
+      draw();
+    });
+
+    /* 퀴즈 */
+    $$('.slide[data-type="quiz"]').forEach((sl) => {
+      const qs = $$('.q', sl), end = $('.q-end', sl), next = $('.next-q', sl), sc = $('.score b', sl);
+      let i = 0, right = 0;
+      const show = (n) => { qs.forEach((q, k) => q.classList.toggle('on', k === n)); end.classList.toggle('on', n >= qs.length); next.disabled = true; next.style.visibility = n >= qs.length ? 'hidden' : 'visible'; next.textContent = n === qs.length - 1 ? '결과 보기' : '다음 문제'; };
+      qs.forEach((q) => {
+        const kind = q.dataset.kind, a = q.dataset.a, ex = $('.explain', q);
+        $$('.ox-btn,.mc-btn', q).forEach((b) => b.onclick = () => {
+          if (q.dataset.done) return; q.dataset.done = 1;
+          const ok = String(b.dataset.v) === String(a);
+          if (ok) { b.classList.add('ok-pick'); right++; sc.textContent = right; confetti(); ex.className = 'explain good'; ex.textContent = '정답이에요! ' + ex.dataset.text; }
+          else { b.classList.add('bad-pick'); flash(); $$('.ox-btn,.mc-btn', q).forEach((x) => { if (String(x.dataset.v) === String(a)) x.style.borderColor = 'var(--ok)'; }); ex.className = 'explain bad'; ex.textContent = '아쉬워요. ' + ex.dataset.text; }
+          next.disabled = false;
+        });
+      });
+      next.onclick = () => { i++; if (i >= qs.length) { $('.final', sl).textContent = right; if (right === qs.length) confetti(); } show(i); };
+      $('.again', sl).onclick = () => { i = 0; right = 0; sc.textContent = 0; qs.forEach((q) => { delete q.dataset.done; $('.explain', q).textContent = ''; $('.explain', q).className = 'explain'; $$('.ox-btn,.mc-btn', q).forEach((x) => { x.className = x.className.replace(/ ?(ok|bad)-pick/g, ''); x.style.borderColor = ''; }); }); show(0); };
+      show(0);
+    });
+
+    /* 활동 타이머 */
+    $$('.big-timer').forEach((bt) => {
+      const total = (+bt.dataset.min || 5) * 60; let left = total, run = false, id = 0;
+      const num = $('.t-num', bt), ring = $('.ring', bt), goB = $('.t-go', bt);
+      const draw = () => { num.textContent = fmt(left); ring.style.strokeDasharray = (left / total) + ' 1'; goB.textContent = run ? '멈춤' : (left === 0 ? '다시 시작' : '시작'); bt.classList.toggle('end', left === 0); };
+      goB.onclick = () => { if (run) { run = false; clearInterval(id); } else { if (left === 0) left = total; run = true; id = setInterval(() => { left--; if (left <= 0) { left = 0; run = false; clearInterval(id); } draw(); }, 1000); } draw(); };
+      $('.t-reset', bt).onclick = () => { run = false; clearInterval(id); left = total; draw(); };
+      draw();
+    });
+
+    /* 화면 넘침 검사 (앱의 자동 검수에서 불러요) */
+    window.__lexioCheck = function () {
+      const keep = cur, out = [];
+      slides.forEach((s, i) => {
+        go(i, true); s.classList.remove('in');
+        const sr = s.getBoundingClientRect();
+        s.querySelectorAll('h1,h2,p,li,button,.bin,.case,figure,.viewer,.big-timer,.reveal-box,table').forEach((el) => {
+          if (el.closest('.q:not(.on),.q-end:not(.on),.reveal-box:not(:only-child)') && getComputedStyle(el).display === 'none') return;
+          const r = el.getBoundingClientRect(); if (!r.width && !r.height) return;
+          const tol = 2;
+          if (r.left < sr.left - tol || r.right > sr.right + tol || r.top < sr.top - tol || r.bottom > sr.bottom + tol) out.push({ slide: i + 1, what: (el.textContent || el.className).trim().slice(0, 24), why: '화면 밖으로 나감' });
+          else if (el.scrollWidth > el.clientWidth + tol && getComputedStyle(el).overflow !== 'visible') out.push({ slide: i + 1, what: (el.textContent || '').trim().slice(0, 24), why: '글이 잘림' });
+        });
+      });
+      go(keep, true); slides[keep].classList.add('in');
+      return out;
+    };
+
+    go(Math.min(store.get(KEY, 0), slides.length - 1));
+    document.fonts && document.fonts.ready.then(fit);
+  })();}</script>
+</body></html>

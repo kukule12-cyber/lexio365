@@ -1,0 +1,1033 @@
+/* 렉시오 365 · 수업 JSON → 전자칠판 슬라이드 HTML + A4 활동지 HTML
+ * 버전 1.5.6 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
+ * Claude가 돌려준 수업 JSON(sample-lesson.js 모양)을 정해진 틀로 그려요.
+ * 같은 코드가 브라우저(앱 미리보기)와 node(샘플 파일 만들기)에서 모두 돌아요.
+ */
+(function (root) {
+  'use strict';
+  const VERSION = '1.5.6';
+  const TOOLS = root.LexioTools || (typeof require === 'function' ? require('./tools.js') : null);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* ---------- 그림 (인라인 SVG) ---------- */
+  const INK = '#191F28';
+  function shape(kind, point, opt) {
+    const o = opt || {};
+    const sw = o.sw || 5;
+    const fill = o.fill || tint(point, 0.16);
+    const line = `stroke="${INK}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"`;
+    const dash = `stroke="${INK}" stroke-width="${sw - 1}" stroke-dasharray="10 10" stroke-linecap="round" fill="none"`;
+    const cone = (ax, ay, rx, by, ry) =>
+      `<path d="M${(ax + (ax - rx)) / 2} ${(ay + by) / 2} L${ax} ${ay} L${ax + rx} ${by} A${rx} ${ry} 0 0 1 ${ax - rx} ${by} Z" fill="${fill}" ${line}/>` +
+      `<path d="M${ax - rx} ${by} A${rx} ${ry} 0 0 1 ${ax + rx} ${by}" ${dash}/>`;
+    let body = '';
+    switch (kind) {
+      case 'cone': body = cone(100, 28, 58, 162, 16); break;
+      case 'cone-wide': body = cone(100, 74, 80, 160, 20); break;
+      case 'cone-side': body = `<g transform="rotate(-90 100 100)">${cone(100, 32, 50, 158, 14)}</g>`; break;
+      case 'cylinder':
+        body = `<path d="M40 100 L40 52 A60 16 0 0 1 160 52 L160 152 A60 16 0 0 1 40 152 Z" fill="${fill}" ${line}/>` +
+          `<path d="M40 52 A60 16 0 0 0 160 52" fill="none" ${line}/>` +
+          `<path d="M40 152 A60 16 0 0 1 160 152" ${dash}/>`;
+        break;
+      case 'pyramid4':
+        body = `<path d="M85 165 L36 156 L100 30 L148 168 Z" fill="${fill}" ${line}/>` +
+          `<path d="M148 168 L170 138 L100 30 Z" fill="${tint(point, 0.28)}" ${line}/>` +
+          `<path d="M36 156 L66 128 L170 138 M66 128 L100 30" ${dash}/>`;
+        break;
+      case 'sphere':
+        body = `<circle cx="100" cy="100" r="70" fill="${fill}" ${line}/>` +
+          `<path d="M30 100 A70 18 0 0 0 170 100" fill="none" ${line}/>` +
+          `<path d="M30 100 A70 18 0 0 1 170 100" ${dash}/>`;
+        break;
+      default: body = '';
+    }
+    return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(SHAPE_NAME[kind] || kind)}">${body}</svg>`;
+  }
+  const SHAPE_NAME = { cone: '원뿔', 'cone-wide': '납작한 원뿔', 'cone-side': '누운 원뿔', cylinder: '원기둥', pyramid4: '사각뿔', sphere: '구' };
+
+  function tint(hex, a) { // 흰색과 섞은 연한 색 (투명도 대신 실제 색)
+    const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const m = (c) => Math.round(255 - (255 - c) * a);
+    return '#' + [m(r), m(g), m(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  // 템플릿 테마: 선생님이 고른(또는 올려서 분석한) 템플릿의 색·배치. 알려진 값만 받아요.
+  let THEME = null;
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  function cleanTheme(t) {
+    if (!t || typeof t !== 'object') return null;
+    const o = {}, col = ['bg', 'surface', 'ink', 'band', 'bandText', 'point', 'accent', 'frameColor'];
+    col.forEach((k) => { if (HEX.test(String(t[k] || ''))) o[k] = t[k]; });
+    if (!o.point) return null;
+    o.frame = !!t.frame; o.sparkles = !!t.sparkles;
+    o.titleStyle = t.titleStyle === 'plain' ? 'plain' : 'band';
+    o.radius = Math.max(16, Math.min(56, Math.round(+t.radius || 36)));
+    if (okImg(t.character)) o.character = t.character;
+    return o;
+  }
+
+  // 표지 캐릭터: 템플릿 캐릭터 그림이 있으면 그것, 없으면 웃는 원뿔 친구
+  // 원뿔·원기둥 같은 입체도형 차시인지 (이때만 원뿔 친구·원뿔 도식을 써요, 1.5.6)
+  const coneLesson = (L) => { const m = (L && L.meta) || {}; return /수학/.test(m.subject || '') && /원뿔|원기둥|입체/.test((m.unit || '') + ' ' + (m.lessonTitle || '')); };
+  function character(point, mood, L) {
+    if (THEME && THEME.character) return `<img class="chara chara-img sway" src="${THEME.character}" alt="캐릭터">`;
+    if (L && !coneLesson(L)) return ''; // 1.5.6: 단원에 맞는 캐릭터가 없으면 넣지 않아요
+    const face = mood === 'wow'
+      ? `<circle cx="168" cy="250" r="11" fill="${INK}"/><circle cx="232" cy="250" r="11" fill="${INK}"/><ellipse cx="200" cy="292" rx="16" ry="20" fill="${INK}"/>`
+      : `<circle cx="168" cy="248" r="11" fill="${INK}"/><circle cx="232" cy="248" r="11" fill="${INK}"/><path d="M174 284 Q200 308 226 284" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>` +
+        `<circle cx="146" cy="282" r="13" fill="#FFB3A7"/><circle cx="254" cy="282" r="13" fill="#FFB3A7"/>`;
+    return `<svg class="chara" viewBox="0 0 400 460" role="img" aria-label="웃는 원뿔 친구">
+      <g class="sway">
+        <path d="M200 380 L80 360 L200 40 L320 360 Z" fill="${point}" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M80 360 A120 30 0 0 0 320 360" fill="${tint(point, 0.55)}" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M104 300 L296 300 M128 236 L272 236" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".55"/>
+        <circle cx="200" cy="40" r="20" fill="#FFD43B" stroke="${INK}" stroke-width="8"/>
+        <ellipse cx="200" cy="262" rx="74" ry="64" fill="#ffffff" stroke="${INK}" stroke-width="7"/>
+        ${face}
+        <path d="M150 386 L140 430 M250 386 L260 430" stroke="${INK}" stroke-width="10" stroke-linecap="round"/>
+      </g>
+    </svg>`;
+  }
+
+  // 어느 과목에나 쓰는 개념 도식: 가운데 핵심 낱말과 번호 셋 (1.5.6)
+  function keyMap(s, point) {
+    const word = String(s.hl || '').trim().slice(0, 8) || '핵심';
+    const fs = word.length <= 3 ? 76 : word.length <= 5 ? 60 : 46;
+    const node = (x, y, n) => `<g class="pop" style="--i:${n + 1}"><circle cx="${x}" cy="${y}" r="78" fill="#ffffff" stroke="${point}" stroke-width="10"/><text x="${x}" y="${y + 30}" text-anchor="middle" font-family="Do Hyeon" font-size="88" fill="${point}">${n}</text></g>`;
+    return `<svg viewBox="0 0 760 700" role="img" aria-label="${esc(word)}의 핵심 세 가지">
+      <path class="draw" d="M380 104 L380 350 M140 560 L380 350 L620 560" fill="none" stroke="${tint(point, 0.45)}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="380" cy="350" r="136" fill="${point}" stroke="${INK}" stroke-width="8"/>
+      <text x="380" y="${350 + fs * 0.36}" text-anchor="middle" font-family="Do Hyeon" font-size="${fs}" fill="#ffffff">${esc(word)}</text>
+      ${node(380, 104, 1)}${node(140, 560, 2)}${node(620, 560, 3)}
+    </svg>`;
+  }
+  // 사진도 그림도 없을 때: 빈칸 대신 연한 면에 사진 모양과 설명 (1.5.6)
+  function photoSpot(point, alt, bare) {
+    return `<svg viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(alt || '')}">
+      <rect width="800" height="560" rx="40" fill="${tint(point, 0.12)}"/>
+      <g fill="none" stroke="${point}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><rect x="290" y="150" width="220" height="170" rx="24"/><circle cx="350" cy="205" r="20"/><path d="M296 300 L372 236 L420 276 L452 252 L506 300"/></g>
+      ${bare ? '' : `<text x="400" y="420" text-anchor="middle" font-family="Do Hyeon" font-size="44" fill="${INK}">${esc(String(alt || '').slice(0, 22))}</text>`}
+    </svg>`;
+  }
+  // 장면 그림 (생활 속 원뿔)
+  function scene(kind, point) {
+    const s = `stroke="${INK}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"`;
+    const trafficCone = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">
+        <path d="M-70 150 L-70 136 L70 136 L70 150 Z" fill="#FF6B00" ${s}/>
+        <path d="M0 -10 L-50 136 L50 136 Z" fill="#FF7A1A" ${s}/>
+        <path d="M-27 60 L27 60 L36 86 L-36 86 Z" fill="#ffffff" stroke="none"/>
+        <path d="M-12 18 L12 18 L18 36 L-18 36 Z" fill="#ffffff" stroke="none"/></g>`;
+    const hat = (x, y, k, c) => `<g transform="translate(${x} ${y}) scale(${k})">
+        <path d="M0 -120 L-60 40 A60 16 0 0 0 60 40 Z" fill="${c}" ${s}/>
+        <path d="M-30 -40 L30 -40 M-46 0 L46 0" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+        <circle cx="0" cy="-124" r="14" fill="#FFD43B" ${s}/></g>`;
+    const ice = (x, y, k, c) => `<g transform="translate(${x} ${y}) scale(${k})">
+        <path d="M0 150 L-52 0 L52 0 Z" fill="#E7A35B" ${s}/>
+        <path d="M-34 52 L22 120 M-14 4 L38 56 M34 52 L-22 120 M14 4 L-38 56" stroke="#B9732F" stroke-width="5" stroke-linecap="round"/>
+        <path d="M-58 4 A58 50 0 0 1 58 4 Z" fill="${c}" ${s}/></g>`;
+    switch (kind) {
+      case 'cone-things':
+        return `<svg viewBox="0 0 800 560" role="img" aria-label="고깔모자, 러버콘, 아이스크림콘">
+          <rect x="0" y="430" width="800" height="130" fill="#F5F6F8"/>
+          ${hat(150, 300, 1.05, '#7C5CFF')}${trafficCone(400, 260, 1.15)}${ice(650, 250, 1.05, '#FF8FB1')}
+          <g font-family="Do Hyeon" font-size="40" fill="${INK}" text-anchor="middle"><text x="150" y="520">고깔모자</text><text x="400" y="520">러버콘</text><text x="650" y="520">아이스크림콘</text></g>
+        </svg>`;
+      case 'case-cone-road':
+        return `<svg viewBox="0 0 800 520" role="img" aria-label="도로 공사장의 러버콘">
+          <rect width="800" height="520" fill="#DCEBFE"/><rect y="300" width="800" height="220" fill="#4E5968"/>
+          <path d="M40 410 L200 410 M300 410 L460 410 M560 410 L720 410" stroke="#FFD43B" stroke-width="12" stroke-linecap="round"/>
+          <rect x="520" y="150" width="210" height="150" fill="#FFD43B" ${s}/><path d="M560 300 L560 360 M690 300 L690 360" ${s}/>
+          <path d="M555 210 L695 210 M555 250 L655 250" stroke="${INK}" stroke-width="10" stroke-linecap="round"/>
+          ${trafficCone(150, 240, .95)}${trafficCone(330, 250, .9)}${trafficCone(480, 262, .85)}</svg>`;
+      case 'case-party':
+        return `<svg viewBox="0 0 800 520" role="img" aria-label="생일 파티의 고깔모자">
+          <rect width="800" height="520" fill="#FFF4E6"/><rect y="380" width="800" height="140" fill="#F1D3B3"/>
+          <rect x="300" y="270" width="200" height="110" rx="12" fill="#ffffff" ${s}/><path d="M300 310 Q350 336 400 310 Q450 284 500 310" fill="none" stroke="#FF8FB1" stroke-width="12" stroke-linecap="round"/>
+          <path d="M360 270 L360 222 M400 270 L400 214 M440 270 L440 222" stroke="${INK}" stroke-width="8" stroke-linecap="round"/>
+          <path d="M360 200 Q352 212 360 220 Q368 212 360 200 Z M400 192 Q392 204 400 212 Q408 204 400 192 Z M440 200 Q432 212 440 220 Q448 212 440 200 Z" fill="#FF6B00"/>
+          ${hat(140, 300, 1, '#03B26C')}${hat(660, 300, 1, '#3182F6')}
+          <path d="M60 60 L120 110 L180 60 L240 110 L300 60 L360 110 L420 60 L480 110 L540 60 L600 110 L660 60 L720 110" fill="none" stroke="#FFD43B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      case 'case-icecream':
+        return `<svg viewBox="0 0 800 520" role="img" aria-label="아이스크림 가게의 콘">
+          <rect width="800" height="520" fill="#EAF7F0"/><rect y="400" width="800" height="120" fill="#C9E8D7"/>
+          <rect x="60" y="70" width="680" height="70" rx="16" fill="#ffffff" ${s}/>
+          <g font-family="Do Hyeon" font-size="44" fill="${INK}" text-anchor="middle"><text x="400" y="122">아이스크림</text></g>
+          ${ice(220, 210, 1.05, '#FF8FB1')}${ice(400, 200, 1.1, '#9BE3B6')}${ice(580, 210, 1.05, '#FFE08A')}</svg>`;
+      default: return '';
+    }
+  }
+
+  // 개념 정리 도식: 모선 여러 개 + 높이
+  function coneGenHeight(point) {
+    const ax = 380, ay = 70, cx = 380, cy = 560, rx = 260, ry = 66;
+    const gens = [-0.82, -0.45, 0.0, 0.45, 0.82].map((t, i) => {
+      const x = cx + rx * t, y = cy + ry * Math.sqrt(1 - t * t);
+      return `<path class="draw" style="--d:${0.3 + i * 0.12}s" d="M${ax} ${ay} L${x.toFixed(1)} ${y.toFixed(1)}" stroke="${point}" stroke-width="9" stroke-linecap="round"/>`;
+    }).join('');
+    return `<svg viewBox="0 0 760 700" role="img" aria-label="원뿔의 모선과 높이">
+      <path class="draw" d="M${(ax + cx - rx) / 2} ${(ay + cy) / 2} L${ax} ${ay} L${cx + rx} ${cy} A${rx} ${ry} 0 0 1 ${cx - rx} ${cy} Z" fill="${tint(point, 0.1)}" stroke="${INK}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M${cx - rx} ${cy} A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}" fill="none" stroke="${INK}" stroke-width="6" stroke-dasharray="14 14" stroke-linecap="round"/>
+      ${gens}
+      <path class="draw" style="--d:1s" d="M${ax} ${ay} L${cx} ${cy}" stroke="#F04452" stroke-width="9" stroke-dasharray="18 16" stroke-linecap="round"/>
+      <path d="M${cx} ${cy - 34} L${cx + 34} ${cy - 34} L${cx + 34} ${cy}" fill="none" stroke="#F04452" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${ax}" cy="${ay}" r="14" fill="${INK}"/>
+      <g class="pop" font-family="Do Hyeon" font-size="56" paint-order="stroke" stroke="#fff" stroke-width="14" stroke-linejoin="round">
+        <text x="${ax + 30}" y="${ay + 6}" fill="${INK}">원뿔의 꼭짓점</text>
+        <text x="${cx + rx - 40}" y="${(ay + cy) / 2 + 40}" fill="${point}">모선</text>
+        <text x="${cx - 150}" y="${(ay + cy) / 2 + 80}" fill="#F04452">높이</text>
+      </g>
+    </svg>`;
+  }
+
+  /* ---------- 슬라이드 ---------- */
+  /* 사진(앱이 Unsplash·Pixabay·캔바 AI에서 가져와 data URI로 넣음)이 있으면 사진, 없으면 SVG 그림 */
+  const okImg = (u) => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
+  function art(photo, sceneKind, point, alt, bare) {
+    if (photo && okImg(photo.src)) return `<img src="${photo.src}" alt="${esc(alt || '')}" draggable="false">`;
+    return scene(sceneKind, point) || photoSpot(point, alt, true);
+  }
+  function credits(L) {
+    const c = [];
+    L.slides.forEach((s) => { if (s.photo && okImg(s.photo.src) && s.photo.credit) c.push(s.photo.credit); (s.photos || []).forEach((p) => { if (p.photo && okImg(p.photo.src) && p.photo.credit) c.push(p.photo.credit); }); });
+    return [...new Set(c)];
+  }
+
+  function hlTitle(title, hl) {
+    const t = esc(title);
+    if (!hl || title.indexOf(hl) < 0) return t;
+    return t.replace(esc(hl), `<span class="hl">${esc(hl)}</span>`);
+  }
+  function titleBlock(s, i) {
+    const size = s.title.length <= 13 ? 112 : 96;
+    return `${s.label ? `<p class="label rise" style="--i:0">${esc(s.label)}</p>` : ''}
+      <h1 class="title rise" style="--i:1;font-size:${size}px">${hlTitle(s.title, s.hl)}</h1>`;
+  }
+
+  const SLIDE = {
+    tool(s, L) {
+      return `${s.title ? titleBlock(s) : ''}${TOOLS ? TOOLS.render(s, L) : ''}`;
+    },
+    cover(s, L) {
+      // 1.5.6: 표지 그림은 차시에 맞는 사진(photoQuery로 찾은 것)이나 원뿔 차시의 원뿔 친구만. 없으면 글만 크게
+      const ph = s.photo && okImg(s.photo.src), ch = ph ? '' : character(L.meta.point, s.character, L);
+      const coverArt = ph ? `<figure class="cover-art cover-photo grow zoomable" data-cap="${esc(s.title)}">${art(s.photo, '', L.meta.point, s.title)}</figure>` : ch ? `<div class="cover-art grow">${ch}</div>` : '';
+      return `<div class="cover${coverArt ? '' : ' solo'}">
+        <div class="cover-text">
+          <p class="label rise" style="--i:0">${esc(s.label)}</p>
+          <h1 class="cover-title rise" style="--i:1">${hlTitle(s.title, s.hl)}</h1>
+          ${s.sub ? `<p class="sub rise" style="--i:2">${esc(s.sub)}</p>` : ''}
+        </div>
+        ${coverArt}
+      </div>${ph && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}`;
+    },
+    hook(s, L) {
+      return `${titleBlock(s)}
+        <div class="split">
+          <div class="col">
+            <p class="body rise" style="--i:2">${esc(s.body)}</p>
+            ${reveal(s.reveal, 3)}
+          </div>
+          <figure class="art grow zoomable" data-cap="${esc(s.title)}">${art(s.photo, s.scene, L.meta.point, s.title)}</figure>
+        ${s.photo && okImg(s.photo.src) && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}
+        </div>`;
+    },
+    sort(s, L) {
+      const items = s.items.map((it, k) => SHAPE_NAME[it.shape] // 1.5.6: 그림 카드(도형)와 글 카드 모두 돼요
+        ? `<button class="sort-item" data-bin="${+it.bin || 0}" data-k="${k}" aria-label="${esc(SHAPE_NAME[it.shape])}">${shape(it.shape, L.meta.point)}</button>`
+        : `<button class="sort-item txt" data-bin="${+it.bin || 0}" data-k="${k}">${esc(it.text || it.name || '')}</button>`).join('');
+      const bins = s.bins.map((b, k) => `<div class="bin" data-bin="${k}"><p class="bin-name">${esc(b)}</p><div class="bin-in"></div></div>`).join('');
+      return `${titleBlock(s)}
+        <div class="sort" data-nodrag>
+          <div class="tray rise" style="--i:2">${items}</div>
+          <div class="bins rise" style="--i:3">${bins}</div>
+          <p class="state sub" aria-live="polite">${esc(s.hint)}</p>
+        </div>`;
+    },
+    parts3d(s, L) {
+      const btns = s.parts.map((p) => `<button class="pill-btn" data-part="${p.key}">${esc(p.name)}</button>`).join('');
+      return `${titleBlock(s)}
+        <div class="split">
+          <div class="viewer grow" data-nodrag data-tool="cone3d"><svg class="v3d" viewBox="-400 -400 800 800"></svg><p class="hint">손가락으로 돌려 보세요</p></div>
+          <div class="col">
+            <p class="body rise" style="--i:2">${esc(s.body)}</p>
+            <div class="part-btns rise" style="--i:3">${btns}</div>
+            <div class="part-box rise" style="--i:4" aria-live="polite"><p class="key">이름을 눌러 보세요</p><p class="sub"></p></div>
+          </div>
+        </div>`;
+    },
+    concept(s, L) {
+      const pts = s.points.map((p, k) => `<li class="rise" style="--i:${k + 2}"><span class="num">${k + 1}</span><span>${esc(p)}</span></li>`).join('');
+      return `${titleBlock(s)}
+        <div class="split">
+          <figure class="art grow${s.photo && okImg(s.photo.src) ? ' zoomable' : ''}" data-cap="${esc(s.title)}">${s.photo && okImg(s.photo.src) ? art(s.photo, '', L.meta.point, s.title) : coneLesson(L) ? coneGenHeight(L.meta.point) : keyMap(s, L.meta.point)}</figure>
+          <div class="col">
+            <ol class="points">${pts}</ol>
+            <p class="conclusion rise" style="--i:6">${esc(s.conclusion)}</p>
+          </div>
+        </div>${s.photo && okImg(s.photo.src) && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}`;
+    },
+    revolve(s, L) {
+      const rows = s.reveal.rows.map((r) => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('');
+      return `${titleBlock(s)}
+        <div class="split">
+          <div class="viewer grow" data-nodrag data-tool="revolve" data-axis="${s.tri.axis}" data-base="${s.tri.base}" data-slant="${s.tri.slant}"><svg class="vrev" viewBox="-420 -400 840 800"></svg></div>
+          <div class="col">
+            <p class="body rise" style="--i:2">${esc(s.body)}</p>
+            <div class="slider rise" style="--i:3" data-nodrag>
+              <button class="round-btn play" aria-label="한 바퀴 돌리기">${ICON.play}</button>
+              <input type="range" min="0" max="360" step="1" value="0" aria-label="돌린 각도">
+              <span class="deg">0°</span>
+            </div>
+            <div class="reveal rise" style="--i:4">
+              <button class="big-btn">${esc(s.reveal.button)}</button>
+              <div class="reveal-box"><table class="facts">${rows}</table><p class="sub">${esc(s.reveal.note)}</p></div>
+            </div>
+          </div>
+        </div>`;
+    },
+    quiz(s, L) {
+      const qs = s.questions.map((q, k) => {
+        const ans = q.kind === 'ox'
+          ? `<div class="ox"><button class="ox-btn" data-v="true" aria-label="O">${ICON.o}</button><button class="ox-btn" data-v="false" aria-label="X">${ICON.x}</button></div>`
+          : `<div class="mc">${q.options.map((o, j) => `<button class="mc-btn" data-v="${j}"><span class="n">${'①②③④'[j]}</span>${esc(o)}</button>`).join('')}</div>`;
+        return `<div class="q" data-k="${k}" data-kind="${q.kind}" data-a="${q.kind === 'ox' ? q.a : q.a}">
+          <p class="qtype">${q.kind === 'ox' ? 'OX' : '객관식'} · ${k + 1} / ${s.questions.length}</p>
+          <h2 class="qtext">${esc(q.q)}</h2>${ans}
+          <p class="explain" aria-live="polite" data-text="${esc(q.explain)}"></p></div>`;
+      }).join('');
+      return `<div class="quiz-head"><p class="label rise" style="--i:0">${esc(s.label)}</p><p class="score">맞힌 문제 <b>0</b>개</p></div>
+        <div class="quiz rise" style="--i:1" data-nodrag>${qs}
+          <div class="q-end"><h2 class="qtext">${s.questions.length}문제 중 <b class="final">0</b>개 맞혔어요</h2><button class="big-btn again">다시 풀어 볼까요</button></div>
+        </div>
+        <div class="quiz-nav"><button class="big-btn next-q" disabled>다음 문제</button></div>`;
+    },
+    activity(s, L) {
+      const tasks = s.tasks.map((t, k) => `<li class="rise" style="--i:${k + 2}"><span class="num">${k + 1}</span><span>${esc(t)}</span></li>`).join('');
+      return `${titleBlock(s)}
+        <div class="split">
+          <ol class="points">${tasks}</ol>
+          <div class="big-timer grow" data-nodrag data-min="${s.minutes}">
+            <svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="180" fill="none" stroke="#F2F4F6" stroke-width="22"/><circle class="ring" cx="200" cy="200" r="180" fill="none" stroke="${L.meta.point}" stroke-width="22" stroke-linecap="round" transform="rotate(-90 200 200)" pathLength="1" stroke-dasharray="1 1"/></svg>
+            <p class="t-num">${String(s.minutes).padStart(2, '0')}:00</p>
+            <div class="t-btns"><button class="big-btn t-go">시작</button><button class="big-btn ghost t-reset">다시</button></div>
+          </div>
+        </div>`;
+    },
+    cases(s, L) {
+      const cards = s.photos.map((p, k) => `<div class="case rise" style="--i:${k + 2}">
+          <figure class="case-art zoomable" data-cap="${esc(p.caption)}" data-group="cases" tabindex="0">${art(p.photo, p.scene, L.meta.point, p.caption, true)}<figcaption>${esc(p.caption)}</figcaption></figure>
+          <p class="case-q">${esc(p.q)}</p>
+          <div class="reveal small"><button class="big-btn">정답 보기</button><div class="reveal-box"><p class="case-a">${esc(p.answer)}</p></div></div>
+        </div>`).join('');
+      return `${titleBlock(s)}
+        <div class="cases">${cards}</div>
+        <p class="credit">${esc([s.body, (s.photos || []).filter((p) => p.photo && okImg(p.photo.src)).map((p) => p.photo.credit).filter(Boolean).join(', ') || s.credit].filter(Boolean).join(' · '))}</p>`;
+    }
+  };
+
+  function reveal(r, i) {
+    if (!r) return '';
+    return `<div class="reveal rise" style="--i:${i}"><button class="big-btn">${esc(r.button)}</button><div class="reveal-box"><p class="key">${esc(r.text)}</p></div></div>`;
+  }
+
+  const ICON = {
+    timer: '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>',
+    pick: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>',
+    toc: '<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+    full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    prev: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    next: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+    o: '<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="38" fill="none" stroke-width="14"/></svg>',
+    x: '<svg viewBox="0 0 120 120"><path d="M28 28l64 64M92 28l-64 64" fill="none" stroke-width="14" stroke-linecap="round"/></svg>'
+  };
+
+  /* ---------- 슬라이드 CSS ---------- */
+  function deckCss(point) {
+    return `
+:root{--point:${point};--soft:${tint(point, 0.1)};--soft2:${tint(point, 0.2)};--ink:#191F28;--sub:#6B7684;--line:#E5E8EB;--face:#F5F6F8;--ok:#3182F6;--bad:#F04452}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;overflow:hidden}
+body{font-family:'Gowun Dodum',sans-serif;color:var(--ink);word-break:keep-all;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--s,1));overflow:hidden;background:#fff}
+.slide{position:absolute;inset:0;padding:128px 96px;display:none;flex-direction:column;gap:24px}
+.slide.on{display:flex}
+.framed .top{right:max(96px,calc(84px / var(--s)))}
+.top{position:absolute;z-index:6;top:40px;left:96px;right:96px;display:flex;justify-content:space-between;align-items:center;font-family:'Do Hyeon';font-size:28px;color:var(--sub);pointer-events:none}
+.top button{pointer-events:auto;border:0;background:none;padding:8px 0;font-size:28px;color:var(--sub)}
+.top .right{display:flex;gap:24px;align-items:center}.top .left-time{color:var(--point)}
+.label{margin:0;font-family:'Do Hyeon';font-size:36px;color:var(--point)}
+.title{margin:0;font-family:'Do Hyeon';font-weight:400;line-height:1.12;text-wrap:balance;letter-spacing:-.01em}
+.hl{color:var(--point);background:linear-gradient(var(--soft2),var(--soft2)) no-repeat 0 88%/0% 34%}
+.slide.in .hl{animation:hl .7s .55s ease-out forwards}
+@keyframes hl{to{background-size:100% 34%}}
+.body{margin:0;font-size:48px;line-height:1.45;text-wrap:pretty}
+.sub{margin:0;font-size:36px;line-height:1.45;color:var(--sub)}
+.key{margin:0;font-family:'Do Hyeon';font-size:56px;line-height:1.3;color:var(--ink)}
+.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
+#stage.tall .split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:40px}
+#stage.tall .cover:not(.solo){grid-template-columns:minmax(0,1fr)}
+#stage.tall .cases{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:32px}
+#stage.tall .case{display:grid;grid-template-columns:440px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:32px;row-gap:16px;align-content:center}
+#stage.tall .case-art{grid-row:1/4;height:100%;min-height:240px;max-height:360px}#stage.tall .case-q{font-size:46px}#stage.tall .case .big-btn{justify-self:start}
+.col{display:flex;flex-direction:column;gap:36px;min-width:0}
+.art{margin:0;height:100%;max-height:640px;display:flex;align-items:center;justify-content:center}
+.art svg{width:100%;height:100%;max-height:640px}
+.art img{width:100%;height:100%;max-height:640px;object-fit:cover;border-radius:32px;display:block}
+.case-art img{width:100%;height:100%;object-fit:cover;display:block}
+.lb-img img{max-width:100%;max-height:100%;object-fit:contain;border-radius:24px}
+.zoomable{cursor:zoom-in}
+/* 표지 */
+.cover{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:48px;align-items:center}
+.cover-text{display:flex;flex-direction:column;gap:32px}
+.cover-title{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:200px;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+.cover-art{height:100%;max-height:760px;display:flex;align-items:center;justify-content:center}
+.cover.solo{grid-template-columns:minmax(0,1fr)}
+.cover.solo .cover-text{max-width:1500px}
+.cover-photo{margin:0;max-height:640px;border-radius:40px;overflow:hidden}
+.cover-photo img{width:100%;height:100%;object-fit:cover}
+.chara{height:100%;max-height:720px;width:100%}
+.sway{transform-origin:200px 430px;animation:sway 3.6s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+/* 버튼 */
+.big-btn{min-height:88px;padding:0 48px;border:0;border-radius:24px;background:var(--point);color:#fff;font-family:'Do Hyeon';font-size:44px;align-self:flex-start}
+.big-btn.ghost{background:var(--face);color:var(--ink)}
+.big-btn:disabled{opacity:.35;cursor:default}
+.big-btn:active,.pill-btn:active,.round-btn:active{transform:scale(.97)}
+.reveal{display:flex;flex-direction:column;gap:24px}
+.reveal-box{display:none;background:var(--soft);border-radius:32px;padding:36px 40px}
+.reveal.open .big-btn{display:none}
+.reveal.open .reveal-box{display:block;animation:up .5s ease-out both}
+/* 분류 */
+.sort{flex:1;min-height:0;display:grid;grid-template-rows:200px minmax(0,1fr) auto;gap:24px}
+.tray{display:flex;gap:24px;justify-content:center;align-items:center}
+.sort-item{width:190px;height:190px;border:3px solid var(--line);border-radius:32px;background:#fff;padding:12px;touch-action:none;display:flex;align-items:center;justify-content:center}
+.sort-item svg{width:100%;height:100%;pointer-events:none}
+.sort-item.drag{position:relative;z-index:20;pointer-events:none;border-color:var(--point)}
+.sort-item.picked{border-color:var(--point);background:var(--soft)}
+.sort-item.done{width:150px;height:150px;border-color:var(--ok);cursor:default}
+.sort-item.txt{width:auto;min-width:190px;max-width:520px;height:auto;min-height:96px;padding:14px 28px;font-family:'Do Hyeon',sans-serif;font-size:44px;line-height:1.15;color:var(--ink);text-align:center}
+.sort-item.txt.done{width:auto;height:auto;min-height:72px;font-size:36px;padding:10px 22px}
+.tray{flex-wrap:wrap}
+.bins{display:grid;grid-template-columns:1fr 1fr;gap:32px;min-height:0}
+.bin{border:4px dashed var(--line);border-radius:40px;padding:24px 28px;display:flex;flex-direction:column;gap:12px;min-height:0;cursor:pointer}
+.bin.hot{border-color:var(--point);background:var(--soft)}
+.bin-name{margin:0;font-family:'Do Hyeon';font-size:48px}
+.bin-in{flex:1;display:flex;flex-wrap:wrap;gap:16px;align-content:flex-start}
+.state{min-height:52px;text-align:center}
+.state.good{color:var(--ok)}.state.bad{color:var(--bad)}
+/* 3D 보기 */
+.viewer{position:relative;height:100%;max-height:700px;background:var(--face);border-radius:40px;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.viewer svg{width:100%;height:100%}
+.viewer .hint{position:absolute;left:0;right:0;bottom:24px;margin:0;text-align:center;font-size:28px;color:var(--sub);pointer-events:none}
+.part-btns{display:flex;flex-wrap:wrap;gap:16px}
+.pill-btn{min-height:80px;padding:0 32px;border:3px solid var(--line);border-radius:24px;background:#fff;font-family:'Do Hyeon';font-size:40px}
+.pill-btn.on{border-color:var(--point);background:var(--point);color:#fff}
+.part-box{background:var(--soft);border-radius:32px;padding:32px 40px;display:flex;flex-direction:column;gap:12px;min-height:210px}
+.part-box .sub{color:var(--ink)}
+/* 개념 */
+.points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:32px}
+.points li{display:flex;gap:28px;align-items:flex-start;font-size:48px;line-height:1.4}
+.num{flex:none;width:72px;height:72px;border-radius:24px;background:var(--point);color:#fff;font-family:'Do Hyeon';font-size:44px;display:flex;align-items:center;justify-content:center;margin-top:-2px}
+.slide.in .num{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--i,0)*.11s + .25s)}
+.conclusion{margin:0;padding:32px 40px;border-radius:32px;background:var(--soft);font-family:'Do Hyeon';font-size:52px;line-height:1.3;color:var(--ink)}
+.draw{stroke-dasharray:2000;stroke-dashoffset:0}
+.slide.in .draw{animation:draw 1.1s ease-out both;animation-delay:var(--d,.2s)}
+@keyframes draw{from{stroke-dashoffset:2000}to{stroke-dashoffset:0}}
+.slide.in .pop{animation:fade .5s 1.2s both}
+/* 돌려 만들기 */
+.slider{display:flex;align-items:center;gap:28px}
+.slider input{flex:1;height:72px;accent-color:var(--point);touch-action:none}
+.slider input::-webkit-slider-thumb{width:56px;height:56px}
+.deg{font-family:'Do Hyeon';font-size:48px;width:130px;text-align:right}
+.round-btn{flex:none;width:88px;height:88px;border:0;border-radius:28px;background:var(--point);color:#fff;display:flex;align-items:center;justify-content:center}
+.round-btn svg{width:44px;height:44px;fill:#fff}
+.facts{border-collapse:collapse;width:100%;font-size:44px}
+.facts th{text-align:left;font-weight:400;color:var(--sub);padding:8px 0}
+.facts td{text-align:right;font-family:'Do Hyeon';font-size:56px;color:var(--point);padding:8px 0}
+/* 퀴즈 */
+.quiz-head{display:flex;justify-content:space-between;align-items:baseline}
+.score{margin:0;font-family:'Do Hyeon';font-size:40px;color:var(--sub)}.score b{color:var(--point);font-weight:400}
+.quiz{flex:1;min-height:0;position:relative}
+.q,.q-end{position:absolute;inset:0;display:none;flex-direction:column;gap:40px}
+.q.on,.q-end.on{display:flex}
+.qtype{margin:0;font-family:'Do Hyeon';font-size:32px;color:var(--sub)}
+.qtext{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:88px;line-height:1.18;text-wrap:balance}
+.qtext b{color:var(--point);font-weight:400}
+.ox{display:flex;gap:64px;justify-content:center}
+.ox-btn{width:240px;height:240px;border:4px solid var(--line);border-radius:48px;background:#fff;display:flex;align-items:center;justify-content:center}
+.ox-btn svg{width:150px;height:150px;stroke:var(--ink)}
+.mc{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.mc-btn{min-height:112px;border:4px solid var(--line);border-radius:32px;background:#fff;font-family:'Do Hyeon';font-size:56px;display:flex;align-items:center;gap:24px;padding:0 36px;text-align:left}
+.mc-btn .n{color:var(--sub)}
+.ok-pick{border-color:var(--ok)!important;background:var(--ok)!important;color:#fff!important;animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.ok-pick svg{stroke:#fff!important}.ok-pick .n{color:#fff!important}
+.bad-pick{border-color:var(--bad)!important;color:var(--bad)!important;animation:shake .45s}
+.bad-pick svg{stroke:var(--bad)!important}
+.explain{margin:0;font-size:44px;line-height:1.4;min-height:62px}
+.explain.good{color:var(--ok)}.explain.bad{color:var(--bad)}
+.quiz-nav{display:flex;justify-content:flex-end;margin-right:440px}
+.flash{position:absolute;inset:0;background:var(--bad);opacity:0;pointer-events:none;z-index:30}
+.flash.go{animation:flash .45s}
+@keyframes flash{30%{opacity:.14}100%{opacity:0}}
+@keyframes shake{20%,60%{transform:translateX(-18px)}40%,80%{transform:translateX(18px)}}
+@keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+/* 큰 타이머 */
+.big-timer{position:relative;height:100%;max-height:660px;aspect-ratio:1/1.08;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:28px}
+.big-timer svg{width:100%;flex:1;min-height:0}
+.t-num{position:absolute;left:0;right:0;top:36%;margin:0;text-align:center;font-family:'Do Hyeon';font-size:150px;line-height:1;transform:translateY(-50%)}
+.t-btns{display:flex;gap:20px}.t-btns .big-btn{align-self:auto}
+.big-timer.end .t-num{color:var(--point)}
+/* 생활 속 사례 */
+.cases{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}
+.case{display:flex;flex-direction:column;gap:20px;min-width:0}
+.case-art{position:relative;margin:0;height:300px;border-radius:32px;overflow:hidden;background:var(--face)}
+.case-art svg{width:100%;height:100%;display:block}
+.case-art figcaption{position:absolute;left:20px;top:20px;padding:6px 18px;border-radius:16px;background:#fff;font-family:'Do Hyeon';font-size:30px}
+.case-q{margin:0;font-size:38px;line-height:1.35}
+.case .big-btn{min-height:76px;font-size:38px;padding:0 36px}
+.case .reveal-box{padding:22px 28px;border-radius:24px}
+.case-a{margin:0;font-size:36px;line-height:1.35}
+.credit{position:absolute;left:96px;bottom:52px;margin:0;font-size:28px;color:var(--sub)}
+/* 도구 줄 */
+.tools{position:absolute;z-index:8;right:32px;bottom:28px;display:flex;gap:12px}
+.tool{width:72px;height:72px;border:2px solid var(--line);border-radius:20px;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center}
+.tool svg,.mclose svg{width:34px;height:34px;fill:none;stroke:var(--sub);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool.on{border-color:var(--point)}.tool.on svg{stroke:var(--point)}
+/* 모달 */
+.modal{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(25,31,40,.45)}
+.modal.open{display:flex}
+.panel{position:relative;width:1000px;max-height:900px;overflow:auto;background:#fff;border-radius:40px;padding:56px 64px;display:flex;flex-direction:column;gap:32px}
+.panel h2{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:64px}
+.mclose{position:absolute;right:24px;top:24px;width:72px;height:72px;border:0;border-radius:20px;background:var(--face);display:flex;align-items:center;justify-content:center}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.chip-btn{min-height:76px;padding:0 32px;border:3px solid var(--line);border-radius:22px;background:#fff;font-family:'Do Hyeon';font-size:40px}
+.chip-btn.on{border-color:var(--point);color:var(--point)}
+.m-num{margin:0;font-family:'Do Hyeon';font-size:200px;line-height:1;text-align:center}
+.m-num.end{color:var(--point)}
+.picked-list{font-size:32px;color:var(--sub);margin:0;min-height:44px}
+.toc{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.toc button{width:100%;min-height:76px;border:0;border-radius:20px;background:var(--face);font-size:34px;text-align:left;padding:12px 24px;display:flex;gap:16px;align-items:center}
+.toc button.cur{background:var(--soft);color:var(--point)}
+.toc b{font-family:'Do Hyeon';font-weight:400;color:var(--point);width:40px}
+.made{margin:0;font-size:26px;color:var(--sub);text-align:center}
+.note{margin:0;font-size:30px;color:var(--sub);text-align:center}
+/* 크게 보기 */
+.lightbox{position:absolute;inset:0;z-index:50;display:none;background:rgba(17,20,24,.94);align-items:center;justify-content:center;flex-direction:column;gap:24px}
+.lightbox.open{display:flex}
+.lb-img{width:94%;height:82%;display:flex;align-items:center;justify-content:center}
+.lb-img svg{width:100%;height:100%}
+.lb-cap{margin:0;color:#fff;font-family:'Do Hyeon';font-size:44px}
+.lb-btn{position:absolute;width:72px;height:72px;border:0;border-radius:20px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
+.lb-btn svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lb-x{right:32px;top:32px}.lb-l{left:32px;top:50%}.lb-r{right:32px;top:50%}
+canvas.confetti{position:absolute;inset:0;z-index:45;pointer-events:none}
+/* 등장 */
+.slide.in .rise{animation:up .6s ease-out both;animation-delay:calc(var(--i,0)*.11s)}
+.slide.in .grow{animation:grow .6s ease-out both;animation-delay:.2s}
+@keyframes up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes grow{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.hl{background-size:100% 34%}}
+`;
+  }
+
+  /* ---------- 슬라이드 동작 (전자칠판에서 실행) ---------- */
+  function deckRuntime() {
+    const L = window.LESSON;
+    const stage = document.getElementById('stage');
+    const slides = Array.from(stage.querySelectorAll('.slide'));
+    const KEY = 'lexio-deck-' + L.id;
+    let S = 1, cur = 0;
+    const store = {
+      get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+      set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    };
+    const $ = (sel, el) => (el || document).querySelector(sel);
+    const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
+
+    function fit() {
+      const w = window.innerWidth, h = window.innerHeight, a = w / h;
+      const tall = a < 0.9; /* 세로로 든 휴대폰·태블릿: 좁고 긴 무대에 위아래로 쌓기 (1.5.6) */
+      const sw = a >= 16 / 9 ? Math.min(1080 * a, 2560) : tall ? 1200 : 1920;
+      const sh = a >= 16 / 9 ? 1080 : tall ? Math.min(1200 / a, 2600) : Math.min(1920 / a, 1440);
+      stage.classList.toggle('tall', tall);
+      S = Math.min(w / sw, h / sh);
+      stage.style.width = sw + 'px'; stage.style.height = sh + 'px';
+      stage.style.setProperty('--s', S);
+    }
+    try { if (window.self !== window.top) document.body.classList.add('framed'); } catch (e) { document.body.classList.add('framed'); }
+    window.addEventListener('resize', fit); fit();
+
+    /* 넘기기 */
+    const pageNo = $('#pageNo');
+    function go(n, quiet) {
+      n = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => { s.classList.toggle('on', i === n); s.classList.remove('in'); });
+      cur = n; store.set(KEY, n);
+      const s = slides[n]; void s.offsetWidth; s.classList.add('in');
+      pageNo.textContent = (n + 1) + ' / ' + slides.length;
+      $$('.toc button').forEach((b, i) => b.classList.toggle('cur', i === n));
+      if (!quiet && s.dataset.type && enter[s.dataset.type]) enter[s.dataset.type](s);
+    }
+    const enter = {};
+    const modalOpen = () => !!$('.modal.open, .lightbox.open');
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeAll(); return; }
+      if (modalOpen()) { if ($('.lightbox.open')) { if (e.key === 'ArrowRight') lbStep(1); if (e.key === 'ArrowLeft') lbStep(-1); } return; }
+      if (e.target.matches && e.target.matches('input')) return;
+      if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.key === 'Enter' && e.target.matches && e.target.matches('button')) return; e.preventDefault(); go(cur + 1); }
+      else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
+      else if (/^[0-9]$/.test(e.key)) { go(e.key === '0' ? 9 : +e.key - 1); }
+    });
+    let sx = null, sy = 0;
+    stage.addEventListener('pointerdown', (e) => { if (modalOpen() || e.target.closest('[data-nodrag],button,input')) { sx = null; return; } sx = e.clientX; sy = e.clientY; });
+    stage.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 80 * S + 30 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1)); });
+    { const hb = $('#homeBtn'); if (hb) hb.onclick = () => go(0); }
+    $('#prevBtn').onclick = () => go(cur - 1);
+    $('#nextBtn').onclick = () => go(cur + 1);
+    $('#fullBtn').onclick = () => {
+      try {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => toast('키보드의 F11을 눌러 전체 화면으로 볼 수 있어요')); }
+      } catch (e) { toast('키보드의 F11을 눌러 전체 화면으로 볼 수 있어요'); }
+    };
+    function toast(t) { const n = $('#toast'); n.textContent = t; n.classList.add('open'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('open'), 2600); }
+
+    /* 모달 */
+    function openModal(id) { closeAll(); $('#' + id).classList.add('open'); }
+    function closeAll() { $$('.modal.open,.lightbox.open').forEach((m) => m.classList.remove('open')); }
+    $$('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('.mclose')) m.classList.remove('open'); }));
+    $('#tocBtn').onclick = () => openModal('tocModal');
+    $$('.toc button').forEach((b, i) => b.onclick = () => { closeAll(); go(i); });
+
+    /* 도구: 타이머 */
+    const tm = { total: 180, left: 180, run: false, id: 0 };
+    const tNum = $('#tNum'), tTop = $('#tTop');
+    const fmt = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    function tDraw() { tNum.textContent = fmt(tm.left); tNum.classList.toggle('end', tm.left === 0); tTop.textContent = tm.run || (tm.left < tm.total && tm.left > 0) ? fmt(tm.left) : ''; $('#tGo').textContent = tm.run ? '멈춤' : '시작'; $('#timerBtn').classList.toggle('on', tm.run); }
+    function tSet(sec) { tm.total = tm.left = sec; tm.run = false; clearInterval(tm.id); tDraw(); }
+    $$('#timerModal [data-sec]').forEach((b) => b.onclick = () => { $$('#timerModal [data-sec]').forEach((x) => x.classList.toggle('on', x === b)); tSet(+b.dataset.sec); });
+    $('#tPlus').onclick = () => { tm.left += 30; tm.total = Math.max(tm.total, tm.left); tDraw(); };
+    $('#tGo').onclick = () => {
+      if (tm.run) { tm.run = false; clearInterval(tm.id); }
+      else { if (tm.left === 0) tm.left = tm.total; tm.run = true; tm.id = setInterval(() => { tm.left--; if (tm.left <= 0) { tm.left = 0; tm.run = false; clearInterval(tm.id); openModal('timerModal'); } tDraw(); }, 1000); }
+      tDraw();
+    };
+    $('#tReset').onclick = () => tSet(tm.total);
+    $('#timerBtn').onclick = () => openModal('timerModal');
+    tDraw();
+
+    /* 도구: 발표자 뽑기 */
+    const pk = { n: store.get('lexio-pick-n', L.meta.classSize || 18), out: [] };
+    function pkDraw() { $('#pkN').textContent = pk.n + '명'; $('#pkOut').textContent = pk.out.length ? '뽑힌 번호: ' + pk.out.join(', ') : ''; }
+    $('#pkMinus').onclick = () => { pk.n = Math.max(2, pk.n - 1); store.set('lexio-pick-n', pk.n); pkDraw(); };
+    $('#pkPlus').onclick = () => { pk.n = Math.min(40, pk.n + 1); store.set('lexio-pick-n', pk.n); pkDraw(); };
+    $('#pkReset').onclick = () => { pk.out = []; $('#pkNum').textContent = '?'; pkDraw(); };
+    $('#pkGo').onclick = () => {
+      const left = []; for (let i = 1; i <= pk.n; i++) if (!pk.out.includes(i)) left.push(i);
+      if (!left.length) { $('#pkNum').textContent = '끝'; return; }
+      const pick = left[Math.floor(Math.random() * left.length)];
+      let k = 0; const el = $('#pkNum'); el.classList.remove('end');
+      const id = setInterval(() => { el.textContent = left[Math.floor(Math.random() * left.length)]; if (++k > 14) { clearInterval(id); el.textContent = pick + '번'; el.classList.add('end'); pk.out.push(pick); pkDraw(); } }, 70);
+    };
+    $('#pickBtn').onclick = () => openModal('pickModal');
+    pkDraw();
+
+    /* 꽃가루 */
+    const cv = $('canvas.confetti'), cx = cv.getContext('2d');
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function confetti() {
+      if (reduce) return;
+      cv.width = stage.offsetWidth; cv.height = stage.offsetHeight;
+      const cols = ['#3182F6', '#03B26C', '#FF6B00', '#FFD43B', '#F04452', '#7C5CFF'];
+      const ps = Array.from({ length: 140 }, () => ({ x: cv.width / 2 + (Math.random() - .5) * 300, y: cv.height * .55, vx: (Math.random() - .5) * 34, vy: -Math.random() * 30 - 12, r: Math.random() * 10 + 8, c: cols[Math.floor(Math.random() * cols.length)], a: Math.random() * 6 }));
+      const t0 = performance.now();
+      (function f(t) { const k = (t - t0) / 1700; cx.clearRect(0, 0, cv.width, cv.height); if (k >= 1) return; ps.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += 1.1; p.a += .2; cx.save(); cx.globalAlpha = 1 - k; cx.translate(p.x, p.y); cx.rotate(p.a); cx.fillStyle = p.c; cx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); cx.restore(); }); requestAnimationFrame(f); })(t0);
+    }
+    function flash() { const f = $('.flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+    window.__deck = { confetti, flash, toast, store, reduce, scale: () => S };
+
+    /* 눌러서 공개 */
+    $$('.reveal .big-btn').forEach((b) => b.onclick = () => b.closest('.reveal').classList.add('open'));
+
+    /* 크게 보기 */
+    let lbList = [], lbI = 0;
+    function lbShow() { const f = lbList[lbI]; $('.lb-img').innerHTML = f.querySelector('img,svg').outerHTML; $('.lb-cap').textContent = f.dataset.cap || ''; $$('.lb-l,.lb-r').forEach((b) => b.style.display = lbList.length > 1 ? 'flex' : 'none'); }
+    function lbStep(d) { lbI = (lbI + d + lbList.length) % lbList.length; lbShow(); }
+    $$('.zoomable').forEach((f) => {
+      const open = () => { lbList = f.dataset.group ? $$('.zoomable[data-group="' + f.dataset.group + '"]', f.closest('.slide')) : [f]; lbI = lbList.indexOf(f); lbShow(); $('.lightbox').classList.add('open'); };
+      f.addEventListener('click', open); f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    });
+    $('.lightbox').addEventListener('click', (e) => { if (e.target.closest('.lb-l')) lbStep(-1); else if (e.target.closest('.lb-r')) lbStep(1); else $('.lightbox').classList.remove('open'); });
+
+    /* 끌어서 나누기 */
+    $$('.slide[data-type="sort"]').forEach((sl) => {
+      const tray = $('.tray', sl), state = $('.state', sl), hint = state.textContent;
+      const total = $$('.sort-item', sl).length; let picked = null;
+      const say = (t, cls) => { state.textContent = t; state.className = 'state sub ' + (cls || ''); };
+      function judge(item, bin) {
+        if (+item.dataset.bin === +bin.dataset.bin) {
+          $('.bin-in', bin).appendChild(item); item.classList.add('done'); item.classList.remove('picked');
+          const left = total - $$('.sort-item.done', sl).length;
+          if (left === 0) { say('모두 맞혔어요! 밑면이 원이고 뾰족한 꼭짓점이 있는 도형이 원뿔이에요.', 'good'); confetti(); }
+          else say('맞았어요! 남은 도형 ' + left + '개', 'good');
+        } else {
+          item.classList.remove('picked'); item.animate && item.animate([{ transform: 'translateX(-16px)' }, { transform: 'translateX(16px)' }, { transform: 'none' }], { duration: 360 });
+          flash(); say(bin.dataset.bin === '0' ? '다시 볼까요? 밑면이 원 하나인지, 뾰족한 점이 있는지 살펴봐요.' : '다시 볼까요? 이 도형은 밑면이 원이고 꼭짓점이 하나예요.', 'bad');
+        }
+        picked = null;
+      }
+      $$('.sort-item', sl).forEach((it) => {
+        let st = null;
+        it.addEventListener('pointerdown', (e) => { if (it.classList.contains('done')) return; it.setPointerCapture(e.pointerId); st = { x: e.clientX, y: e.clientY, moved: false }; });
+        it.addEventListener('pointermove', (e) => {
+          if (!st) return; const dx = (e.clientX - st.x) / S, dy = (e.clientY - st.y) / S;
+          if (!st.moved && Math.hypot(dx, dy) < 8) return; st.moved = true; it.classList.add('drag');
+          it.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.06)';
+          const under = document.elementFromPoint(e.clientX, e.clientY); $$('.bin', sl).forEach((b) => b.classList.toggle('hot', !!under && b.contains(under)));
+        });
+        const end = (e) => {
+          if (!st) return; const moved = st.moved; st = null; it.classList.remove('drag'); it.style.transform = '';
+          $$('.bin', sl).forEach((b) => b.classList.remove('hot'));
+          if (!moved) { if (picked === it) { it.classList.remove('picked'); picked = null; say(hint); } else { $$('.sort-item', sl).forEach((x) => x.classList.remove('picked')); it.classList.add('picked'); picked = it; say('어느 칸에 넣을까요? 칸을 눌러 보세요.'); } return; }
+          const under = document.elementFromPoint(e.clientX, e.clientY); const bin = under && under.closest('.bin');
+          if (bin && sl.contains(bin)) judge(it, bin);
+        };
+        it.addEventListener('pointerup', end); it.addEventListener('pointercancel', () => { st = null; it.classList.remove('drag'); it.style.transform = ''; });
+      });
+      $$('.bin', sl).forEach((b) => b.addEventListener('click', (e) => { if (picked && !e.target.closest('.sort-item')) judge(picked, b); }));
+    });
+
+    /* 3D 원뿔 (돌려 보기) */
+    function rot(p, yaw, pitch) {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const x = p[0] * cy + p[2] * sy, z1 = -p[0] * sy + p[2] * cy;
+      const y = p[1] * cp - z1 * sp, z = p[1] * sp + z1 * cp;
+      return [x, y, z];
+    }
+    function coneSvg(o) { // o: {R,H,yaw,pitch,k,part,sweep,tri}
+      const N = 72, R = o.R, H = o.H, k = o.k, off = H / 2;
+      const P = (p) => rot([p[0], p[1] - off, p[2]], o.yaw, o.pitch);
+      const sc = (q) => [q[0] * k, -q[1] * k];
+      const apex = P([0, H, 0]), ctr = P([0, 0, 0]);
+      const base = []; for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2; base.push(P([R * Math.cos(t), 0, R * Math.sin(t)])); }
+      const tri = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return u[0] * v[1] - u[1] * v[0]; };
+      const visSide = base.map((b, i) => tri(apex, base[(i + 1) % N], b) > 0); // 시계 반대 방향 = 보임
+      const baseVis = tri(base[0], base[N / 4], base[N / 2]) > 0;
+      const pt = (q) => sc(q).map((v) => v.toFixed(1)).join(' ');
+      const pc = o.color, soft = o.soft, soft2 = o.soft2;
+      let out = '';
+      // 면
+      const sweepN = o.sweep == null ? N : Math.round(o.sweep / 360 * N);
+      if (baseVis && sweepN === N) out += `<path d="M${base.map(pt).join(' L')} Z" fill="${o.part === 'base' ? soft2 : '#F2F7FF'}" stroke="none"/>`;
+      for (let i = 0; i < sweepN; i++) { if (!visSide[i] && sweepN === N) continue; out += `<path d="M${pt(apex)} L${pt(base[i])} L${pt(base[(i + 1) % N])} Z" fill="${o.part === 'side' ? soft2 : soft}" stroke="${o.part === 'side' ? soft2 : soft}" stroke-width="1.5" ${sweepN < N ? 'opacity=".75"' : ''}/>`; }
+      // 밑면 둘레 (보이는 부분 실선, 가려진 부분 점선)
+      const edgeVis = (i) => baseVis || visSide[i];
+      for (let i = 0; i < sweepN; i++) {
+        const a = base[i], b = base[(i + 1) % N];
+        const hidden = sweepN === N && !edgeVis(i);
+        out += `<path d="M${pt(a)} L${pt(b)}" stroke="${o.part === 'base' ? pc : '#191F28'}" stroke-width="${o.part === 'base' ? 10 : 6}" stroke-linecap="round" ${hidden ? 'stroke-dasharray="0.1 16" opacity=".55"' : ''}/>`;
+      }
+      if (sweepN < N) { // 아직 다 돌리지 않은 원은 점선으로
+        for (let i = sweepN; i < N; i += 2) out += `<path d="M${pt(base[i])} L${pt(base[(i + 1) % N])}" stroke="#B0B8C1" stroke-width="4" stroke-linecap="round"/>`;
+      }
+      // 옆선(윤곽)
+      if (sweepN === N) for (let i = 0; i < N; i++) { if (visSide[i] !== visSide[(i - 1 + N) % N]) out += `<path d="M${pt(apex)} L${pt(base[i])}" stroke="#191F28" stroke-width="6" stroke-linecap="round"/>`; }
+      // 강조
+      const lab = (q, t, dx, dy, col) => { const s = sc(q); return `<text x="${(s[0] + dx).toFixed(0)}" y="${(s[1] + dy).toFixed(0)}" font-family="Do Hyeon" font-size="46" fill="${col || pc}" paint-order="stroke" stroke="#fff" stroke-width="12" stroke-linejoin="round" text-anchor="middle">${t}</text>`; };
+      if (o.part === 'height' || o.tri) {
+        out += `<path d="M${pt(apex)} L${pt(ctr)}" stroke="${o.tri ? '#191F28' : pc}" stroke-width="${o.tri ? 5 : 9}" stroke-dasharray="16 14" stroke-linecap="round"/>`;
+      }
+      if (o.part === 'height') out += lab([(apex[0] + ctr[0]) / 2, (apex[1] + ctr[1]) / 2, 0], '높이', -70, 10);
+      if (o.part === 'gen') {
+        let bi = 0; base.forEach((b, i) => { if (b[2] > base[bi][2]) bi = i; });
+        out += `<path d="M${pt(apex)} L${pt(base[bi])}" stroke="${pc}" stroke-width="11" stroke-linecap="round"/>`;
+        out += lab([(apex[0] + base[bi][0]) / 2, (apex[1] + base[bi][1]) / 2, 0], '모선', 70, 0);
+      }
+      if (o.part === 'base') out += lab(ctr, '밑면', 0, 16);
+      if (o.part === 'side') out += lab([(apex[0] * .45 + ctr[0] * .55), (apex[1] * .45 + ctr[1] * .55), 0], '옆면', 0, 16);
+      if (o.part === 'apex') out += `<circle cx="${sc(apex)[0].toFixed(1)}" cy="${sc(apex)[1].toFixed(1)}" r="18" fill="${pc}"/>` + lab(apex, '원뿔의 꼭짓점', 0, -36);
+      if (o.tri) { // 돌리는 직각삼각형
+        const t = o.sweep / 180 * Math.PI, q = P([R * Math.cos(t), 0, R * Math.sin(t)]);
+        out += `<path d="M${pt([(apex[0] + ctr[0]) / 2, (apex[1] + ctr[1]) / 2])} L${pt(apex)} L${pt(q)} L${pt(ctr)} Z" fill="${pc}" fill-opacity=".55" stroke="${pc}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>`;
+        const top = P([0, H + 1.6, 0]), bot = P([0, -1.4, 0]);
+        out += `<path d="M${pt(top)} L${pt(bot)}" stroke="#191F28" stroke-width="4" stroke-dasharray="4 12" stroke-linecap="round"/>`;
+        out += lab([(apex[0] + ctr[0]) / 2, (apex[1] + ctr[1]) / 2, 0], o.tri.axis + ' cm', -78, 14, '#191F28');
+        out += lab([(ctr[0] + q[0]) / 2, (ctr[1] + q[1]) / 2, 0], o.tri.base + ' cm', 0, 54, '#191F28');
+        out += lab([(apex[0] + q[0]) / 2, (apex[1] + q[1]) / 2, 0], o.tri.slant + ' cm', 76, 0, '#191F28');
+        out += `<circle cx="${sc(apex)[0].toFixed(1)}" cy="${sc(apex)[1].toFixed(1)}" r="9" fill="#191F28"/>`;
+      }
+      return out;
+    }
+    const tint = (hex, a) => { const n = parseInt(hex.slice(1), 16), m = (c) => Math.round(255 - (255 - c) * a); return 'rgb(' + m(n >> 16) + ',' + m((n >> 8) & 255) + ',' + m(n & 255) + ')'; };
+    const PC = L.meta.point, SOFT = tint(PC, .14), SOFT2 = tint(PC, .45);
+
+    $$('.slide[data-type="parts3d"]').forEach((sl) => {
+      const svg = $('.v3d', sl), view = $('.viewer', sl);
+      const st = { yaw: -0.5, pitch: 0.32, part: null, touched: false };
+      const parts = (L.slides[+sl.dataset.k].parts || []);
+      const draw = () => { svg.innerHTML = coneSvg({ R: 6, H: 8, k: 38, yaw: st.yaw, pitch: st.pitch, part: st.part, color: PC, soft: SOFT, soft2: SOFT2 }); };
+      let drag = null;
+      view.addEventListener('pointerdown', (e) => { view.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch }; st.touched = true; $('.hint', sl).style.opacity = 0; view.style.cursor = 'grabbing'; });
+      view.addEventListener('pointermove', (e) => { if (!drag) return; st.yaw = drag.yaw + (e.clientX - drag.x) / S * 0.008; st.pitch = Math.max(-1.1, Math.min(1.3, drag.pitch + (e.clientY - drag.y) / S * 0.006)); draw(); });
+      const up = () => { drag = null; view.style.cursor = ''; };
+      view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+      $$('.pill-btn', sl).forEach((b) => b.onclick = () => {
+        const p = parts.find((x) => x.key === b.dataset.part); st.part = st.part === p.key ? null : p.key;
+        $$('.pill-btn', sl).forEach((x) => x.classList.toggle('on', x.dataset.part === st.part));
+        $('.part-box .key', sl).textContent = st.part ? p.name : '이름을 눌러 보세요';
+        $('.part-box .sub', sl).textContent = st.part ? p.text : '';
+        if (p.key === 'base' && st.part && st.pitch > -0.2) { st.pitch = -0.45; }
+        if (p.key !== 'base' && st.part && st.pitch < 0.1) { st.pitch = 0.32; }
+        draw();
+      });
+      (function idle() { if (!st.touched && sl.classList.contains('on') && !reduce) { st.yaw += 0.004; draw(); } requestAnimationFrame(idle); })();
+      draw();
+    });
+
+    $$('.slide[data-type="revolve"]').forEach((sl) => {
+      const v = $('.viewer', sl), svg = $('.vrev', sl), range = $('input', sl), deg = $('.deg', sl);
+      const tri = { axis: +v.dataset.axis, base: +v.dataset.base, slant: +v.dataset.slant };
+      const draw = () => { const a = +range.value; deg.textContent = a + '°'; svg.innerHTML = coneSvg({ R: tri.base, H: tri.axis, k: 34, yaw: -0.38, pitch: 0.3, sweep: a, tri, color: PC, soft: SOFT, soft2: SOFT2 }); };
+      range.addEventListener('input', draw);
+      let anim = 0;
+      $('.play', sl).onclick = () => { cancelAnimationFrame(anim); const from = +range.value >= 360 ? 0 : +range.value, t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 3200); range.value = Math.round(from + (360 - from) * k); draw(); if (k < 1) anim = requestAnimationFrame(f); })(t0); };
+      draw();
+    });
+
+    /* 퀴즈 */
+    $$('.slide[data-type="quiz"]').forEach((sl) => {
+      const qs = $$('.q', sl), end = $('.q-end', sl), next = $('.next-q', sl), sc = $('.score b', sl);
+      let i = 0, right = 0;
+      const show = (n) => { qs.forEach((q, k) => q.classList.toggle('on', k === n)); end.classList.toggle('on', n >= qs.length); next.disabled = true; next.style.visibility = n >= qs.length ? 'hidden' : 'visible'; next.textContent = n === qs.length - 1 ? '결과 보기' : '다음 문제'; };
+      qs.forEach((q) => {
+        const kind = q.dataset.kind, a = q.dataset.a, ex = $('.explain', q);
+        $$('.ox-btn,.mc-btn', q).forEach((b) => b.onclick = () => {
+          if (q.dataset.done) return; q.dataset.done = 1;
+          const ok = String(b.dataset.v) === String(a);
+          if (ok) { b.classList.add('ok-pick'); right++; sc.textContent = right; confetti(); ex.className = 'explain good'; ex.textContent = '정답이에요! ' + ex.dataset.text; }
+          else { b.classList.add('bad-pick'); flash(); $$('.ox-btn,.mc-btn', q).forEach((x) => { if (String(x.dataset.v) === String(a)) x.style.borderColor = 'var(--ok)'; }); ex.className = 'explain bad'; ex.textContent = '아쉬워요. ' + ex.dataset.text; }
+          next.disabled = false;
+        });
+      });
+      next.onclick = () => { i++; if (i >= qs.length) { $('.final', sl).textContent = right; if (right === qs.length) confetti(); } show(i); };
+      $('.again', sl).onclick = () => { i = 0; right = 0; sc.textContent = 0; qs.forEach((q) => { delete q.dataset.done; $('.explain', q).textContent = ''; $('.explain', q).className = 'explain'; $$('.ox-btn,.mc-btn', q).forEach((x) => { x.className = x.className.replace(/ ?(ok|bad)-pick/g, ''); x.style.borderColor = ''; }); }); show(0); };
+      show(0);
+    });
+
+    /* 활동 타이머 */
+    $$('.big-timer').forEach((bt) => {
+      const total = (+bt.dataset.min || 5) * 60; let left = total, run = false, id = 0;
+      const num = $('.t-num', bt), ring = $('.ring', bt), goB = $('.t-go', bt);
+      const draw = () => { num.textContent = fmt(left); ring.style.strokeDasharray = (left / total) + ' 1'; goB.textContent = run ? '멈춤' : (left === 0 ? '다시 시작' : '시작'); bt.classList.toggle('end', left === 0); };
+      goB.onclick = () => { if (run) { run = false; clearInterval(id); } else { if (left === 0) left = total; run = true; id = setInterval(() => { left--; if (left <= 0) { left = 0; run = false; clearInterval(id); } draw(); }, 1000); } draw(); };
+      $('.t-reset', bt).onclick = () => { run = false; clearInterval(id); left = total; draw(); };
+      draw();
+    });
+
+    /* 화면 넘침 검사 (앱의 자동 검수에서 불러요) */
+    window.__lexioCheck = function () {
+      const keep = cur, out = [];
+      slides.forEach((s, i) => {
+        go(i, true); s.classList.remove('in');
+        const sr = s.getBoundingClientRect();
+        s.querySelectorAll('h1,h2,p,li,button,.bin,.case,figure,.viewer,.big-timer,.reveal-box,table').forEach((el) => {
+          if (el.closest('.q:not(.on),.q-end:not(.on),.reveal-box:not(:only-child)') && getComputedStyle(el).display === 'none') return;
+          const r = el.getBoundingClientRect(); if (!r.width && !r.height) return;
+          const tol = 2;
+          if (r.left < sr.left - tol || r.right > sr.right + tol || r.top < sr.top - tol || r.bottom > sr.bottom + tol) out.push({ slide: i + 1, what: (el.textContent || el.className).trim().slice(0, 24), why: '화면 밖으로 나감' });
+          else if (el.scrollWidth > el.clientWidth + tol && getComputedStyle(el).overflow !== 'visible') out.push({ slide: i + 1, what: (el.textContent || '').trim().slice(0, 24), why: '글이 잘림' });
+        });
+      });
+      go(keep, true); slides[keep].classList.add('in');
+      return out;
+    };
+
+    go(Math.min(store.get(KEY, 0), slides.length - 1));
+    document.fonts && document.fonts.ready.then(fit);
+  }
+
+  /* 템플릿(사진): 표지는 템플릿 사진을 배경으로, 다른 장은 위아래 가장자리에 템플릿 띠 */
+  function tplCss(t) {
+    if (!t) return '';
+    const bg = t.bg || '#FFFFFF', ink = t.ink || '#191F28', band = t.band || ink, bandText = t.bandText || '#FFFFFF';
+    const acc = t.accent || t.point, fr = t.frameColor || ink, r = t.radius;
+    const plus = (c) => `<path d='M20 4v32M4 20h32' stroke='${c}' stroke-width='5' stroke-linecap='round'/>`;
+    const spark = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='150' height='110' viewBox='0 0 150 110'><g transform='translate(8 6)'>${plus(t.point)}</g><g transform='translate(70 44) scale(.75)'>${plus(acc)}</g><g transform='translate(104 4) scale(.6)'>${plus(ink)}</g></svg>`);
+    return `
+:root{--point:${t.point};--soft:${tint(t.point, 0.14)};--soft2:${tint(acc, 0.3)};--ink:${ink};--face:${t.surface || '#FFFFFF'};--line:${tint(ink, 0.22)}}
+html,body,#stage{background:${bg}}
+body{color:${ink}}
+.hl{color:${acc}}
+.part-box,.reveal-box,.conclusion{border-radius:${r}px}
+.parts .part-box:nth-child(2n) .num,.steps li:nth-child(2n) .num{background:${acc}}
+${t.titleStyle === 'band' ? `.slide:not([data-type=cover]) .label{align-self:flex-start;background:${band};color:${bandText};padding:10px 36px;border-radius:999px}` : ''}
+${t.frame ? `#stage::before{content:"";position:absolute;inset:26px;border:5px solid ${fr};border-radius:44px;pointer-events:none;z-index:1}` : ''}
+${t.sparkles ? `.slide::after{content:"";position:absolute;right:120px;top:120px;width:150px;height:110px;background:url("${spark}") no-repeat;pointer-events:none}
+.slide[data-type=quiz]::after,.slide[data-type=cases]::after,.slide[data-type=tool]::after{display:none}` : ''}
+.chara-img{width:100%;height:100%;object-fit:contain}`;
+  }
+
+  function renderSlides(L) {
+    THEME = cleanTheme(L.meta.theme);
+    const point = (THEME && THEME.point) || L.meta.point || '#3182F6';
+    L = Object.assign({}, L, { meta: Object.assign({}, L.meta, { point }) });
+    const hasTool = L.slides.some((s) => s.type === 'tool');
+    const short = L.meta.tryOnly ? '' : `${L.meta.grade}학년 ${L.meta.subject} · ${L.meta.lessonTitle}`;
+    const slides = L.slides.map((s, i) => `<section class="slide" data-type="${s.type}" data-k="${i}" aria-label="${i + 1}번 화면">${(SLIDE[s.type] || (() => ''))(s, L)}</section>`).join('\n');
+    const toc = L.slides.map((s, i) => `<li><button><b>${i + 1}</b>${esc(s.title || s.label)}</button></li>`).join('');
+    return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>${esc(L.meta.lessonTitle)} · 렉시오 365</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>${deckCss(point)}${hasTool && TOOLS ? TOOLS.css() : ''}${tplCss(THEME)}</style></head>
+<body>
+<div id="stage">
+  <div class="top">${short ? `<button id="homeBtn" aria-label="첫 화면으로">${esc(short)}</button>` : '<span></span>'}<div class="right"><span class="left-time" id="tTop"></span><span id="pageNo"></span></div></div>
+  ${slides}
+  <div class="tools">
+    <button class="tool" id="timerBtn" aria-label="타이머">${ICON.timer}</button>
+    <button class="tool" id="pickBtn" aria-label="발표자 뽑기">${ICON.pick}</button>
+    <button class="tool" id="tocBtn" aria-label="목차">${ICON.toc}</button>
+    <button class="tool" id="fullBtn" aria-label="전체 화면">${ICON.full}</button>
+    <button class="tool" id="prevBtn" aria-label="이전">${ICON.prev}</button>
+    <button class="tool" id="nextBtn" aria-label="다음">${ICON.next}</button>
+  </div>
+  <div class="modal" id="timerModal"><div class="panel"><button class="mclose" aria-label="닫기">${ICON.close}</button><h2>타이머</h2>
+    <div class="row"><button class="chip-btn" data-sec="60">1분</button><button class="chip-btn on" data-sec="180">3분</button><button class="chip-btn" data-sec="300">5분</button><button class="chip-btn" data-sec="600">10분</button><button class="chip-btn" id="tPlus">+30초</button></div>
+    <p class="m-num" id="tNum">03:00</p>
+    <div class="row" style="justify-content:center"><button class="big-btn" id="tGo">시작</button><button class="big-btn ghost" id="tReset">다시</button></div></div></div>
+  <div class="modal" id="pickModal"><div class="panel"><button class="mclose" aria-label="닫기">${ICON.close}</button><h2>발표자 뽑기</h2>
+    <div class="row"><button class="chip-btn" id="pkMinus" aria-label="한 명 빼기">−</button><span class="chip-btn" id="pkN" style="border:0">18명</span><button class="chip-btn" id="pkPlus" aria-label="한 명 더하기">+</button></div>
+    <p class="m-num" id="pkNum">?</p><p class="picked-list" id="pkOut"></p>
+    <div class="row" style="justify-content:center"><button class="big-btn" id="pkGo">뽑기</button><button class="big-btn ghost" id="pkReset">처음부터</button></div></div></div>
+  <div class="modal" id="tocModal"><div class="panel"><button class="mclose" aria-label="닫기">${ICON.close}</button><h2>목차</h2><ul class="toc">${toc}</ul>
+    <p class="made">렉시오 365로 만든 수업 · v${VERSION} · 제작자 김동규</p></div></div>
+  <div class="lightbox" role="dialog" aria-label="크게 보기"><div class="lb-img"></div><p class="lb-cap"></p>
+    <button class="lb-btn lb-x" aria-label="닫기">${ICON.close}</button><button class="lb-btn lb-l" aria-label="이전 그림">${ICON.prev}</button><button class="lb-btn lb-r" aria-label="다음 그림">${ICON.next}</button></div>
+  <div class="modal" id="toast" style="background:none;pointer-events:none;align-items:flex-end;padding-bottom:140px"><p class="panel note" style="width:auto;padding:24px 40px"></p></div>
+  <div class="flash"></div><canvas class="confetti"></canvas>
+</div>
+<script>window.LESSON=${JSON.stringify(L).replace(/</g, '\\u003c')};</script>
+<script>{(${deckRuntime.toString()})();}</script>
+${hasTool && TOOLS ? `<script>{window.__toolGeo=(${TOOLS.geo.toString()})();(${TOOLS.runtime.toString()})();(${(TOOLS.runtimeMore || function () {}).toString()})();}</script>` : ''}
+</body></html>`;
+  }
+
+  /* ---------- 활동지 (A4 세로) ---------- */
+  function wsDiagram(kind, point) {
+    const st = 'stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
+    if (kind === 'cone-parts-blank') {
+      return `<svg viewBox="0 0 520 330" class="ws-svg">
+        <path d="M137 175 L200 40 L300 250 A100 26 0 0 1 100 250 Z" fill="#F5F6F8" ${st}/>
+        <path d="M100 250 A100 26 0 0 1 300 250" fill="none" stroke="#191F28" stroke-width="3" stroke-dasharray="8 8" stroke-linecap="round"/>
+        <path d="M200 40 L200 250" stroke="#191F28" stroke-width="3" stroke-dasharray="8 8"/><path d="M200 234 L216 234 L216 250" fill="none" ${st} stroke-width="3"/>
+        <circle cx="200" cy="40" r="6" fill="#191F28"/>
+        <g ${st} stroke-width="2" fill="none"><path d="M206 36 L330 30"/><path d="M262 160 L350 130"/><path d="M200 150 L118 120"/><path d="M230 266 L350 296"/></g>
+        <g font-family="Gowun Dodum" font-size="22" fill="#191F28"><text x="338" y="38">① (            )</text><text x="358" y="138">② (            )</text><text x="12" y="118">③ (          )</text><text x="358" y="304">④ (            )</text></g>
+      </svg>`;
+    }
+    if (kind === 'revolve-tri') {
+      return `<svg viewBox="0 0 360 330" class="ws-svg">
+        <path d="M120 20 L120 310" stroke="#191F28" stroke-width="2.5" stroke-dasharray="6 8"/>
+        <path d="M120 165 L120 40 L240 280 L120 280 Z" fill="${tint(point, 0.18)}" ${st}/>
+        <path d="M120 262 L138 262 L138 280" fill="none" ${st} stroke-width="3"/>
+        <g font-family="Gowun Dodum" font-size="22" fill="#191F28"><text x="62" y="168">8 cm</text><text x="158" y="308">6 cm</text><text x="196" y="150">10 cm</text></g>
+        <path d="M84 300 A40 12 0 1 0 156 300" fill="none" stroke="#191F28" stroke-width="3" stroke-linecap="round"/><path d="M150 292 L157 301 L146 304" fill="none" ${st} stroke-width="3"/>
+      </svg>`;
+    }
+    return '';
+  }
+  function renderWorksheet(L) {
+    const W = L.worksheet, m = L.meta, point = m.point;
+    const acts = W.acts.map((a) => {
+      let inner = '';
+      if (a.kind === 'circle-shapes') inner = `<div class="ws-shapes">${a.shapes.map((k) => `<div class="ws-shape">${shape(k, point, { fill: '#F5F6F8', sw: 4 })}</div>`).join('')}</div>`;
+      else if (a.kind === 'label-diagram') inner = wsDiagram(a.diagram, point);
+      else if (a.kind === 'blanks') inner = `<div class="ws-two">${wsDiagram(a.diagram, point)}<ul class="ws-blanks">${a.rows.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
+      else if (a.kind === 'lines') inner = `<div class="ws-lines">${'<i></i>'.repeat(a.lines || 3)}</div>`;
+      return `<section class="ws-act"><h3>${esc(a.title)}</h3><p class="ws-guide">${esc(a.guide)}</p>${inner}</section>`;
+    }).join('');
+    const self = W.self.map((t) => `<tr><td>${esc(t)}</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>`).join('');
+    return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only">
+<title>활동지 · ${esc(m.lessonTitle)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+@page{size:A4 portrait;margin:12mm}
+*{box-sizing:border-box}
+html{background:#F2F4F6}
+body{margin:0;font-family:'Gowun Dodum',sans-serif;color:#191F28;word-break:keep-all;overflow-wrap:break-word}
+.sheet{width:210mm;min-height:297mm;margin:0 auto;background:#fff;padding:12mm 13mm;display:flex;flex-direction:column;gap:4.2mm;transform-origin:top left}
+.wrap{padding:16px 0}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;border-bottom:2.5px solid #191F28;padding-bottom:3mm}
+.tag{margin:0 0 1.5mm;font-family:'Do Hyeon';font-size:13pt;color:${point}}
+h1{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:24pt;line-height:1.15}
+.who{flex:none;font-size:11pt;white-space:nowrap}
+.goal{margin:0;padding:3mm 4.5mm;border-radius:4mm;background:${tint(point, 0.1)};font-size:12pt}
+.goal b{font-family:'Do Hyeon';font-weight:400;color:${point};margin-right:2mm}
+.ws-act{border:1.6px solid #D1D6DB;border-radius:4mm;padding:3.5mm 4.5mm;display:flex;flex-direction:column;gap:2mm;break-inside:avoid}
+.ws-act h3{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:14.5pt}
+.ws-guide{margin:0;font-size:10.5pt;color:#4E5968}
+.ws-shapes{display:grid;grid-template-columns:repeat(6,1fr);gap:2mm}
+.ws-shape{border:1.2px solid #E5E8EB;border-radius:3mm;aspect-ratio:1;padding:1.5mm}
+.ws-shape svg{width:100%;height:100%}
+.ws-svg{width:100%;max-height:56mm}
+.ws-two{display:grid;grid-template-columns:42% 1fr;gap:5mm;align-items:center}
+.ws-two .ws-svg{max-height:50mm}
+.ws-blanks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5mm;font-size:13pt}
+.ws-lines{display:flex;flex-direction:column}
+.ws-lines i{display:block;height:10mm;border-bottom:1.3px dashed #B0B8C1}
+table{width:100%;border-collapse:collapse;font-size:10.5pt}
+th,td{border:1.2px solid #D1D6DB;padding:1.8mm 2.5mm}
+th{background:#F5F6F8;font-weight:400;font-family:'Do Hyeon';font-size:11.5pt}
+td.c{text-align:center;width:15mm;color:#8B95A1}
+.foot{margin-top:auto;font-size:8.5pt;color:#8B95A1;text-align:right}
+@media print{html{background:#fff}.wrap{padding:0}.sheet{margin:0;transform:none!important;width:auto;min-height:auto;padding:0}}
+</style></head><body><div class="wrap"><main class="sheet">
+<header><div><p class="tag">${m.grade}학년 ${esc(m.subject)} · ${esc(m.unit)} · ${m.lessonNo}차시</p><h1>${esc(L.slides[0].title)}</h1></div>
+<p class="who">6학년 (&nbsp;&nbsp;&nbsp;)반 (&nbsp;&nbsp;&nbsp;)번 이름 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</p></header>
+<p class="goal"><b>학습 문제</b>${esc(W.problem)}</p>
+${acts}
+<section class="ws-act"><h3>스스로 평가해 볼까요?</h3><table><tr><th>평가 내용</th><th>잘함</th><th>보통</th><th>노력</th></tr>${self}</table></section>
+<p class="foot">렉시오 365 · ${esc(m.pages || '')}</p>
+</main></div>
+<script>{const fit=()=>{const s=document.querySelector('.sheet');const w=document.documentElement.clientWidth;const k=Math.min(1,(w-16)/s.offsetWidth);s.style.transform=k<1?'scale('+k+')':'';s.parentElement.style.height=k<1?(s.offsetHeight*k+32)+'px':'';s.style.marginLeft=k<1?'8px':'';};window.addEventListener('resize',fit);fit();document.fonts&&document.fonts.ready.then(fit);}</script>
+</body></html>`;
+  }
+
+  /* ---------- 자동 검수 (지침서 9장 중 코드로 볼 수 있는 것) ---------- */
+  function review(L) {
+    const r = [];
+    const add = (group, item, ok, note) => r.push({ group, item, ok: !!ok, note: note || '' });
+    const titles = L.slides.map((s) => s.title || (s.type === 'quiz' ? (s.questions || [])[0] && s.questions[0].q : ''));
+    const notQ = L.slides.filter((s) => s.type !== 'quiz' && !(s.type === 'tool' && !s.title) && !(s.title || '').trim().endsWith('?'));
+    add('교육', '모든 큰 제목이 질문형이에요', !notQ.length, notQ.length ? notQ.length + '장 고치기' : L.slides.length + '장 모두');
+    const quiz = L.slides.find((s) => s.type === 'quiz'); const qn = quiz ? quiz.questions.length : 0;
+    add('교육', '확인 퀴즈가 4~5문제예요', qn >= 4 && qn <= 5, qn + '문제 (OX ' + (quiz ? quiz.questions.filter((q) => q.kind === 'ox').length : 0) + ', 객관식 ' + (quiz ? quiz.questions.filter((q) => q.kind === 'mc').length : 0) + ')');
+    const mins = (L.plan.flow || []).reduce((a, f) => a + (+f.min || 0), 0);
+    add('교육', '수업 시간이 40분에 맞아요', mins === (L.meta.minutes || 40), '합계 ' + mins + '분');
+    add('교육', '활동지 학습 문제가 질문형이에요', (L.worksheet.problem || '').trim().endsWith('?'), '');
+    const tools = L.slides.filter((s) => ['sort', 'parts3d', 'revolve', 'quiz', 'tool'].includes(s.type)).length;
+    add('디자인', '직접 해 보는 도구가 2개 이상이에요', tools >= 2, tools + '개 + 타이머·발표자 뽑기');
+    add('디자인', '표지에 큰 그림이 있어요', L.slides[0] && L.slides[0].type === 'cover', coneLesson(L) ? '웃는 원뿔 친구' : '웃는 말풍선 친구');
+    add('디자인', '포인트 색을 하나만 써요', /^#[0-9A-Fa-f]{6}$/.test(L.meta.point || ''), L.meta.point);
+    const long = L.slides.filter((s) => (s.points || s.tasks || []).length > 3);
+    add('콘텐츠', '한 화면 목록이 3개 이하예요', !long.length, long.length ? long.length + '장 고치기' : '');
+    add('콘텐츠', '자료 출처를 적었어요', (L.sources || []).length > 0, (L.sources || []).map((s) => s.from).join(', '));
+    const solid = /수학/.test(L.meta.subject || '') && /원기둥|원뿔|각기둥|각뿔|입체/.test(L.meta.unit + L.meta.lessonTitle);
+    add('콘텐츠', '입체도형은 돌려 보는 도구가 있어요', !solid || L.slides.some((s) => s.type === 'parts3d' || s.type === 'revolve' || (s.type === 'tool' && /solid3d|net_fold/.test(s.tool))), solid ? '3D 돌려 보기' : '해당 없음');
+    return r;
+  }
+
+  const api = { VERSION, TOOLS: TOOLS ? TOOLS.SPEC : [], cleanTheme, renderSlides, renderWorksheet, review, shape, tint, credits };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.LexioRender = api;
+})(typeof window !== 'undefined' ? window : globalThis);

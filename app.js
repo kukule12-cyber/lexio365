@@ -1,5 +1,5 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.5.10
+ * 버전: 1.5.11
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
@@ -7,6 +7,7 @@
  * 1.3.1: 캐릭터 칸을 템플릿 칸과 같은 사각형으로.
  * 1.3.2: 올린 템플릿 표지 썸네일·크게 보기, 도구함 화면, 수업안 추천 도구 바꾸기, 꼬릿말 가운데.
  * 1.5.5: 오른쪽 위 이름이 '? 선생님'으로 나오던 것 고침(서버 'me' 응답 모양), '다시 짜기·다시 만들기' 아이콘을 두 화살표로.
+ * 1.5.11: 새 수업 1단계 차시 칸에 'N차시 · 차시 이름'(선생님 시트 6학년_단원차시_목록을 앱에 넣음, lesson-data.js). 국어는 아직 없음.
  * 1.5.10: '수업안 짜기'를 누르면 지난 시간·안내를 보여 주고, 서버가 6분 안에 답이 없거나 실패하면 이유를 버튼 아래에 남기고 버튼을 되살림.
  * 1.5.9: 새 수업 1단계 차시 칸에 차시 이름이 없을 때(그 단원 지도서 글을 아직 준비 안 함) 이유와 '지도서 글 준비' 바로 가기를 보여 줌.
  * 1.5.8: '동작 줄이기'가 켜진 기기에서도 여는 화면의 전체 움직임(점이 돌며 고리 그리기 → 판 → 불 → 글자)이 나오게 고침.
@@ -20,7 +21,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.5.10';
+const APP_VERSION = '1.5.11';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -183,6 +184,30 @@ function lessonsOf(u, g) {
   if (live && live.length) return live;
   return Array.from({ length: 8 }, (_, i) => `${i + 1}차시`);
 }
+/* 1.5.11: 선생님 시트(6학년_단원차시_목록)의 차시 이름. 단원은 이름으로 맞춰요(과학·영어는 시트와 앱의 단원 번호가 달라서). 국어는 아직 없음 */
+const normName = (s) => String(s || '').replace(/^\s*\d+\.\s*/, '').replace(/[\s?.!,'’·]/g, '').toLowerCase();
+function staticLessons(u, g) {
+  const list = u && g && (window.LESSON_DATA || {})[g.book || g.id];
+  if (!list) return null;
+  const k = normName(u.name), su = list.find((x) => normName(x.name) === k);
+  if (!su || !su.lessons.length) return null;
+  const out = []; let next = 1;
+  su.lessons.forEach(([r, t]) => {
+    const a = String(r).split('~').map((x) => parseInt(x, 10)).filter((x) => x > 0);
+    if (!a.length) return;
+    const from = a[0], to = Math.max(from, a[a.length - 1]);
+    for (; next < from; next++) out.push({ n: next, r: String(next), t: '' }); /* 시트에 없는 차시는 번호만 */
+    if (out.some((x) => x.n === from)) return;
+    out.push({ n: from, r: to > from ? `${from}~${to}` : String(from), t: String(t || '') });
+    next = Math.max(next, to + 1);
+  });
+  return out.length ? out : null;
+}
+/* 차시 칸 항목: { n: 차시 번호, r: '5~6'처럼 보이는 차시, t: 차시 이름(없으면 '') } */
+function lessonItems(u, g) {
+  return staticLessons(u, g) || lessonsOf(u, g).map((t, i) => ({ n: i + 1, r: String(i + 1), t: /^\d+차시$/.test(t) ? '' : t }));
+}
+const shortTitle = (t, n = 26) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 
 /* ---------- 로그인 정보 (유지하면 이 기기, 아니면 이 창에만) ---------- */
 const AUTH_K = 'lexio-auth';
@@ -614,7 +639,7 @@ function lessonRow(item, mode) {
   const acts = mode === 'fb'
     ? `<button class="btn sm" data-act="fb" data-id="${esc(item.id)}">${icon('star')}별점 남기기</button>`
     : `<button class="btn sm" data-act="slide" data-id="${esc(item.id)}">${icon('slides')}슬라이드</button><button class="btn sm" data-act="sheet" data-id="${esc(item.id)}">${icon('doc')}활동지</button><button class="btn sm" data-act="fb" data-id="${esc(item.id)}">${icon('star')}피드백</button>`;
-  return `<div class="lesson">${lead}<div style="min-width:0"><h4>${esc(L.slides[0].title)}</h4><p>${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonNo)}차시</p><div class="chips">${fbChip}${tag}</div></div><div class="lesson-act">${acts}</div></div>`;
+  return `<div class="lesson">${lead}<div style="min-width:0"><h4>${esc(L.slides[0].title)}</h4><p>${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonRange || m.lessonNo)}차시</p><div class="chips">${fbChip}${tag}</div></div><div class="lesson-act">${acts}</div></div>`;
 }
 function renderHome() {
   tick(); paintWx(); loadWx();
@@ -691,13 +716,13 @@ function fillLessons() {
   const g = curGuide(); if (!g) return;
   const u = curUnit(g);
   const paint = () => {
-    $('#lessonSel').innerHTML = lessonsOf(u, g).map((t, i) => `<option value="${i + 1}">${/차시$/.test(t) ? esc(t) : `${i + 1}차시 · ${esc(t)}`}</option>`).join('');
+    $('#lessonSel').innerHTML = lessonItems(u, g).map((it) => `<option value="${it.n}"${it.t ? ` title="${esc(it.r + '차시 · ' + it.t)}"` : ''}>${esc(it.r)}차시${it.t ? ` · ${esc(shortTitle(it.t))}` : ''}</option>`).join('');
     if (g.sample && u.no === 6 && !api.live()) $('#lessonSel').value = '5';
     lessonHint(u, g);
   };
   paint();
   /* 서버: 단원 글이 준비돼 있고 차시 목록이 아직 없으면 지도서에서 찾아 와요(한 번 찾으면 기억) */
-  if (api.live() && g.fileId && g.ready.indexOf(u.no) >= 0 && !(g.lessons[u.no] && g.lessons[u.no].length) && !u.lessons) {
+  if (api.live() && g.fileId && g.ready.indexOf(u.no) >= 0 && !(g.lessons[u.no] && g.lessons[u.no].length) && !u.lessons && !staticLessons(u, g)) {
     $('#lessonSel').innerHTML = '<option>차시를 찾는 중…</option>';
     api.call('unitLessons', { fileId: g.fileId, no: u.no, unitName: u.name }).then((d) => {
       if (d && d.lessons) g.lessons[u.no] = d.lessons;
@@ -708,7 +733,7 @@ function fillLessons() {
 /* 1.5.9: 차시 이름은 지도서 글에서 찾아요. 아직 그 단원 글을 준비하지 않았으면 이름 대신 'N차시'만 나오니, 왜 그런지와 준비하는 곳을 알려 줘요 */
 function lessonHint(u, g) {
   const box = $('#lessonHint'); if (!box) return;
-  const generic = !u.lessons && !(g.lessons && g.lessons[u.no] && g.lessons[u.no].length);
+  const generic = !u.lessons && !(g.lessons && g.lessons[u.no] && g.lessons[u.no].length) && !staticLessons(u, g);
   if (!generic || !api.live() || !g.fileId) { box.hidden = true; return; }
   const ready = g.ready.indexOf(u.no) >= 0;
   const canPrep = !!(g.units && g.units.length && g.units[0].start);
@@ -729,9 +754,10 @@ $('#lessonSel').addEventListener('change', () => { dirty = true; });
 $$('[data-back]').forEach((b) => b.addEventListener('click', () => setStep(+b.dataset.back)));
 
 function request() {
-  const g = curGuide(), u = curUnit(g);
-  return { book: pickBook, guideId: g.id, guideFileId: g.fileId || '', unitNo: u.no, subject: g.subject, unit: `${u.no}. ${u.name}`, lessonNo: +$('#lessonSel').value,
-    lessonTitle: lessonsOf(u, g)[+$('#lessonSel').value - 1], classSize: Math.max(1, Math.min(40, +$('#classSize').value || 18)),
+  const g = curGuide(), u = curUnit(g), no = +$('#lessonSel').value;
+  const it = lessonItems(u, g).find((x) => x.n === no) || { r: String(no), t: '' };
+  return { book: pickBook, guideId: g.id, guideFileId: g.fileId || '', unitNo: u.no, subject: g.subject, unit: `${u.no}. ${u.name}`, lessonNo: no, lessonRange: it.r,
+    lessonTitle: it.t || `${no}차시`, classSize: Math.max(1, Math.min(40, +$('#classSize').value || 18)),
     minutes: +$('#minutes').value, memo: $('#memo').value.trim() };
 }
 
@@ -1114,7 +1140,7 @@ function renderPlan() {
   p.toolPicks = p.toolPicks.filter((id, i, a) => TL.isTool(id) && a.indexOf(id) === i).slice(0, MAX_PICKS);
   if (!Array.isArray(p.toolRec)) p.toolRec = p.toolPicks.slice();
   applyToolPicks(L);
-  $('#planHead').innerHTML = `<div class="pick-sum">${b ? `<img src="${cover(b.id)}" alt="">` : ''}<div style="min-width:0"><span class="lbl">${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonNo)}차시</span><b style="font-size:1.2rem">${esc(m.lessonTitle)}</b></div></div>
+  $('#planHead').innerHTML = `<div class="pick-sum">${b ? `<img src="${cover(b.id)}" alt="">` : ''}<div style="min-width:0"><span class="lbl">${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonRange || m.lessonNo)}차시</span><b style="font-size:1.2rem">${esc(m.lessonTitle)}</b></div></div>
     <div class="plan-meta"><div class="kv"><span>학습 목표</span><b>${esc(m.goal)}</b></div><div class="kv"><span>성취기준</span><b>${esc(m.standard)}</b></div><div class="kv"><span>쪽수</span><b>${esc(m.pages)}</b></div></div>`;
   const total = p.flow.reduce((a, f) => a + f.min, 0);
   $('#flowBar').innerHTML = p.flow.map((f) => `<div style="flex:${f.min};background:${STEP_COLOR[f.step] || '#0E8A6B'}" title="${esc(f.step)} ${f.min}분">${f.min >= 8 ? esc(f.step) + ' ' : ''}${f.min}분</div>`).join('');
@@ -1451,7 +1477,7 @@ function searchIndex() {
   });
   getLessons().slice().reverse().forEach((it) => {
     const m = it.lesson.meta;
-    out.push({ g: '수업함', img: bookOfItem(it), ic: 'slides', t: it.lesson.slides[0].title, s: `${m.subject} · ${m.unit} · ${m.lessonNo}차시`, k: [it.lesson.slides[0].title, m.subject, m.unit, m.lessonTitle].join(' '), go: () => openFull('slide', it.lesson) });
+    out.push({ g: '수업함', img: bookOfItem(it), ic: 'slides', t: it.lesson.slides[0].title, s: `${m.subject} · ${m.unit} · ${m.lessonRange || m.lessonNo}차시`, k: [it.lesson.slides[0].title, m.subject, m.unit, m.lessonTitle].join(' '), go: () => openFull('slide', it.lesson) });
   });
   return out;
 }

@@ -992,7 +992,7 @@ td.c{text-align:center;width:15mm;color:#8B95A1}
 .foot{margin-top:auto;font-size:8.5pt;color:#8B95A1;text-align:right}
 @media print{html{background:#fff}.wrap{padding:0}.sheet{margin:0;transform:none!important;width:auto;min-height:auto;padding:0}}
 </style></head><body><div class="wrap"><main class="sheet">
-<header><div><p class="tag">${m.grade}학년 ${esc(m.subject)} · ${esc(m.unit)} · ${m.lessonNo}차시</p><h1>${esc(L.slides[0].title)}</h1></div>
+<header><div><p class="tag">${m.grade}학년 ${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonRange || m.lessonNo)}차시</p><h1>${esc(L.slides[0].title)}</h1></div>
 <p class="who">6학년 (&nbsp;&nbsp;&nbsp;)반 (&nbsp;&nbsp;&nbsp;)번 이름 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</p></header>
 <p class="goal"><b>학습 문제</b>${esc(W.problem)}</p>
 ${acts}

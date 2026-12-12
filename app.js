@@ -1,5 +1,5 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.5.6
+ * 버전: 1.5.10
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
@@ -7,6 +7,10 @@
  * 1.3.1: 캐릭터 칸을 템플릿 칸과 같은 사각형으로.
  * 1.3.2: 올린 템플릿 표지 썸네일·크게 보기, 도구함 화면, 수업안 추천 도구 바꾸기, 꼬릿말 가운데.
  * 1.5.5: 오른쪽 위 이름이 '? 선생님'으로 나오던 것 고침(서버 'me' 응답 모양), '다시 짜기·다시 만들기' 아이콘을 두 화살표로.
+ * 1.5.10: '수업안 짜기'를 누르면 지난 시간·안내를 보여 주고, 서버가 6분 안에 답이 없거나 실패하면 이유를 버튼 아래에 남기고 버튼을 되살림.
+ * 1.5.9: 새 수업 1단계 차시 칸에 차시 이름이 없을 때(그 단원 지도서 글을 아직 준비 안 함) 이유와 '지도서 글 준비' 바로 가기를 보여 줌.
+ * 1.5.8: '동작 줄이기'가 켜진 기기에서도 여는 화면의 전체 움직임(점이 돌며 고리 그리기 → 판 → 불 → 글자)이 나오게 고침.
+ * 1.5.7: 앱을 열 때마다 여는 화면(로딩 움직임)이 나오게 고침. 전에는 한 창에서 한 번만, '동작 줄이기'면 아예 안 나왔어요.
  * 1.5.6: 사회 등 다른 과목 수업에 원뿔 캐릭터·원뿔 도식이 나오던 것 고침(원뿔 차시에만), 글 카드 분류, 사진(사례 칸 빠짐 고침 + 키 없을 때 Openverse), 타이머 같은 진행용 도구를 자동으로 넣지 않기, 도구 화면 겹침 고침.
  * 1.5.4: 설정 아이콘을 톱니바퀴로(해 모양으로 보이던 것).
  * 1.5.3: 서버가 Claude 또는 Gemini를 쓰게 바뀌어 이용약관 제4조와 연결 확인 문구를 맞춤.
@@ -16,7 +20,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.5.6';
+const APP_VERSION = '1.5.10';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -201,16 +205,29 @@ const sess = {
 const me = () => { const m = (sess.get() || {}).me || null; return m && m.me && !m.name ? m.me : m; }; // 1.5.4 이전에 잘못 저장된 모양도 읽어요
 
 /* ---------- 서버 연결 ---------- */
+const API_LIMIT_MS = 345000; // 구글 앱스 스크립트 웹 앱 한계(6분)보다 조금 짧게
 const api = {
   live() { return !!settings.url; },
   async call(action, data) {
     const s = sess.get();
-    const res = await fetch(settings.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 미리 묻는 요청(CORS) 없이 보내려고 text/plain
-      body: JSON.stringify(Object.assign({ action, token: s ? s.token : '' }, data || {})),
-    });
-    const out = await res.json();
+    /* 1.5.10: 구글 서버는 한 번에 6분까지만 일해요. 그보다 오래 답이 없으면 기다리지 않고 이유를 알려 줘요 */
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), API_LIMIT_MS) : 0;
+    let res, raw;
+    try {
+      res = await fetch(settings.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 미리 묻는 요청(CORS) 없이 보내려고 text/plain
+        body: JSON.stringify(Object.assign({ action, token: s ? s.token : '' }, data || {})),
+        signal: ctl ? ctl.signal : undefined,
+      });
+      raw = await res.text();
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw new Error('6분이 지나도 서버 답이 오지 않았어요. AI가 바쁜 것 같아요. 잠시 뒤 다시 눌러 주세요.');
+      throw new Error('서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 화면이 꺼지거나 다른 앱으로 넘어가면 끊길 수 있어요.');
+    } finally { clearTimeout(timer); }
+    let out;
+    try { out = JSON.parse(raw); } catch (e) { throw new Error('서버가 시간 안에 일을 끝내지 못했어요(구글 서버는 한 번에 6분까지). 다시 눌러 주세요.'); }
     if (!out.ok) {
       if (out.auth && action !== 'login' && action !== 'signup') authLost();
       throw new Error(out.error || '서버에서 문제가 생겼어요');
@@ -676,6 +693,7 @@ function fillLessons() {
   const paint = () => {
     $('#lessonSel').innerHTML = lessonsOf(u, g).map((t, i) => `<option value="${i + 1}">${/차시$/.test(t) ? esc(t) : `${i + 1}차시 · ${esc(t)}`}</option>`).join('');
     if (g.sample && u.no === 6 && !api.live()) $('#lessonSel').value = '5';
+    lessonHint(u, g);
   };
   paint();
   /* 서버: 단원 글이 준비돼 있고 차시 목록이 아직 없으면 지도서에서 찾아 와요(한 번 찾으면 기억) */
@@ -687,6 +705,23 @@ function fillLessons() {
     }).catch(() => paint());
   }
 }
+/* 1.5.9: 차시 이름은 지도서 글에서 찾아요. 아직 그 단원 글을 준비하지 않았으면 이름 대신 'N차시'만 나오니, 왜 그런지와 준비하는 곳을 알려 줘요 */
+function lessonHint(u, g) {
+  const box = $('#lessonHint'); if (!box) return;
+  const generic = !u.lessons && !(g.lessons && g.lessons[u.no] && g.lessons[u.no].length);
+  if (!generic || !api.live() || !g.fileId) { box.hidden = true; return; }
+  const ready = g.ready.indexOf(u.no) >= 0;
+  const canPrep = !!(g.units && g.units.length && g.units[0].start);
+  $('#lessonHintText').textContent = ready ? '지도서 글에서 차시 이름을 찾지 못해 번호만 보여 줘요' : '차시 이름은 이 단원 지도서 글을 한 번 준비하면 함께 나와요 (PC에서 지도서 PDF 고르기)';
+  $('#lessonHintGo').hidden = ready || !canPrep || !me();
+  box.hidden = false;
+}
+$('#lessonHintGo').addEventListener('click', () => {
+  const g = curGuide();
+  openSettings();
+  if (g && g.fileId && $('#prepGuide').querySelector(`option[value="${CSS.escape(g.fileId)}"]`)) $('#prepGuide').value = g.fileId;
+  setTimeout(() => { const b = $('#prepBox'); if (b && !b.hidden) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80);
+});
 const isSamplePick = () => { const g = curGuide(); return !!(g && g.sample && +$('#unitSel').value === 6 && +$('#lessonSel').value === 5); };
 $('#unitSel').addEventListener('change', () => { fillLessons(); dirty = true; });
 $('#lessonSel').addEventListener('change', () => { dirty = true; });
@@ -1021,10 +1056,29 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBrand);
 
 /* 1 → 2 수업안 */
 let reqBook = null;
+/* 1.5.10: 수업안을 짜는 동안 버튼 옆에 지난 시간과 안내를 보여 주고, 안 되면 이유를 그 자리에 남겨요 */
+function planWait(el, btn) {
+  const t0 = Date.now(), keep = btn.innerHTML;
+  btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = `<span class="spin" aria-hidden="true"></span>짜는 중`;
+  el.classList.remove('bad'); el.hidden = false;
+  const tick = () => {
+    const sec = Math.floor((Date.now() - t0) / 1000), mm = Math.floor(sec / 60), ss = String(sec % 60).padStart(2, '0');
+    const tip = sec < 100 ? '보통 1~2분 걸려요. 화면을 켜 둔 채 기다려 주세요.' : '조금 더 걸리고 있어요. 6분이 지나면 이유를 알려 드릴게요.';
+    el.innerHTML = `<span class="spin" aria-hidden="true"></span><span><b>AI가 수업안을 짜고 있어요 · ${mm}:${ss}</b><br>${tip}</span>`;
+  };
+  tick(); const iv = setInterval(tick, 1000);
+  return {
+    done() { clearInterval(iv); el.hidden = true; btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = keep; },
+    fail(msg) { clearInterval(iv); btn.disabled = false; btn.classList.remove('busy'); btn.innerHTML = keep; el.classList.add('bad'); el.hidden = false;
+      el.innerHTML = `${icon('info')}<span><b>수업안을 짜지 못했어요</b><br>${esc(msg)}</span>`; },
+  };
+}
 async function makePlan(fix) {
   if (!curGuide()) { toast('교과서를 먼저 골라 주세요'); return; }
   const btns = ['#toPlan', '#rePlan'].map((s) => $(s));
+  const from = fix ? $('#rePlan') : $('#toPlan'), st = planWait(fix ? $('#planState2') : $('#planState'), from);
   btns.forEach((b) => (b.disabled = true));
+  let ok = false;
   try {
     const req = request();
     if (api.live()) {
@@ -1039,10 +1093,12 @@ async function makePlan(fix) {
       if (fix) planDraft.plan.fixNote = fix;
       if (!isSamplePick() && !fix) toast('시험 모드에서는 예시 수업으로 보여 드려요. 서버를 연결하면 고른 차시로 만들어요');
     }
+    st.done(); ok = true;
     renderPlan(); setStep(2); dirty = true;
     if (fix) toast(api.live() ? '고칠 점을 넣어 다시 짰어요' : '시험 모드라 같은 예시를 보여 드려요');
-  } catch (e) { toast('수업안을 짜지 못했어요. ' + e.message); }
+  } catch (e) { st.fail(e.message || '알 수 없는 문제가 생겼어요. 다시 눌러 주세요.'); }
   btns.forEach((b) => (b.disabled = false));
+  if (!ok) { const el = fix ? $('#planState2') : $('#planState'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 }
 $('#toPlan').addEventListener('click', () => makePlan());
 $('#rePlan').addEventListener('click', () => makePlan($('#planFix').value.trim() || '다시 짜 주세요'));
@@ -1433,9 +1489,10 @@ $$('[data-search]').forEach((b) => b.addEventListener('click', openSearch));
 function opening() {
   const cov = $('#cover');
   const freeze = /[?&]op=(\d+)/.exec(location.search); // 확인용: ?op=3800 이면 그 순간(밀리초)에 멈춤
-  let seen = false; try { seen = sessionStorage.getItem('lexio-op') === '1'; sessionStorage.setItem('lexio-op', '1'); } catch (e) {}
-  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if ((seen || reduce || typeof requestAnimationFrame !== 'function') && !freeze) { cov.remove(); return; }
+  // 1.5.7: 오퍼스·스콜라처럼 앱을 열 때마다 보여 줘요. 새 버전을 받으려고 스스로 새로 고친 때만 건너뛰어요
+  let swReload = false; try { swReload = sessionStorage.getItem('lexio-swreload') === '1'; sessionStorage.removeItem('lexio-swreload'); sessionStorage.removeItem('lexio-op'); } catch (e) {}
+  // 1.5.8: 오퍼스·스콜라처럼 기기의 '동작 줄이기'와 상관없이 늘 전체 움직임을 보여 줘요
+  if ((swReload || typeof requestAnimationFrame !== 'function') && !freeze) { cov.remove(); return; }
   const plate = $('#oplate'), segs = $$('#oring path'), dot = $('#odot'), glow = $('#oglow'), wm = $('#owm'), sub = $('#osub');
   const D = 5000, END = 92;
   /* 조각마다 그리는 구간(%) — 점이 그 각도를 지나는 순간과 맞춤(점 각속도 9°/%, 8%에서 출발) */
@@ -1473,13 +1530,17 @@ function opening() {
     const ks = kf(p, [[66, 0], [74, 1]], eOut); sub.style.opacity = ks; sub.style.transform = `translateY(${((1 - ks) * 14).toFixed(2)}px)`;
   }
   if (freeze) { frame(Math.min(END, +freeze[1] / D * 100)); return; }
-  frame(0);
   let last = 0, vt = 0, done = false;
-  const finish = () => { if (done) return; done = true; cov.classList.add('hide'); setTimeout(() => cov.remove(), 650); };
+  opRunning = true;
+  const finish = () => { if (done) return; done = true; opRunning = false; cov.classList.add('hide'); setTimeout(() => { cov.remove(); if (swPending) swReloadNow(); }, 650); };
   cov.addEventListener('click', finish);
+  frame(0);
   const stepF = (now) => { if (done) return; const dt = last ? Math.min(64, now - last) : 0; last = now; vt += dt; frame(Math.min(END, vt / D * 100)); if (vt >= D * END / 100) finish(); else requestAnimationFrame(stepF); };
   requestAnimationFrame(stepF);
 }
+
+let opRunning = false, swPending = false;
+function swReloadNow() { if (dirty) return; try { sessionStorage.setItem('lexio-swreload', '1'); } catch (e) {} location.reload(); }
 
 /* ---------- PWA: 실제 배포 주소에서만 서비스 워커 등록 ---------- */
 function registerSW() {
@@ -1488,7 +1549,8 @@ function registerSW() {
     if (/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)) return;
     navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
     // 1.5.6: 새 버전이 깔리면 한 번 새로 고쳐 바로 새 화면을 보여 줘요(처음 깔릴 때는 빼고)
-    if (navigator.serviceWorker.controller) { let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (done || dirty) return; done = true; location.reload(); }); }
+    // 1.5.7: 여는 화면이 도는 중이면 끝난 뒤에 새로 고치고, 새로 고친 뒤에는 여는 화면을 한 번 건너뛰어요
+    if (navigator.serviceWorker.controller) { let done = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (done || dirty) return; done = true; if (opRunning) swPending = true; else swReloadNow(); }); }
   } catch (e) {}
 }
 

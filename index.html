@@ -120,7 +120,7 @@ kbd{font-family:inherit;font-size:.72rem;font-weight:700;padding:.1rem .4rem;bor
 .h2-ic .ic{width:1.05rem;height:1.05rem}
 .h2 .acts{margin-left:auto}
 .empty{text-align:center;color:var(--muted);padding:1.4rem .5rem;font-size:.92rem}
-.note{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--muted)}
+.note{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--muted)}.plan-state{align-items:flex-start;margin:.75rem 0 0;padding:.7rem .85rem;border-radius:var(--r-btn);background:var(--accent-soft);color:var(--text);line-height:1.5}.plan-state.bad{background:var(--red-bg);color:var(--red)}.plan-state b{font-weight:700}.plan-state svg{flex:none;margin-top:.15rem}.spin{flex:none;display:inline-block;width:1rem;height:1rem;margin-top:.2rem;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .9s linear infinite}.btn.busy .spin{margin:0 .4rem 0 0}.lesson-hint{flex-wrap:wrap;margin:-.25rem 0 .75rem}.lesson-hint #lessonHintText{flex:1 1 14rem;min-width:0}
 .note .ic{color:var(--accent)}
 .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
 .f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap-in)}
@@ -440,6 +440,7 @@ button.acct:hover{background:var(--row-h)}
   .me-b .me-n{display:none}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media (prefers-reduced-motion:reduce){.cover{transition-duration:.55s,.65s!important}.spin{animation-duration:1.2s!important}} /* 1.5.8: 여는 화면은 늘 같은 움직임 */
 /* 템플릿 크게 보기 */
 .dlg.tv{width:min(980px,100%)}
 .dlg.tv .dlg-b{padding:0;display:block;max-height:74vh;background:var(--fill)}
@@ -601,9 +602,11 @@ button.acct:hover{background:var(--row-h)}
             <label class="fld"><span>학생 수</span><input class="inp" type="number" id="classSize" min="1" max="40" inputmode="numeric"></label>
             <label class="fld"><span>수업 시간</span><select class="inp" id="minutes"><option value="40">40분 · 1차시</option><option value="80">80분 · 2차시 묶음</option></select></label>
           </div>
+          <p class="note lesson-hint" id="lessonHint" hidden><span data-i="info"></span><span id="lessonHintText"></span><button type="button" class="btn sm" id="lessonHintGo">지도서 글 준비</button></p>
           <div class="fld"><span>템플릿</span><div class="tpls" id="tplList" role="radiogroup" aria-label="템플릿"></div><input type="file" id="tplFile" accept="image/png,image/jpeg,image/webp" multiple hidden><input type="file" id="charFile" accept="image/png,image/webp,image/jpeg" hidden></div>
           <label class="fld"><span>요청 사항</span><textarea class="inp" id="memo" placeholder="예) 3D 활동 넣기"></textarea></label>
           <div class="acts"><button class="btn acc" id="toPlan">수업안 짜기<span data-i="next"></span></button></div>
+          <p class="note plan-state" id="planState" role="status" aria-live="polite" hidden></p>
         </div>
       </div>
 
@@ -619,6 +622,7 @@ button.acct:hover{background:var(--row-h)}
         <div class="tile">
           <label class="fld"><span>고칠 점</span><textarea class="inp" id="planFix" placeholder="예) 동기 유발을 사진으로"></textarea></label>
           <div class="acts"><button class="btn" data-back="1"><span data-i="back"></span>이전</button><button class="btn" id="rePlan"><span data-i="reset"></span>다시 짜기</button><button class="btn acc" id="toBuild">이대로 만들기</button></div>
+          <p class="note plan-state" id="planState2" role="status" aria-live="polite" hidden></p>
         </div>
       </div>
 
@@ -762,11 +766,11 @@ button.acct:hover{background:var(--row-h)}
 
 <!-- 배포할 때 서버 주소(앱스 스크립트 웹 앱 /exec)를 api에 넣어 두면 선생님들은 가입·로그인만 하면 돼요. 비워 두면 시험 모드. -->
 <script>window.LEXIO_CONFIG = { api: 'https://script.google.com/macros/s/AKfycbxypxR3_EwH0QDnMl0kbkYHnm83bDZ8o6-_ekbBIGXZhyt2axT-kbdq8MSll3FZA2z1/exec' };</script>
-<script src="sample-lesson.js?v=1.5.6"></script>
-<script src="geo-data.js?v=1.5.6"></script>
-<script src="tools-more.js?v=1.5.6"></script>
-<script src="tools.js?v=1.5.6"></script>
-<script src="render.js?v=1.5.6"></script>
-<script src="app.js?v=1.5.6"></script>
+<script src="sample-lesson.js?v=1.5.10"></script>
+<script src="geo-data.js?v=1.5.10"></script>
+<script src="tools-more.js?v=1.5.10"></script>
+<script src="tools.js?v=1.5.10"></script>
+<script src="render.js?v=1.5.10"></script>
+<script src="app.js?v=1.5.10"></script>
 </body>
 </html>

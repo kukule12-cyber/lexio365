@@ -103,14 +103,14 @@
 
   // 어느 과목에나 쓰는 개념 도식: 가운데 핵심 낱말과 번호 셋 (1.5.6)
   function keyMap(s, point) {
-    const word = String(s.hl || '').trim().slice(0, 8) || '핵심';
+    const word = String(s.key || s.hl || '').trim().slice(0, 8) || '핵심'; // 1.6.1: key가 있으면 그 낱말
     const fs = word.length <= 3 ? 76 : word.length <= 5 ? 60 : 46;
     const node = (x, y, n) => `<g class="pop" style="--i:${n + 1}"><circle cx="${x}" cy="${y}" r="78" fill="#ffffff" stroke="${point}" stroke-width="10"/><text x="${x}" y="${y + 30}" text-anchor="middle" font-family="Do Hyeon" font-size="88" fill="${point}">${n}</text></g>`;
     return `<svg viewBox="0 0 760 700" role="img" aria-label="${esc(word)}의 핵심 세 가지">
-      <path class="draw" d="M380 104 L380 350 M140 560 L380 350 L620 560" fill="none" stroke="${tint(point, 0.45)}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="draw" d="${(s.points || []).length === 2 ? 'M140 560 L380 350 L620 560' : 'M380 104 L380 350 M140 560 L380 350 L620 560'}" fill="none" stroke="${tint(point, 0.45)}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
       <circle cx="380" cy="350" r="136" fill="${point}" stroke="${INK}" stroke-width="8"/>
       <text x="380" y="${350 + fs * 0.36}" text-anchor="middle" font-family="Do Hyeon" font-size="${fs}" fill="#ffffff">${esc(word)}</text>
-      ${node(380, 104, 1)}${node(140, 560, 2)}${node(620, 560, 3)}
+      ${(s.points || []).length === 2 ? `${node(140, 560, 1)}${node(620, 560, 2)}` : `${node(380, 104, 1)}${node(140, 560, 2)}${node(620, 560, 3)}`}
     </svg>`;
   }
   // 사진도 그림도 없을 때: 빈칸 대신 연한 면에 사진 모양과 설명 (1.5.6)

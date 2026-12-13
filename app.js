@@ -1357,7 +1357,7 @@ function manualLesson() {
     { type: 'hook', label: '생각 열기', title: '오늘은 무엇을 알아볼까요?', hl: '무엇을', body: '사진을 보고 떠오르는 것을 이야기해 보세요.', photoQuery: photo(),
       reveal: { button: '학습 문제 볼까요', text: q } },
     goals.length
-      ? { type: 'concept', label: '학습 목표', title: '오늘은 무엇을 할 수 있게 될까요?', hl: '무엇을', points: goals.slice(0, 3), conclusion: '오늘 배운 것을 한 문장으로 정리해요.' }
+      ? { type: 'concept', label: '학습 목표', title: '오늘은 무엇을 할 수 있게 될까요?', hl: '무엇을', key: '목표', points: goals.slice(0, 3), conclusion: '오늘 배운 것을 한 문장으로 정리해요.' }
       : { type: 'concept', label: '개념 정리', title: '오늘 알게 된 것은 무엇일까요?', hl: '무엇', points: ['첫 번째로 알게 된 것', '두 번째로 알게 된 것', '세 번째로 알게 된 것'], conclusion: '오늘 배운 것을 한 문장으로 정리해요.' },
     acts.length
       ? { type: 'activity', label: '함께 해 보기 · 5분', title: '무엇을 해 볼까요?', hl: '무엇을', tasks: acts.slice(0, 3), minutes: 5 }

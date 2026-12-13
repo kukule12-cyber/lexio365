@@ -5,7 +5,7 @@
  */
 (function (root) {
   'use strict';
-  const VERSION = '1.5.6';
+  const VERSION = '1.5.12';
   const TOOLS = root.LexioTools || (typeof require === 'function' ? require('./tools.js') : null);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -69,6 +69,7 @@
 
   // 표지 캐릭터: 템플릿 캐릭터 그림이 있으면 그것, 없으면 웃는 원뿔 친구
   // 원뿔·원기둥 같은 입체도형 차시인지 (이때만 원뿔 친구·원뿔 도식을 써요, 1.5.6)
+  let CUR_CONE = false;
   const coneLesson = (L) => { const m = (L && L.meta) || {}; return /수학/.test(m.subject || '') && /원뿔|원기둥|입체/.test((m.unit || '') + ' ' + (m.lessonTitle || '')); };
   function character(point, mood, L) {
     if (THEME && THEME.character) return `<img class="chara chara-img sway" src="${THEME.character}" alt="캐릭터">`;
@@ -185,7 +186,7 @@
   const okImg = (u) => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
   function art(photo, sceneKind, point, alt, bare) {
     if (photo && okImg(photo.src)) return `<img src="${photo.src}" alt="${esc(alt || '')}" draggable="false">`;
-    return scene(sceneKind, point) || photoSpot(point, alt, true);
+    return (CUR_CONE && scene(sceneKind, point)) || photoSpot(point, alt, true); // 1.5.12: 원뿔 장면은 원뿔 차시에서만
   }
   function credits(L) {
     const c = [];
@@ -204,6 +205,12 @@
       <h1 class="title rise" style="--i:1;font-size:${size}px">${hlTitle(s.title, s.hl)}</h1>`;
   }
 
+  // 1.5.12: 표지 제목은 길이에 맞춰 크기를 정해요 (전자칠판에서 두세 줄 안에, 사진·출처와 닿지 않게)
+  function coverSize(t, withArt) {
+    const n = String(t || '').length, k = withArt ? 1 : 1.25;
+    const px = n <= 8 ? 170 : n <= 14 ? 150 : n <= 20 ? 126 : n <= 26 ? 106 : n <= 34 ? 90 : 78;
+    return Math.round(Math.min(190, px * k));
+  }
   const SLIDE = {
     tool(s, L) {
       return `${s.title ? titleBlock(s) : ''}${TOOLS ? TOOLS.render(s, L) : ''}`;
@@ -215,7 +222,7 @@
       return `<div class="cover${coverArt ? '' : ' solo'}">
         <div class="cover-text">
           <p class="label rise" style="--i:0">${esc(s.label)}</p>
-          <h1 class="cover-title rise" style="--i:1">${hlTitle(s.title, s.hl)}</h1>
+          <h1 class="cover-title rise" style="--i:1;font-size:${coverSize(s.title, !!coverArt)}px">${hlTitle(s.title, s.hl)}</h1>
           ${s.sub ? `<p class="sub rise" style="--i:2">${esc(s.sub)}</p>` : ''}
         </div>
         ${coverArt}
@@ -238,8 +245,8 @@
         : `<button class="sort-item txt" data-bin="${+it.bin || 0}" data-k="${k}">${esc(it.text || it.name || '')}</button>`).join('');
       const bins = s.bins.map((b, k) => `<div class="bin" data-bin="${k}"><p class="bin-name">${esc(b)}</p><div class="bin-in"></div></div>`).join('');
       return `${titleBlock(s)}
-        <div class="sort" data-nodrag>
-          <div class="tray rise" style="--i:2">${items}</div>
+        <div class="sort" data-nodrag${coneLesson(L) && s.items.every((it) => SHAPE_NAME[it.shape]) ? ' data-cone="1"' : ''}${s.done ? ` data-done="${esc(s.done)}"` : ''}${s.retry ? ` data-retry="${esc(s.retry)}"` : ''}>
+          <div class="sort-tray rise" style="--i:2">${items}</div>
           <div class="bins rise" style="--i:3">${bins}</div>
           <p class="state sub" aria-live="polite">${esc(s.hint)}</p>
         </div>`;
@@ -355,7 +362,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--s,1));overflow:hidden;background:#fff}
 .slide{position:absolute;inset:0;padding:128px 96px;display:none;flex-direction:column;gap:24px}
 .slide.on{display:flex}
-.framed .top{right:max(96px,calc(84px / var(--s)))}
+.top{right:max(96px,var(--xr,0px))}
 .top{position:absolute;z-index:6;top:40px;left:96px;right:96px;display:flex;justify-content:space-between;align-items:center;font-family:'Do Hyeon';font-size:28px;color:var(--sub);pointer-events:none}
 .top button{pointer-events:auto;border:0;background:none;padding:8px 0;font-size:28px;color:var(--sub)}
 .top .right{display:flex;gap:24px;align-items:center}.top .left-time{color:var(--point)}
@@ -381,9 +388,9 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .lb-img img{max-width:100%;max-height:100%;object-fit:contain;border-radius:24px}
 .zoomable{cursor:zoom-in}
 /* 표지 */
-.cover{flex:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:48px;align-items:center}
-.cover-text{display:flex;flex-direction:column;gap:32px}
-.cover-title{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:200px;line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+.cover{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:48px;align-items:center}
+.cover-text{display:flex;flex-direction:column;gap:32px;min-width:0;max-height:100%}
+.cover-title{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:160px;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
 .cover-art{height:100%;max-height:760px;display:flex;align-items:center;justify-content:center}
 .cover.solo{grid-template-columns:minmax(0,1fr)}
 .cover.solo .cover-text{max-width:1500px}
@@ -402,23 +409,23 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .reveal.open .big-btn{display:none}
 .reveal.open .reveal-box{display:block;animation:up .5s ease-out both}
 /* 분류 */
-.sort{flex:1;min-height:0;display:grid;grid-template-rows:200px minmax(0,1fr) auto;gap:24px}
-.tray{display:flex;gap:24px;justify-content:center;align-items:center}
+.sort{flex:1;min-height:0;display:flex;flex-direction:column;gap:20px}
+.sort-tray{flex:none;display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:center;align-content:center;min-height:120px}
 .sort-item{width:190px;height:190px;border:3px solid var(--line);border-radius:32px;background:#fff;padding:12px;touch-action:none;display:flex;align-items:center;justify-content:center}
 .sort-item svg{width:100%;height:100%;pointer-events:none}
 .sort-item.drag{position:relative;z-index:20;pointer-events:none;border-color:var(--point)}
 .sort-item.picked{border-color:var(--point);background:var(--soft)}
 .sort-item.done{width:150px;height:150px;border-color:var(--ok);cursor:default}
-.sort-item.txt{width:auto;min-width:190px;max-width:520px;height:auto;min-height:96px;padding:14px 28px;font-family:'Do Hyeon',sans-serif;font-size:44px;line-height:1.15;color:var(--ink);text-align:center}
-.sort-item.txt.done{width:auto;height:auto;min-height:72px;font-size:36px;padding:10px 22px}
-.tray{flex-wrap:wrap}
-.bins{display:grid;grid-template-columns:1fr 1fr;gap:32px;min-height:0}
-.bin{border:4px dashed var(--line);border-radius:40px;padding:24px 28px;display:flex;flex-direction:column;gap:12px;min-height:0;cursor:pointer}
+.sort-item.txt{width:auto;min-width:160px;max-width:560px;height:auto;min-height:84px;padding:12px 26px;font-family:'Do Hyeon',sans-serif;font-size:38px;line-height:1.2;color:var(--ink);text-align:center;border-radius:24px}
+.sort-item.txt.done{width:auto;height:auto;min-height:60px;max-width:100%;font-size:30px;padding:8px 18px;border-radius:18px}
+.bins{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;min-height:220px}
+.bin{border:4px dashed var(--line);border-radius:40px;padding:20px 28px;display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;overflow:auto;cursor:pointer}
 .bin.hot{border-color:var(--point);background:var(--soft)}
-.bin-name{margin:0;font-family:'Do Hyeon';font-size:48px}
-.bin-in{flex:1;display:flex;flex-wrap:wrap;gap:16px;align-content:flex-start}
-.state{min-height:52px;text-align:center}
+.bin-name{margin:0;font-family:'Do Hyeon';font-size:46px;line-height:1.15}
+.bin-in{flex:1;display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start}
+.state{flex:none;min-height:52px;margin:0;text-align:center}
 .state.good{color:var(--ok)}.state.bad{color:var(--bad)}
+#stage.tall .bins{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(200px,1fr)}
 /* 3D 보기 */
 .viewer{position:relative;height:100%;max-height:700px;background:var(--face);border-radius:40px;touch-action:none;cursor:grab;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .viewer svg{width:100%;height:100%}
@@ -491,7 +498,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .case .big-btn{min-height:76px;font-size:38px;padding:0 36px}
 .case .reveal-box{padding:22px 28px;border-radius:24px}
 .case-a{margin:0;font-size:36px;line-height:1.35}
-.credit{position:absolute;left:96px;bottom:52px;margin:0;font-size:28px;color:var(--sub)}
+.credit{position:absolute;left:96px;right:560px;bottom:44px;margin:0;font-size:26px;line-height:1.3;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 /* 도구 줄 */
 .tools{position:absolute;z-index:8;right:32px;bottom:28px;display:flex;gap:12px}
 .tool{width:72px;height:72px;border:2px solid var(--line);border-radius:20px;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center}
@@ -558,9 +565,73 @@ canvas.confetti{position:absolute;inset:0;z-index:45;pointer-events:none}
       S = Math.min(w / sw, h / sh);
       stage.style.width = sw + 'px'; stage.style.height = sh + 'px';
       stage.style.setProperty('--s', S);
+      stage.dataset.fit = Math.round(sw) + 'x' + Math.round(sh);
+      reserveX();
+    }
+    /* 1.5.12: 앱의 전체 화면 보기 안에서는 앱의 닫기(X) 버튼 자리를 재서, 쪽 번호가 그 밑에 깔리지 않게 비켜요 */
+    function reserveX() {
+      let r = 0;
+      try {
+        const fe = window.frameElement, pd = fe && fe.ownerDocument;
+        const xs = pd ? Array.from(pd.querySelectorAll('.full .x, [data-deck-cover]')) : [];
+        const fr = fe ? fe.getBoundingClientRect() : null, sr = stage.getBoundingClientRect();
+        xs.forEach((x) => {
+          const b = x.getBoundingClientRect(); if (!fr || !b.width || !b.height || !fr.width) return;
+          const q = fr.width / (window.innerWidth || fr.width); // 액자가 줄어 있으면(점검 화면) 그만큼 나눠요
+          const left = (b.left - fr.left) / q, bottom = (b.bottom - fr.top) / q;
+          if (bottom <= sr.top || left >= sr.right) return; // 무대 밖이면 비킬 필요 없어요
+          r = Math.max(r, (sr.right - left) / S + 24);
+        });
+      } catch (e) { if (document.body.classList.contains('framed')) r = 84 / S + 24; }
+      stage.style.setProperty('--xr', Math.ceil(r) + 'px');
     }
     try { if (window.self !== window.top) document.body.classList.add('framed'); } catch (e) { document.body.classList.add('framed'); }
-    window.addEventListener('resize', fit); fit();
+
+    /* 1.5.12: 글이 길어 칸을 넘거나 다른 것과 겹치면, 그 장의 글자를 조금씩 줄여 맞춰요 (전자칠판·PC·휴대폰 모두) */
+    const FIT = [
+      ['.cover-title', 72], ['.title', 60], ['.qtext', 48], ['.vt-q', 32], ['.key', 32], ['.body', 32], ['.points li', 30],
+      ['.conclusion', 32], ['.case-q', 26], ['.case figcaption', 24], ['.reveal-box p', 28], ['.sort-item.txt', 26], ['.vt-name', 26],
+      ['.bin-name', 32], ['.sub', 26], ['.mc-btn', 32], ['.label', 24], ['.tw .card', 24], ['.todo li', 30], ['.cover-text .sub', 26]
+    ];
+    const BOXES = '.vt-list,.vt-name,.sort,.sort-tray,.bins,.bin,.sort-item,.split,.col,.cover,.cover-text,.quiz,.q.on,.mc-btn,.cases,.case,.points,.reveal-box,.tw,.tw-foot,.mc,.ox';
+    function overflows(sl) {
+      const sr = sl.getBoundingClientRect(); if (!sr.width) return false;
+      const lim = { t: sr.top + 96 * S, b: sr.bottom - 104 * S, l: sr.left + 48 * S, r: sr.right - 48 * S };
+      const els = sl.querySelectorAll('*');
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') continue;
+        if (el.closest('.credit,.lightbox,.hint')) continue;
+        const b = el.getBoundingClientRect(); if (!b.width || !b.height) continue;
+        if (b.bottom > lim.b + 1 || b.top < lim.t - 1 || b.left < lim.l - 1 || b.right > lim.r + 1) return true;
+      }
+      const boxes = sl.querySelectorAll(BOXES);
+      for (let i = 0; i < boxes.length; i++) { const el = boxes[i]; if (!el.offsetWidth) continue; if (el.scrollHeight > el.clientHeight + 3 || el.scrollWidth > el.clientWidth + 3) return true; }
+      const ct = sl.querySelector('.cover-title');
+      if (ct) { const lh = parseFloat(getComputedStyle(ct).lineHeight) || parseFloat(getComputedStyle(ct).fontSize) * 1.1; if (ct.getBoundingClientRect().height / S > lh * 3.3) return true; }
+      return false;
+    }
+    function fitSlide(sl, keep) {
+      if (!sl || !sl.classList.contains('on')) return;
+      const key = stage.dataset.fit;
+      const groups = FIT.map(([sel, min]) => [Array.from(sl.querySelectorAll(sel)), min]).filter((g) => g[0].length);
+      if (!keep || sl.dataset.fitted !== key) groups.forEach(([els]) => els.forEach((el) => {
+        if (el.dataset.fz0 == null) el.dataset.fz0 = el.style.fontSize || '';
+        el.style.fontSize = el.dataset.fz0;
+      }));
+      sl.dataset.fitted = key;
+      for (let n = 0; n < 30 && overflows(sl); n++) {
+        let best = null, ratio = 1.02;
+        groups.forEach((g) => { const fz = parseFloat(getComputedStyle(g[0][0]).fontSize); if (fz / g[1] > ratio) { ratio = fz / g[1]; best = g; } });
+        if (!best) break;
+        best[0].forEach((el) => { const fz = parseFloat(getComputedStyle(el).fontSize); el.style.fontSize = Math.max(best[1], Math.floor(fz * 0.93)) + 'px'; });
+      }
+    }
+    const refit = (keep) => fitSlide(slides[cur], keep);
+    window.addEventListener('resize', () => { fit(); refit(); }); fit();
+    try { window.parent && window.parent !== window && window.parent.addEventListener('resize', () => setTimeout(reserveX, 50)); } catch (e) {}
+    stage.addEventListener('click', () => requestAnimationFrame(() => requestAnimationFrame(() => refit(true))));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => refit());
 
     /* 넘기기 */
     const pageNo = $('#pageNo');
@@ -568,7 +639,7 @@ canvas.confetti{position:absolute;inset:0;z-index:45;pointer-events:none}
       n = Math.max(0, Math.min(slides.length - 1, n));
       slides.forEach((s, i) => { s.classList.toggle('on', i === n); s.classList.remove('in'); });
       cur = n; store.set(KEY, n);
-      const s = slides[n]; void s.offsetWidth; s.classList.add('in');
+      const s = slides[n]; fitSlide(s, true); reserveX(); void s.offsetWidth; s.classList.add('in');
       pageNo.textContent = (n + 1) + ' / ' + slides.length;
       $$('.toc button').forEach((b, i) => b.classList.toggle('cur', i === n));
       if (!quiet && s.dataset.type && enter[s.dataset.type]) enter[s.dataset.type](s);
@@ -649,7 +720,7 @@ canvas.confetti{position:absolute;inset:0;z-index:45;pointer-events:none}
       (function f(t) { const k = (t - t0) / 1700; cx.clearRect(0, 0, cv.width, cv.height); if (k >= 1) return; ps.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += 1.1; p.a += .2; cx.save(); cx.globalAlpha = 1 - k; cx.translate(p.x, p.y); cx.rotate(p.a); cx.fillStyle = p.c; cx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); cx.restore(); }); requestAnimationFrame(f); })(t0);
     }
     function flash() { const f = $('.flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
-    window.__deck = { confetti, flash, toast, store, reduce, scale: () => S };
+    window.__deck = { confetti, flash, toast, store, reduce, scale: () => S, refit: (keep) => refit(keep) };
 
     /* 눌러서 공개 */
     $$('.reveal .big-btn').forEach((b) => b.onclick = () => b.closest('.reveal').classList.add('open'));
@@ -666,24 +737,25 @@ canvas.confetti{position:absolute;inset:0;z-index:45;pointer-events:none}
 
     /* 끌어서 나누기 */
     $$('.slide[data-type="sort"]').forEach((sl) => {
-      const tray = $('.tray', sl), state = $('.state', sl), hint = state.textContent;
+      const tray = $('.sort-tray', sl), state = $('.state', sl), hint = state.textContent, box = $('.sort', sl), cone = box.dataset.cone === '1';
       const total = $$('.sort-item', sl).length; let picked = null;
       const say = (t, cls) => { state.textContent = t; state.className = 'state sub ' + (cls || ''); };
       function judge(item, bin) {
         if (+item.dataset.bin === +bin.dataset.bin) {
           $('.bin-in', bin).appendChild(item); item.classList.add('done'); item.classList.remove('picked');
           const left = total - $$('.sort-item.done', sl).length;
-          if (left === 0) { say('모두 맞혔어요! 밑면이 원이고 뾰족한 꼭짓점이 있는 도형이 원뿔이에요.', 'good'); confetti(); }
-          else say('맞았어요! 남은 도형 ' + left + '개', 'good');
+          // 1.5.12: 원뿔 도형 분류일 때만 원뿔 설명, 다른 수업은 그 수업 글(done) 또는 일반 칭찬
+          if (left === 0) { say(box.dataset.done || (cone ? '모두 맞혔어요! 밑면이 원이고 뾰족한 꼭짓점이 있는 도형이 원뿔이에요.' : '모두 맞혔어요! 잘 나누었어요.'), 'good'); confetti(); }
+          else say('맞았어요! 남은 ' + (cone ? '도형' : '카드') + ' ' + left + '개', 'good');
         } else {
           item.classList.remove('picked'); item.animate && item.animate([{ transform: 'translateX(-16px)' }, { transform: 'translateX(16px)' }, { transform: 'none' }], { duration: 360 });
-          flash(); say(bin.dataset.bin === '0' ? '다시 볼까요? 밑면이 원 하나인지, 뾰족한 점이 있는지 살펴봐요.' : '다시 볼까요? 이 도형은 밑면이 원이고 꼭짓점이 하나예요.', 'bad');
+          flash(); say(box.dataset.retry || (cone ? (bin.dataset.bin === '0' ? '다시 볼까요? 밑면이 원 하나인지, 뾰족한 점이 있는지 살펴봐요.' : '다시 볼까요? 이 도형은 밑면이 원이고 꼭짓점이 하나예요.') : '아쉬워요. 다른 칸에 들어가는 카드예요. 다시 생각해 볼까요?'), 'bad');
         }
         picked = null;
       }
       $$('.sort-item', sl).forEach((it) => {
         let st = null;
-        it.addEventListener('pointerdown', (e) => { if (it.classList.contains('done')) return; it.setPointerCapture(e.pointerId); st = { x: e.clientX, y: e.clientY, moved: false }; });
+        it.addEventListener('pointerdown', (e) => { if (it.classList.contains('done')) return; try { it.setPointerCapture(e.pointerId); } catch (er) {} st = { x: e.clientX, y: e.clientY, moved: false }; });
         it.addEventListener('pointermove', (e) => {
           if (!st) return; const dx = (e.clientX - st.x) / S, dy = (e.clientY - st.y) / S;
           if (!st.moved && Math.hypot(dx, dy) < 8) return; st.moved = true; it.classList.add('drag');
@@ -874,6 +946,9 @@ ${t.sparkles ? `.slide::after{content:"";position:absolute;right:120px;top:120px
 
   function renderSlides(L) {
     THEME = cleanTheme(L.meta.theme);
+    CUR_CONE = coneLesson(L);
+    // 1.5.12: 돌려 보기(원뿔 전용) 장은 원뿔 차시가 아니면 빼요
+    if (!CUR_CONE) L = Object.assign({}, L, { slides: L.slides.filter((x) => x.type !== 'parts3d' && x.type !== 'revolve') });
     const point = (THEME && THEME.point) || L.meta.point || '#3182F6';
     L = Object.assign({}, L, { meta: Object.assign({}, L.meta, { point }) });
     const hasTool = L.slides.some((s) => s.type === 'tool');

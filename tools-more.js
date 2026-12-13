@@ -338,8 +338,7 @@
     },
     debate_scale(s) {
       let rs = arr(s.reasons).filter(Array.isArray).map((r, i) => ({ id: i, t: str(r[0], 40), side: r[1] === 'con' ? 'con' : 'pro' })).slice(0, 8);
-      if (!rs.length) rs = [['휴대 전화로 모르는 것을 바로 찾을 수 있어요', 'pro'], ['위급할 때 가족에게 연락할 수 있어요', 'pro'], ['수업 시간에 집중하기 어려울 수 있어요', 'con'], ['잃어버리거나 다툼이 생길 수 있어요', 'con']].map((r, i) => ({ id: i, t: r[0], side: r[1] }));
-      return `<div class="ds" data-sides="${J(rs.map((r) => r.side))}"><p class="key ds-topic">${esc(str(s.topic || '학교에서 휴대 전화를 쓰게 해야 할까요?', 50))}</p>
+      return `<div class="ds" data-sides="${J(rs.map((r) => r.side))}"><p class="key ds-topic">${esc(str(s.topic || s.title || '어떻게 생각하나요?', 50))}</p>
           <div class="ds-row"><div class="ds-pan zone" tabindex="0" role="button" data-side="pro"><p class="ds-h">찬성</p><div class="ds-drop"></div></div>
             <svg class="ds-svg" viewBox="0 0 400 300"><path d="M200 60V270M140 280h120" stroke="#191F28" stroke-width="10" stroke-linecap="round"/><g class="ds-beam"><path d="M40 60H360" stroke="#191F28" stroke-width="12" stroke-linecap="round"/><circle cx="40" cy="60" r="16" fill="var(--point)"/><circle cx="360" cy="60" r="16" fill="#8B95A1"/></g><circle cx="200" cy="60" r="14" fill="#191F28"/></svg>
             <div class="ds-pan zone" tabindex="0" role="button" data-side="con"><p class="ds-h">반대</p><div class="ds-drop"></div></div></div>
@@ -400,8 +399,7 @@
     },
     venn(s) {
       let cs = arr(s.cards).filter(Array.isArray).map((c, i) => ({ id: i, t: str(c[0], 20), k: ['a', 'b', 'both'].includes(c[1]) ? c[1] : 'both' })).slice(0, 8);
-      const a = str(s.a || '각기둥', 8), b = str(s.b || '각뿔', 8);
-      if (!s.cards) cs = [['밑면이 2개', 'a'], ['옆면이 직사각형', 'a'], ['밑면이 1개', 'b'], ['옆면이 삼각형', 'b'], ['입체도형', 'both'], ['밑면이 다각형', 'both']].map((c, i) => ({ id: i, t: c[0], k: c[1] }));
+      const a = str(s.a || '가', 8), b = str(s.b || '나', 8);
       return `<div class="vn" data-k="${J(cs.map((c) => c.k))}"><div class="vn-box"><svg class="vn-svg" viewBox="0 0 1200 440" aria-hidden="true"><circle cx="460" cy="220" r="210" class="vn-a"/><circle cx="740" cy="220" r="210" class="vn-b"/></svg>
           <p class="vn-h vn-ha">${esc(a)}</p><p class="vn-h vn-hb">${esc(b)}</p>
           <div class="vn-z zone" tabindex="0" role="button" data-z="a" aria-label="${esc(a)}만"></div><div class="vn-z zone" tabindex="0" role="button" data-z="both" aria-label="둘 다"></div><div class="vn-z zone" tabindex="0" role="button" data-z="b" aria-label="${esc(b)}만"></div></div>
@@ -410,9 +408,8 @@
     },
     mindmap(s) {
       let br = arr(s.branches).filter((b) => b && b.name).map((b) => ({ name: str(b.name, 10), items: arr(b.items).map((x) => str(x, 12)).slice(0, 4), blank: arr(b.blank).map((x) => str(x, 12)) })).slice(0, 5);
-      if (!br.length) br = [{ name: '정치', items: ['국회', '정부', '법원'], blank: ['법원'] }, { name: '경제', items: ['가계', '기업', '시장'], blank: ['가계'] }, { name: '사회', items: ['인권', '복지'], blank: [] }, { name: '문화', items: ['전통', '축제'], blank: ['축제'] }];
       const words = []; br.forEach((b) => b.items.forEach((t) => { if (b.blank.includes(t)) words.push(t); }));
-      const center = str(s.center || '우리나라', 10);
+      const center = str(s.center || '', 10);
       return `<div class="mm" data-br="${J(br)}" data-center="${esc(center)}"><div class="mm-box"><svg class="mm-svg" viewBox="0 0 1600 500"></svg><div class="mm-nodes"></div></div>
           ${words.length ? tray(shuffleBy(words.map((t, i) => ({ id: i, t })), 8), 'mm-tray') : ''}
           <div class="tw-foot"><p class="key mm-say" aria-live="polite">${words.length ? '빈칸에 알맞은 낱말을 넣어 볼까요?' : '가지를 눌러 펼쳐 보세요'}</p><div class="row"><button class="big-btn ghost mm-open">모두 펼치기</button>${words.length ? '<button class="big-btn mm-check">확인하기</button>' : ''}</div></div></div>`;
@@ -437,18 +434,17 @@
     },
     cause_effect(s) {
       let cs = arr(s.cards).filter(Array.isArray).map((c, i) => ({ id: i, t: str(c[0], 30), k: ['cause', 'effect', 'solution'].includes(c[1]) ? c[1] : 'cause' })).slice(0, 9);
-      if (!cs.length) cs = [['자동차가 내뿜는 배출 가스', 'cause'], ['공장의 매연', 'cause'], ['숨쉬기가 힘들고 눈이 따가워요', 'effect'], ['바깥 활동을 하기 어려워요', 'effect'], ['대중교통 이용하기', 'solution'], ['나무 심기', 'solution']].map((c, i) => ({ id: i, t: c[0], k: c[1] }));
       const col = (k, h) => `<div class="ce-col zone" tabindex="0" role="button" data-k="${k}"><p class="ce-h">${h}</p><div class="ce-drop"></div></div>`;
-      return `<div class="ce" data-k="${J(cs.map((c) => c.k))}"><p class="key ce-prob">${esc(str(s.problem || '미세 먼지', 30))}</p>
+      return `<div class="ce" data-k="${J(cs.map((c) => c.k))}"><p class="key ce-prob">${esc(str(s.problem || '', 30))}</p>
           <div class="ce-cols">${col('cause', '원인')}<span class="ce-arr" aria-hidden="true">→</span>${col('effect', '결과(영향)')}<span class="ce-arr" aria-hidden="true">→</span>${col('solution', '해결 방안')}</div>
           ${tray(shuffleBy(cs, 13), 'ce-tray')}
           <div class="tw-foot"><p class="key ce-say" aria-live="polite">카드를 알맞은 칸으로 옮겨 볼까요?</p><div class="row"><button class="big-btn ghost ce-reset">다시</button><button class="big-btn ce-check">확인하기</button></div></div></div>`;
     },
     vote(s, o) {
-      let op = arr(s.options).map((x) => str(x, 16)).filter(Boolean).slice(0, 5);
+      let op = arr(s.options).map((x) => str(x, 28)).filter(Boolean).slice(0, 5);
       if (op.length < 2) op = ['찬성', '반대', '잘 모르겠어요'];
       const P = pal(o.point);
-      return `<div class="vt" data-hide="${s.hide ? 1 : 0}"><p class="key vt-q">${esc(str(s.question || '어떻게 생각하나요?', 50))}</p>
+      return `<div class="vt" data-hide="${s.hide ? 1 : 0}"><p class="key vt-q">${esc(str(s.question || '어떻게 생각하나요?', 80))}</p>
           <div class="vt-list">${op.map((t, i) => `<div class="vt-row" data-i="${i}" style="--c:${P[i]}"><button class="round-btn vt-m" aria-label="${esc(t)} 한 표 빼기">−</button><button class="vt-name" aria-label="${esc(t)}에 한 표">${esc(t)}</button><div class="vt-bar"><i></i></div><strong class="vt-n">0</strong><button class="round-btn vt-p" aria-label="${esc(t)}에 한 표">+</button></div>`).join('')}</div>
           <div class="tw-foot"><p class="key vt-say" aria-live="polite">이름이나 +를 눌러 한 표씩 더해요</p><div class="row"><button class="big-btn ghost vt-reset">처음부터</button><button class="big-btn vt-show">${s.hide ? '결과 공개' : '가리기'}</button></div></div></div>`;
     },
@@ -708,10 +704,13 @@
 .ce-col{display:flex;flex-direction:column;gap:10px;padding:14px;overflow:hidden}.ce-h{margin:0;font-family:'Do Hyeon';font-size:42px;text-align:center}
 .ce-arr{align-self:center;font-family:'Do Hyeon';font-size:60px;color:var(--sub)}.ce-drop{display:flex;flex-direction:column;gap:10px}.ce-drop .card{font-size:30px;min-height:60px}
 /* 투표 */
-.vt{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px}.vt-q{margin:0}
-.vt-list{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:16px}
-.vt-row{display:grid;grid-template-columns:88px 300px 1fr 110px 88px;gap:18px;align-items:center}
-.vt-name{min-height:80px;border:0;border-radius:24px;background:var(--face);font-family:'Do Hyeon';font-size:40px;color:var(--ink)}
+.vt{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}.vt-q{margin:0;font-size:46px;line-height:1.25;text-wrap:balance}
+.vt-list{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:12px;overflow:auto}
+.vt-row{display:grid;grid-template-columns:76px minmax(0,1.35fr) minmax(0,1fr) 96px 76px;gap:16px;align-items:center}
+.vt-name{min-width:0;min-height:76px;padding:8px 20px;border:0;border-radius:22px;background:var(--face);font-family:'Do Hyeon';font-size:36px;line-height:1.15;color:var(--ink);text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.vt-m,.vt-p{width:76px;height:76px;border-radius:24px;padding:0;font-family:'Do Hyeon';font-size:64px;font-weight:400;line-height:1}
+#stage.tall .vt-row{grid-template-columns:64px minmax(0,1fr) 80px 64px;grid-template-areas:'m n c p' 'b b b b';row-gap:8px}
+#stage.tall .vt-m{grid-area:m}#stage.tall .vt-name{grid-area:n}#stage.tall .vt-bar{grid-area:b;height:24px}#stage.tall .vt-n{grid-area:c}#stage.tall .vt-p{grid-area:p}#stage.tall .vt-m,#stage.tall .vt-p{width:64px;height:64px}
 .vt-bar{height:56px;border-radius:28px;background:var(--face);overflow:hidden}.vt-bar i{display:block;height:100%;width:0;background:var(--c);border-radius:28px;transition:width .4s}
 .vt-n{font-family:'Do Hyeon';font-weight:400;font-size:60px;text-align:center}.vt.hid .vt-bar i,.vt.hid .vt-n{visibility:hidden}
 /* 세로 화면(좁은 무대) 맞춤 (1.5.6) */

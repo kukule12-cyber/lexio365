@@ -1,5 +1,5 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.5.11
+ * 버전: 1.5.12
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
@@ -7,6 +7,8 @@
  * 1.3.1: 캐릭터 칸을 템플릿 칸과 같은 사각형으로.
  * 1.3.2: 올린 템플릿 표지 썸네일·크게 보기, 도구함 화면, 수업안 추천 도구 바꾸기, 꼬릿말 가운데.
  * 1.5.5: 오른쪽 위 이름이 '? 선생님'으로 나오던 것 고침(서버 'me' 응답 모양), '다시 짜기·다시 만들기' 아이콘을 두 화살표로.
+ * 1.5.12: 슬라이드 겹침 고침(쪽 번호와 닫기 버튼, 표지 제목 크기·사진 출처, 투표 칸·−/+ 크기, 분류 카드가 칸을 덮던 것), 글이 넘치면 그 장 글자를 줄여 맞춤,
+ *         다른 수업에 원뿔 안내·장면·예시 도구 글이 섞이던 것 뺌.
  * 1.5.11: 새 수업 1단계 차시 칸에 'N차시 · 차시 이름'(선생님 시트 6학년_단원차시_목록을 앱에 넣음, lesson-data.js). 국어는 아직 없음.
  * 1.5.10: '수업안 짜기'를 누르면 지난 시간·안내를 보여 주고, 서버가 6분 안에 답이 없거나 실패하면 이유를 버튼 아래에 남기고 버튼을 되살림.
  * 1.5.9: 새 수업 1단계 차시 칸에 차시 이름이 없을 때(그 단원 지도서 글을 아직 준비 안 함) 이유와 '지도서 글 준비' 바로 가기를 보여 줌.
@@ -21,7 +23,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.5.11';
+const APP_VERSION = '1.5.12';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1174,9 +1176,11 @@ function cleanPicks(L) {
   const fits = (id) => { const c = TL.CATALOG.find((x) => x.tool === id); return !c || !subj || c.subj.some((x) => x === '공통' || subj.indexOf(x) >= 0 || x.indexOf(subj) >= 0); };
   p.toolPicks = p.toolPicks.filter((id) => TL.PROC.indexOf(id) < 0 && fits(id));
 }
-function applyToolPicks(L) {
+function applyToolPicks(L, final) {
   const picks = ((L.plan && L.plan.toolPicks) || []).filter(TL.isTool);
   L.slides = L.slides.filter((s) => s.type !== 'tool' || picks.indexOf(s.tool) >= 0);
+  // 1.5.12: 완성본에는 예시 자료(다른 주제의 글)를 넣지 않아요. 서버가 이 차시 내용으로 채운 도구만 남겨요
+  if (final) return;
   const have = L.slides.filter((s) => s.type === 'tool').map((s) => s.tool);
   let at = L.slides.findIndex((s, i) => i > 0 && (s.type === 'quiz' || s.type === 'activity' || s.type === 'cases'));
   if (at < 0) at = L.slides.length;
@@ -1279,7 +1283,7 @@ async function build(fix) {
       const ws = await api.call('buildLesson', { part: 'worksheet', plan: planDraft, lesson: base, fix: fix || '' });
       base.worksheet = ws.worksheet || ws; L = base;
       L.plan = Object.assign({}, planDraft.plan, L.plan || {}, { toolPicks: planDraft.plan.toolPicks, toolRec: planDraft.plan.toolRec });
-      applyToolPicks(L); // 선생님이 고른 도구가 빠졌으면 넣고, 빼신 도구는 빼요
+      applyToolPicks(L, true); // 선생님이 빼신 도구는 빼요 (차시 내용으로 채워지지 않은 도구는 예시 글이 섞이지 않게 넣지 않아요)
       mark(2); await fillPhotos(L);
     } else {
       for (let i = 0; i < lis.length; i++) { mark(i); await wait(i === 3 ? 900 : 520); }

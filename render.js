@@ -188,6 +188,17 @@
     if (photo && okImg(photo.src)) return `<img src="${photo.src}" alt="${esc(alt || '')}" draggable="false">`;
     return (CUR_CONE && scene(sceneKind, point)) || photoSpot(point, alt, true); // 1.5.12: 원뿔 장면은 원뿔 차시에서만
   }
+  // 1.5.12: '사진: 가 / Unsplash, 사진: 나 / Unsplash' → '사진: 가, 나 / Unsplash' 처럼 짧게 묶어요
+  function joinCredits(list) {
+    const order = [], by = {};
+    (list || []).filter(Boolean).forEach((c) => {
+      const m = String(c).match(/^\s*(사진|그림|이미지)\s*:\s*(.+?)\s*\/\s*([^/]+?)\s*$/);
+      const k = m ? m[1] + '|' + m[3] : '\u0000' + c;
+      if (!by[k]) { by[k] = m ? { pre: m[1], src: m[3], names: [] } : { raw: c }; order.push(k); }
+      if (m && by[k].names.indexOf(m[2]) < 0) by[k].names.push(m[2]);
+    });
+    return order.map((k) => by[k].raw || by[k].pre + ': ' + by[k].names.join(', ') + ' / ' + by[k].src).join(', ');
+  }
   function credits(L) {
     const c = [];
     L.slides.forEach((s) => { if (s.photo && okImg(s.photo.src) && s.photo.credit) c.push(s.photo.credit); (s.photos || []).forEach((p) => { if (p.photo && okImg(p.photo.src) && p.photo.credit) c.push(p.photo.credit); }); });
@@ -329,7 +340,7 @@
         </div>`).join('');
       return `${titleBlock(s)}
         <div class="cases">${cards}</div>
-        <p class="credit">${esc([s.body, (s.photos || []).filter((p) => p.photo && okImg(p.photo.src)).map((p) => p.photo.credit).filter(Boolean).join(', ') || s.credit].filter(Boolean).join(' · '))}</p>`;
+        <p class="credit">${esc([s.body, joinCredits((s.photos || []).filter((p) => p.photo && okImg(p.photo.src)).map((p) => p.photo.credit)) || s.credit].filter(Boolean).join(' · '))}</p>`;
     }
   };
 
@@ -362,8 +373,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--s,1));overflow:hidden;background:#fff}
 .slide{position:absolute;inset:0;padding:128px 96px;display:none;flex-direction:column;gap:24px}
 .slide.on{display:flex}
-.top{right:max(96px,var(--xr,0px))}
-.top{position:absolute;z-index:6;top:40px;left:96px;right:96px;display:flex;justify-content:space-between;align-items:center;font-family:'Do Hyeon';font-size:28px;color:var(--sub);pointer-events:none}
+.top{position:absolute;z-index:6;top:40px;left:96px;right:max(96px,var(--xr,0px));display:flex;justify-content:space-between;align-items:center;font-family:'Do Hyeon';font-size:28px;color:var(--sub);pointer-events:none}
 .top button{pointer-events:auto;border:0;background:none;padding:8px 0;font-size:28px;color:var(--sub)}
 .top .right{display:flex;gap:24px;align-items:center}.top .left-time{color:var(--point)}
 .label{margin:0;font-family:'Do Hyeon';font-size:36px;color:var(--point)}
@@ -376,6 +386,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .key{margin:0;font-family:'Do Hyeon';font-size:56px;line-height:1.3;color:var(--ink)}
 .split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
 #stage.tall .split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:40px}
+#stage.tall .split:has(> .col:first-child),#stage.tall .split:has(> .points:first-child){grid-template-rows:auto minmax(220px,1fr)}
 #stage.tall .cover:not(.solo){grid-template-columns:minmax(0,1fr)}
 #stage.tall .cases{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:32px}
 #stage.tall .case{display:grid;grid-template-columns:440px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:32px;row-gap:16px;align-content:center}
@@ -499,6 +510,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .case .reveal-box{padding:22px 28px;border-radius:24px}
 .case-a{margin:0;font-size:36px;line-height:1.35}
 .credit{position:absolute;left:96px;right:560px;bottom:44px;margin:0;font-size:26px;line-height:1.3;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#stage.tall .credit{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:24px;bottom:36px}
 /* 도구 줄 */
 .tools{position:absolute;z-index:8;right:32px;bottom:28px;display:flex;gap:12px}
 .tool{width:72px;height:72px;border:2px solid var(--line);border-radius:20px;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center}
@@ -580,7 +592,7 @@ canvas.confetti{position:absolute;inset:0;z-index:45;pointer-events:none}
           const q = fr.width / (window.innerWidth || fr.width); // 액자가 줄어 있으면(점검 화면) 그만큼 나눠요
           const left = (b.left - fr.left) / q, bottom = (b.bottom - fr.top) / q;
           if (bottom <= sr.top || left >= sr.right) return; // 무대 밖이면 비킬 필요 없어요
-          r = Math.max(r, (sr.right - left) / S + 24);
+          r = Math.max(r, (sr.right - left) / S + Math.max(24, 12 / S));
         });
       } catch (e) { if (document.body.classList.contains('framed')) r = 84 / S + 24; }
       stage.style.setProperty('--xr', Math.ceil(r) + 'px');
@@ -607,6 +619,18 @@ canvas.confetti{position:absolute;inset:0;z-index:45;pointer-events:none}
       }
       const boxes = sl.querySelectorAll(BOXES);
       for (let i = 0; i < boxes.length; i++) { const el = boxes[i]; if (!el.offsetWidth) continue; if (el.scrollHeight > el.clientHeight + 3 || el.scrollWidth > el.clientWidth + 3) return true; }
+      // 1.5.12: 칸 안의 글과 그림이 서로 겹치는지 (세로 화면에서 칸이 모자라면 겹쳐 보여요)
+      const pars = sl.querySelectorAll(':scope > *, .split, .col, .cover, .cover-text, .case, .reveal');
+      for (let i = 0; i < pars.length; i++) {
+        const kids = Array.from(pars[i].children).filter((c) => { const p = getComputedStyle(c).position; return p !== 'absolute' && p !== 'fixed' && c.offsetWidth; });
+        for (let a = 0; a < kids.length; a++) for (let b = a + 1; b < kids.length; b++) {
+          const A = kids[a].getBoundingClientRect(), B = kids[b].getBoundingClientRect();
+          const w = Math.min(A.right, B.right) - Math.max(A.left, B.left), h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
+          if (w > 2 && h > 2) return true;
+        }
+      }
+      if (sl.children.length) { const kids = Array.from(sl.children).filter((c) => getComputedStyle(c).position !== 'absolute' && c.offsetWidth);
+        for (let a = 0; a + 1 < kids.length; a++) { const A = kids[a].getBoundingClientRect(), B = kids[a + 1].getBoundingClientRect(); if (A.bottom - B.top > 2 && Math.min(A.right, B.right) > Math.max(A.left, B.left)) return true; } }
       const ct = sl.querySelector('.cover-title');
       if (ct) { const lh = parseFloat(getComputedStyle(ct).lineHeight) || parseFloat(getComputedStyle(ct).fontSize) * 1.1; if (ct.getBoundingClientRect().height / S > lh * 3.3) return true; }
       return false;

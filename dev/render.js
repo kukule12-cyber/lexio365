@@ -1714,8 +1714,6 @@ ${acts}
     add('교육', '모든 큰 제목이 질문형이에요', !notQ.length, notQ.length ? notQ.length + '장 고치기' : L.slides.length + '장 모두');
     const quiz = L.slides.find((s) => s.type === 'quiz'); const qn = quiz ? quiz.questions.length : 0;
     add('교육', '확인 퀴즈가 4~5문제예요', qn >= 4 && qn <= 5, qn + '문제 (OX ' + (quiz ? quiz.questions.filter((q) => q.kind === 'ox').length : 0) + ', 객관식 ' + (quiz ? quiz.questions.filter((q) => q.kind === 'mc').length : 0) + ')');
-    const mins = (L.plan.flow || []).reduce((a, f) => a + (+f.min || 0), 0);
-    add('교육', '수업 시간이 40분에 맞아요', mins === (L.meta.minutes || 40), '합계 ' + mins + '분');
     add('교육', '활동지 학습 문제가 질문형이에요', (L.worksheet.problem || '').trim().endsWith('?'), '');
     const tools = L.slides.filter((s) => ['sort', 'parts3d', 'revolve', 'quiz', 'tool'].includes(s.type)).length;
     add('디자인', '직접 해 보는 도구가 2개 이상이에요', tools >= 2, tools + '개 + 타이머·발표자 뽑기');

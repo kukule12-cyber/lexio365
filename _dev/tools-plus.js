@@ -104,10 +104,10 @@
       const pat = arr(s.pattern).map((x) => pick(String(x), ['덩', '쿵', '덕', '기덕', '더러러러', ''], '')).slice(0, 24);
       return `<div class="jg" data-jd="${jd}" data-pat="${J(pat)}" data-sub="${clamp(int(s.sub, 3), 2, 4)}" data-bpm="${clamp(int(s.bpm, 0), 0, 120)}">
           <div class="jg-head">${seg('jg-jd', [['semachi', '세마치'], ['gutgeori', '굿거리'], ['jajinmori', '자진모리'], ['free', '직접 만들기']], jd)}<div class="row"><span class="sub">빠르기</span><div class="stp jg-bpm" data-min="40" data-max="120"><button class="stp-b stp-m" aria-label="느리게">−</button><b class="stp-v">66</b><button class="stp-b stp-p" aria-label="빠르게">+</button></div></div></div>
-          <div class="jg-main"><div class="jg-art"><svg class="jg-svg" viewBox="0 0 760 360" aria-label="장구: 왼쪽 북편, 오른쪽 채편을 눌러 보세요"></svg></div>
+          <div class="jg-main"><div class="jg-art"><svg class="jg-svg" viewBox="0 0 760 360" aria-label="장구: 왼쪽 북편, 오른쪽 채편을 눌러 보세요"></svg><b class="jg-voc" aria-hidden="true"></b></div>
             <div class="jg-side"><div class="jg-hits">${[['덩', '양손'], ['쿵', '북편'], ['덕', '채편'], ['기덕', '채편 두 번'], ['더러러러', '채편 굴리기']].map(([k, n]) => `<button class="jg-hit" data-k="${k}"><b>${k}</b><span>${n}</span></button>`).join('')}</div></div></div>
           <div class="jg-grid" aria-label="장단 칸"></div>
-          <div class="tw-foot"><p class="sub jg-say">칸의 구음을 보며 장단을 함께 쳐 보세요</p><div class="row"><button class="chip-btn jg-voice" aria-pressed="true">구음 크게 보기</button><button class="big-btn jg-go">${ICON_PLAY}<span>장단 듣기</span></button></div></div></div>`;
+          <div class="tw-foot"><p class="sub jg-say">칸의 구음을 보며 장단을 함께 쳐 보세요</p><div class="row"><button class="chip-btn jg-voice on" aria-pressed="true">구음 크게 보기</button><button class="big-btn jg-go">${ICON_PLAY}<span>장단 듣기</span></button></div></div></div>`;
     },
     solfege(s) {
       const mode = pick(s.mode, ['see', 'hear'], 'see');
@@ -254,14 +254,14 @@
 .jg-c.now[data-k=""]::before{color:#fff}
 .jg-main{flex:1;min-height:0;display:flex;gap:24px;align-items:stretch}
 .jg-art{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:32px;background:radial-gradient(circle at 50% 40%,#FFFFFF,#F3EEE5);box-shadow:inset 0 0 0 2px #E3DCCE,0 18px 36px -24px rgba(91,74,53,.5)}
+.jg-art{position:relative}.jg-voc{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-family:'Do Hyeon';font-weight:400;font-size:150px;line-height:1;color:var(--point);text-shadow:0 0 0 #fff,0 6px 0 #fff,0 0 28px #fff,0 0 8px #fff;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}.jg-voc.on{opacity:1}
 .jg-svg{width:100%;height:100%;max-height:420px;touch-action:manipulation}
 .jg-svg .hitz{cursor:pointer}
 .jg-side{flex:0 0 520px;display:flex;flex-direction:column;justify-content:center;gap:16px}
-.jg-hits{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.jg-hit{min-height:96px;border:0;border-radius:24px;background:#fff;box-shadow:inset 0 0 0 2px #E3DCCE,0 6px 0 #D9CDB5;display:flex;align-items:center;justify-content:center;gap:14px;cursor:pointer;transition:transform .06s,box-shadow .06s}
+.jg-hits{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}.jg-hit{grid-column:span 2}.jg-hit:nth-child(n+4){grid-column:span 3}
+.jg-hit{min-height:92px;padding:0 8px;border:0;border-radius:24px;background:#fff;box-shadow:inset 0 0 0 2px #E3DCCE,0 6px 0 #D9CDB5;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;cursor:pointer;transition:transform .06s,box-shadow .06s}
 .jg-hit b{font-family:'Do Hyeon';font-weight:400;font-size:44px;color:#5B4A35}
-.jg-hit span{font-size:24px;color:#9C8B70}
-.jg-hit:last-child{grid-column:1/3}
+.jg-hit span{font-size:22px;color:#9C8B70;white-space:nowrap}
 .jg-hit.down{transform:translateY(5px);box-shadow:inset 0 0 0 2px var(--point),0 1px 0 #D9CDB5;background:var(--soft)}
 .jg-say{margin:0;min-width:0}
 /* 계이름 */
@@ -736,6 +736,7 @@
       const box = $('.jg', tw), grid = $('.jg-grid', tw), svg = $('.jg-svg', tw), sayE = $('.jg-say', tw), go = $('.jg-go', tw);
       const custom = data(box, 'pat', []), cSub = +box.dataset.sub || 3, cBpm = +box.dataset.bpm || 0;
       if (custom.length >= 4 && custom.some((x) => x)) JD.custom = { sub: cSub, bpm: cBpm || 72, p: custom, name: '이 수업의 장단' };
+      const voc = $('.jg-voc', tw); let vOn = true;
       let jd = custom.length >= 4 && custom.some((x) => x) ? 'custom' : (segVal($('.jg-jd', tw)) || 'semachi'), cells = [], cur = -1;
       const bpmC = stp($('.jg-bpm', tw));
       svg.innerHTML = `<defs><linearGradient id="jgB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0523F"/><stop offset=".5" stop-color="#B8301F"/><stop offset="1" stop-color="#7E1C10"/></linearGradient>
@@ -769,9 +770,10 @@
       };
       const sc = sched(() => 60 / bpmC.get() / JD[jd].sub, (n, t) => {
         const i = n % cells.length, k = cells[i]; if (k) JG(k, t + (k === '기덕' ? 0.06 : 0));
-        at(t, () => { if (!shown(tw)) { stop(); return; } $$('.jg-c', grid).forEach((c, j) => c.classList.toggle('now', j === i)); if (k) flashHead(k); });
+        at(t, () => { if (!shown(tw)) { stop(); return; } $$('.jg-c', grid).forEach((c, j) => c.classList.toggle('now', j === i)); if (k) { flashHead(k); if (vOn) { voc.textContent = k; voc.style.fontSize = k.length > 2 ? '104px' : '150px'; voc.classList.add('on'); } } else if (vOn && i % JD[jd].sub === 0) voc.classList.remove('on'); });
       });
-      const stop = () => { sc.stop(); playIcon(go, false, '장단 듣기', '멈추기'); $$('.jg-c', grid).forEach((c) => c.classList.remove('now')); };
+      const stop = () => { sc.stop(); playIcon(go, false, '장단 듣기', '멈추기'); $$('.jg-c', grid).forEach((c) => c.classList.remove('now')); voc.classList.remove('on'); };
+      const voiceB = $('.jg-voice', tw); voiceB.onclick = () => { vOn = !vOn; voiceB.setAttribute('aria-pressed', String(vOn)); voiceB.classList.toggle('on', vOn); if (!vOn) voc.classList.remove('on'); };
       go.onclick = () => { if (sc.on()) { stop(); return; } if (sc.start(0.1)) playIcon(go, true, '장단 듣기', '멈추기'); };
       const pick = (v) => { stop(); jd = v; bpmC.set(JD[v].bpm); build(); };
       segOn($('.jg-jd', tw), pick);

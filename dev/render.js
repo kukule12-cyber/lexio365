@@ -753,7 +753,7 @@ ${THEME ? '' : `html,body,#stage{background:${base}}`}
     },
     /* 1.10.0: 시각 자료 장 — 그림(도식·차트·지도·아이콘·연표·비교·과정·입체·사진) 하나가 주인공, 글은 짧게 */
     visual(s, L) {
-      const vis = s._bleed ? '' : drawVisual(s, L), has = !vis && hasImg(s.photo);
+      const vis = s._bleed ? '' : drawVisual(s, L), has = !s._bleed && !vis && hasImg(s.photo);
       const fig = s._bleed ? '' : vis || (has ? `<figure class="art grow zoomable"${phAttr(s._k)} data-cap="${esc(s.title)}">${art(s.photo, '', L.meta.point, s.title)}</figure>`
         : `<figure class="art grow pick-photo fig-auto"${phAttr(s._k, null, qOf(s))} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}</figure>`);
       const st = s.steps === true ? ' step' : '';

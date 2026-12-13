@@ -161,6 +161,7 @@ function check(i) {
     for (const g of shapes) {
       if (t.contains(g) || !vis(g.closest('svg') || g, win)) continue;
       const svg = g.closest('svg'); if (svg && t.contains(svg)) continue;
+      if (g.closest('.bleed')) continue; // 1.10.0: 화면 가득 사진 위 글은 일부러 겹쳐요(어두운 막 위)
       if (svg && svg.matches('.vx-lines,.vx-plot svg')) continue; // 1.10.0: 도식 연결선·꺾은선은 칸·숫자 밑에 깔려요
       const rg = g.getBoundingClientRect(); if (rg.width < 2 && rg.height < 2) continue;
       if (svg) { const rs = svg.getBoundingClientRect(); if (rg.width * rg.height > 0.85 * rs.width * rs.height) continue; } // 배경 판
@@ -248,6 +249,7 @@ async function runAll() {
   document.getElementById('st').textContent = 'done';
 }
 document.getElementById('run').onclick = runAll;
-if (qs.get('view')) { (async () => { await mount(qs.get('size') || 'board'); const L = lesson(); const i = L.slides.findIndex((s) => (s.type === 'tool' ? s.tool : s.type) === qs.get('view')); show(i); })(); }
+if (qs.get('n')) { (async () => { await mount(qs.get('size') || 'board'); show(+qs.get('n') - 1); })(); }
+else if (qs.get('view')) { (async () => { await mount(qs.get('size') || 'board'); const L = lesson(); const i = L.slides.findIndex((s) => (s.type === 'tool' ? s.tool : s.type) === qs.get('view')); show(i); })(); }
 else if (qs.get('auto')) runAll();
 </script></body></html>

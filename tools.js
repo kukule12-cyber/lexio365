@@ -1,5 +1,5 @@
 /* 렉시오 365 · 수업 도구 부품 (슬라이드 type "tool")
- * 버전 1.8.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
+ * 버전 1.9.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
  * 수업 JSON의 슬라이드 { "type":"tool", "tool":"chart", ...설정 } 을 그리고(render), 전자칠판에서 움직이게(runtime) 해요.
  * runtime은 문자열로 슬라이드 HTML 안에 들어가므로 바깥 변수를 쓰지 않아요.
  */

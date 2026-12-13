@@ -1,11 +1,11 @@
 /* 렉시오 365 · 수업 JSON → 전자칠판 슬라이드 HTML + A4 활동지 HTML
- * 버전 1.8.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
+ * 버전 1.9.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
  * Claude가 돌려준 수업 JSON(sample-lesson.js 모양)을 정해진 틀로 그려요.
  * 같은 코드가 브라우저(앱 미리보기)와 node(샘플 파일 만들기)에서 모두 돌아요.
  */
 (function (root) {
   'use strict';
-  const VERSION = '1.6.1';
+  const VERSION = '1.9.0';
   const TOOLS = root.LexioTools || (typeof require === 'function' ? require('./tools.js') : null);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -72,6 +72,9 @@
     o.radius = Math.max(16, Math.min(56, Math.round(+t.radius || 36)));
     if (okImg(t.character)) o.character = t.character;
     if (FONTS[t.font]) o.font = t.font;
+    /* 1.9.0: 템플릿마다 배치(layout)와 꾸밈(deco)이 달라요 */
+    o.layout = ['center', 'card', 'side'].indexOf(t.layout) >= 0 ? t.layout : 'classic';
+    o.deco = ['dots', 'blob', 'corner'].indexOf(t.deco) >= 0 ? t.deco : 'none';
     return o;
   }
 
@@ -198,6 +201,11 @@
     if (photo && okImg(photo.src)) return `<img src="${photo.src}" alt="${esc(alt || '')}" draggable="false">`;
     return (CUR_CONE && scene(sceneKind, point)) || photoSpot(point, alt, true); // 1.5.12: 원뿔 장면은 원뿔 차시에서만
   }
+  /* 1.9.0: 빈 사진 자리 — 누르면 선생님 기기의 사진을 골라 바로 넣어요(수업에도 저장) */
+  const CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>';
+  const pickIn = () => `<div class="pick-in" data-noedit>${CAM}<span>눌러서 사진 넣기</span></div>`;
+  const phAttr = (k, j) => (k == null ? '' : ` data-ph="${k}${j == null ? '' : '.' + j}"`);
+  const hasImg = (ph) => !!(ph && okImg(ph.src));
   // 1.5.12: '사진: 가 / Unsplash, 사진: 나 / Unsplash' → '사진: 가, 나 / Unsplash' 처럼 짧게 묶어요
   function joinCredits(list) {
     const order = [], by = {};
@@ -239,7 +247,7 @@
     cover(s, L) {
       // 1.5.6: 표지 그림은 차시에 맞는 사진(photoQuery로 찾은 것)이나 원뿔 차시의 원뿔 친구만. 없으면 글만 크게
       const ph = s.photo && okImg(s.photo.src), ch = ph ? '' : character(L.meta.point, s.character, L);
-      const coverArt = ph ? `<figure class="cover-art cover-photo grow zoomable" data-cap="${esc(s.title)}">${art(s.photo, '', L.meta.point, s.title)}</figure>` : ch ? `<div class="cover-art grow">${ch}</div>` : '';
+      const coverArt = ph ? `<figure class="cover-art cover-photo grow zoomable"${phAttr(s._k)} data-cap="${esc(s.title)}">${art(s.photo, '', L.meta.point, s.title)}</figure>` : ch ? `<div class="cover-art grow">${ch}</div>` : '';
       return `<div class="cover${coverArt ? '' : ' solo'}">
         <div class="cover-text">
           <p class="label rise" style="--i:0">${esc(s.label)}</p>
@@ -250,13 +258,16 @@
       </div>${ph && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}`;
     },
     hook(s, L) {
+      const has = hasImg(s.photo), sc = !has && CUR_CONE && scene(s.scene, L.meta.point);
+      const fig = has || sc ? `<figure class="art grow zoomable"${phAttr(s._k)} data-cap="${esc(s.title)}">${has ? art(s.photo, s.scene, L.meta.point, s.title) : sc}</figure>`
+        : `<figure class="art grow pick-photo"${phAttr(s._k)} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}</figure>`;
       return `${titleBlock(s)}
         <div class="split">
           <div class="col">
             <p class="body rise" style="--i:2">${esc(s.body)}</p>
             ${reveal(s.reveal, 3)}
           </div>
-          <figure class="art grow zoomable" data-cap="${esc(s.title)}">${art(s.photo, s.scene, L.meta.point, s.title)}</figure>
+          ${fig}
         ${s.photo && okImg(s.photo.src) && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}
         </div>`;
     },
@@ -285,13 +296,15 @@
         </div>`;
     },
     concept(s, L) {
-      const pts = s.points.map((p, k) => `<li class="rise" style="--i:${k + 2}"><span class="num">${k + 1}</span><span>${esc(p)}</span></li>`).join('');
+      // 1.9.0: 정리할 내용·결론은 눌러야 하나씩 보여요(학생이 먼저 생각할 시간)
+      const st = s.steps === false ? '' : ' step';
+      const pts = s.points.map((p, k) => `<li class="rise${st}" style="--i:${k + 2}"><span class="num">${k + 1}</span><span>${esc(p)}</span></li>`).join('');
       return `${titleBlock(s)}
         <div class="split">
-          <figure class="art grow${s.photo && okImg(s.photo.src) ? ' zoomable' : ''}" data-cap="${esc(s.title)}">${s.photo && okImg(s.photo.src) ? art(s.photo, '', L.meta.point, s.title) : coneFace(L) ? coneGenHeight(L.meta.point) : keyMap(s, L.meta.point)}</figure>
+          <figure class="art grow${s.photo && okImg(s.photo.src) ? ' zoomable' : ''}"${phAttr(s._k)} data-cap="${esc(s.title)}">${s.photo && okImg(s.photo.src) ? art(s.photo, '', L.meta.point, s.title) : coneFace(L) ? coneGenHeight(L.meta.point) : keyMap(s, L.meta.point)}</figure>
           <div class="col">
             <ol class="points">${pts}</ol>
-            <p class="conclusion rise" style="--i:6">${esc(s.conclusion)}</p>
+            ${s.conclusion ? `<p class="conclusion rise${st}" style="--i:6">${esc(s.conclusion)}</p>` : ''}
           </div>
         </div>${s.photo && okImg(s.photo.src) && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}`;
     },
@@ -342,12 +355,23 @@
           </div>
         </div>`;
     },
+    /* 1.9.0: 생각해 볼까요 — 지도서 발문을 한 장씩 꺼내 보고, 답은 '답 보기'로 */
+    think(s, L) {
+      const cards = (s.cards || []).slice(0, 3).map((c, k) => `<div class="tcard rise step" style="--i:${k + 2}"><span class="num">${k + 1}</span>
+          <p class="tq">${esc(c.q)}</p>${c.a ? `<div class="reveal tans"><button class="big-btn">답 보기</button><div class="reveal-box"><p class="key">${esc(c.a)}</p></div></div>` : ''}</div>`).join('');
+      const sec = Math.max(0, Math.min(180, +s.seconds || 0));
+      return `${titleBlock(s)}
+        <div class="think">${cards}</div>
+        ${sec ? `<div class="think-foot rise" style="--i:6"><button class="think-go" data-sec="${sec}" data-nodrag>${ICON.timer}<span>${sec}초 생각하기</span><i class="bar"></i></button></div>` : ''}`;
+    },
     cases(s, L) {
-      const cards = s.photos.map((p, k) => `<div class="case rise" style="--i:${k + 2}">
-          <figure class="case-art zoomable" data-cap="${esc(p.caption)}" data-group="cases" tabindex="0">${art(p.photo, p.scene, L.meta.point, p.caption, true)}<figcaption>${esc(p.caption)}</figcaption></figure>
+      const cards = s.photos.map((p, k) => { const has = hasImg(p.photo), sc = !has && CUR_CONE && scene(p.scene, L.meta.point);
+        return `<div class="case rise" style="--i:${k + 2}">
+          ${has || sc ? `<figure class="case-art zoomable"${phAttr(s._k, k)} data-cap="${esc(p.caption)}" data-group="cases" tabindex="0">${has ? art(p.photo, p.scene, L.meta.point, p.caption, true) : sc}<figcaption>${esc(p.caption)}</figcaption></figure>`
+            : `<figure class="case-art pick-photo"${phAttr(s._k, k)} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}<figcaption>${esc(p.caption)}</figcaption></figure>`}
           <p class="case-q">${esc(p.q)}</p>
           <div class="reveal small"><button class="big-btn">정답 보기</button><div class="reveal-box"><p class="case-a">${esc(p.answer)}</p></div></div>
-        </div>`).join('');
+        </div>`; }).join('');
       return `${titleBlock(s)}
         <div class="cases">${cards}</div>
         <p class="credit">${esc([s.body, joinCredits((s.photos || []).filter((p) => p.photo && okImg(p.photo.src)).map((p) => p.photo.credit)) || s.credit].filter(Boolean).join(' · '))}</p>`;
@@ -571,6 +595,57 @@ body.editing [contenteditable]:hover{outline-color:var(--soft2)}
 body.editing [contenteditable]:focus{outline-color:var(--point);background:var(--soft)}
 body.editing .slide *{animation:none!important}
 body.editing .slide .hl{background-size:100% 34%}
+/* 1.9.0 눌러서 하나씩 보기: 장이 넘어가자마자 답·정리가 다 보이지 않게 */
+.step{position:relative;cursor:pointer}
+.step:not(.shown)>:not(.num){visibility:hidden}
+.conclusion.step:not(.shown){color:transparent}
+.step:not(.shown)::after{content:"눌러서 볼까요?";position:absolute;top:0;bottom:0;left:var(--phl,0px);right:0;display:flex;align-items:center;padding:0 32px;border:4px dashed var(--soft2);border-radius:24px;color:var(--sub);font-family:'Do Hyeon';font-size:36px;pointer-events:none}
+.points li.step,.tcard.step{--phl:100px}
+.slide.in .step.shown{animation:stepIn .5s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes stepIn{0%{opacity:0;transform:translateY(18px) scale(.97)}100%{opacity:1;transform:none}}
+.slide.in .conclusion.step.shown{animation:stepIn .5s cubic-bezier(.2,1.3,.4,1) both,glow 1.4s .4s ease-out}
+@keyframes glow{0%{box-shadow:0 0 0 0 var(--soft2)}60%{box-shadow:0 0 0 18px transparent}100%{box-shadow:none}}
+body.editing .step>*{visibility:visible!important}body.editing .step::after{content:none}body.editing .conclusion.step{color:inherit}
+#nextBtn.more{position:relative}#nextBtn.more::after{content:"";position:absolute;right:10px;top:10px;width:16px;height:16px;border-radius:50%;background:var(--point);animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+/* 1.9.0 생각해 볼까요 */
+.think{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:28px}
+.tcard{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:28px;align-items:center;padding:28px 36px;border-radius:32px;background:var(--face);border:3px solid var(--line)}
+.tq{margin:0;font-size:46px;line-height:1.38}
+.tans{align-items:flex-end;max-width:620px}.tans .big-btn{min-height:76px;font-size:38px;padding:0 36px;align-self:auto}
+.tans .reveal-box{padding:20px 28px;border-radius:24px}.tans .key{font-size:44px}
+.slide.in .tcard:not(.shown){animation:flipIn .6s ease-out both;animation-delay:calc(var(--i,0)*.12s)}
+@keyframes flipIn{from{opacity:0;transform:perspective(900px) rotateX(-28deg) translateY(20px)}to{opacity:1;transform:none}}
+.think-foot{display:flex;justify-content:center}
+.think-go{position:relative;overflow:hidden;min-height:88px;padding:0 44px;border:0;border-radius:24px;background:var(--soft);color:var(--ink);font-family:'Do Hyeon';font-size:40px;display:flex;align-items:center;gap:18px}
+.think-go svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.think-go span{position:relative}.think-go svg{position:relative}
+.think-go .bar{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--soft2)}
+.think-go.run .bar{width:100%;transition:width var(--sec,30s) linear}
+.think-go.end{background:var(--point);color:#fff}
+#stage.tall .tcard{grid-template-columns:72px minmax(0,1fr)}#stage.tall .tans{grid-column:2;align-items:flex-start}
+/* 1.9.0 빈 사진 자리: 누르면 사진 넣기 */
+.pick-photo{cursor:pointer;border:5px dashed var(--soft2);border-radius:32px;background:var(--soft);display:flex;align-items:center;justify-content:center}
+.pick-in{display:flex;flex-direction:column;align-items:center;gap:18px;color:var(--point);font-family:'Do Hyeon';font-size:40px;pointer-events:none}
+.pick-in svg{width:120px;height:120px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.slide.in .pick-in svg{animation:breathe 2.6s ease-in-out 1s infinite}
+@keyframes breathe{50%{transform:scale(1.08)}}
+.art.pick-photo{width:100%;height:100%;min-height:360px;box-sizing:border-box}
+.case-art.pick-photo .pick-in{font-size:30px}.case-art.pick-photo .pick-in svg{width:84px;height:84px}
+.ph-swap{display:none;position:absolute;right:16px;bottom:16px;z-index:5;width:72px;height:72px;border:0;border-radius:20px;background:rgba(25,31,40,.72);color:#fff;align-items:center;justify-content:center}
+.ph-swap svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.editing .ph-swap{display:flex}
+[data-ph]{position:relative}
+/* 1.9.0 더 살아 있는 등장 */
+.slide.in{animation:fade .35s ease-out both}
+.slide.in .label{animation:slideR .55s ease-out both}
+@keyframes slideR{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+.slide.in .cover-title{animation:wipe .9s .15s cubic-bezier(.3,.8,.3,1) both}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0);opacity:.2}to{clip-path:inset(0 0 0 0);opacity:1}}
+.art:has(>img),.cover-photo{overflow:hidden;border-radius:32px}
+.slide.in .art>img,.slide.in .cover-photo img,.slide.in .case-art>img{animation:kb 12s ease-out both}
+@keyframes kb{from{transform:scale(1.1)}to{transform:none}}
+.slide.in .reveal.open .key,.slide.in .reveal.open .case-a{animation:pop .45s cubic-bezier(.3,1.6,.5,1) both}
 `;
   }
 
@@ -623,10 +698,10 @@ body.editing .slide .hl{background-size:100% 34%}
     /* 1.5.12: 글이 길어 칸을 넘거나 다른 것과 겹치면, 그 장의 글자를 조금씩 줄여 맞춰요 (전자칠판·PC·휴대폰 모두) */
     const FIT = [
       ['.cover-title', 72], ['.title', 60], ['.qtext', 48], ['.vt-q', 32], ['.key', 32], ['.body', 32], ['.points li', 30],
-      ['.conclusion', 32], ['.case-q', 26], ['.case figcaption', 24], ['.reveal-box p', 28], ['.sort-item.txt', 26], ['.vt-name', 26],
+      ['.conclusion', 32], ['.tq', 30], ['.case-q', 26], ['.case figcaption', 24], ['.reveal-box p', 28], ['.sort-item.txt', 26], ['.vt-name', 26],
       ['.bin-name', 32], ['.sub', 26], ['.mc-btn', 32], ['.label', 24], ['.tw .card', 24], ['.todo li', 30], ['.cover-text .sub', 26]
     ];
-    const BOXES = '.vt-list,.vt-name,.sort,.sort-tray,.bins,.bin,.sort-item,.split,.col,.cover,.cover-text,.quiz,.q.on,.mc-btn,.cases,.case,.points,.reveal-box,.tw,.tw-foot,.mc,.ox';
+    const BOXES = '.vt-list,.vt-name,.sort,.sort-tray,.bins,.bin,.sort-item,.split,.col,.cover,.cover-text,.quiz,.q.on,.mc-btn,.cases,.case,.points,.reveal-box,.tw,.tw-foot,.mc,.ox,.think,.tcard';
     function overflows(sl) {
       const sr = sl.getBoundingClientRect(); if (!sr.width) return false;
       const lim = { t: sr.top + 96 * S, b: sr.bottom - 104 * S, l: sr.left + 48 * S, r: sr.right - 48 * S };
@@ -682,31 +757,39 @@ body.editing .slide .hl{background-size:100% 34%}
     const pageNo = $('#pageNo');
     function go(n, quiet) {
       n = Math.max(0, Math.min(slides.length - 1, n));
+      // 1.9.0: 앞으로 넘어올 때는 정리·답을 다시 숨겨요(뒤로 올 때는 그대로)
+      if (n > cur && !document.body.classList.contains('editing')) $$('.step', slides[n]).forEach((x) => x.classList.remove('shown')), $$('.reveal', slides[n]).forEach((x) => x.classList.remove('open'));
       slides.forEach((s, i) => { s.classList.toggle('on', i === n); s.classList.remove('in'); });
       cur = n; store.set(KEY, n);
       const s = slides[n]; if (window.__lexioPos) window.__lexioPos(s); fitSlide(s, true); reserveX(); void s.offsetWidth; s.classList.add('in');
-      pageNo.textContent = (n + 1) + ' / ' + slides.length;
+      pageNo.textContent = (n + 1) + ' / ' + slides.length; moreDot();
       $$('.toc button').forEach((b, i) => b.classList.toggle('cur', i === n));
       if (!quiet && s.dataset.type && enter[s.dataset.type]) enter[s.dataset.type](s);
       try { if (window.__lexioSlide) window.__lexioSlide(n); } catch (e) {}
     }
     const enter = {};
+    /* 1.9.0: 다음 버튼·방향키·밀기는 남은 내용을 하나씩 먼저 보여 주고, 다 보이면 다음 장으로 */
+    const pending = (sl) => $$('.step:not(.shown), .reveal:not(.open)', sl).filter((x) => !(x.classList.contains('reveal') && x.closest('.step:not(.shown)')));
+    function moreDot() { const b = $('#nextBtn'); if (!b) return; const m = !document.body.classList.contains('editing') && pending(slides[cur]).length > 0; b.classList.toggle('more', m); b.setAttribute('aria-label', m ? '다음 내용 보기' : '다음'); }
+    function showStep(x) { if (x.classList.contains('reveal')) x.classList.add('open'); else x.classList.add('shown'); moreDot(); setTimeout(() => refit(true), 60); }
+    function advance() { const p = pending(slides[cur]); if (p.length && !document.body.classList.contains('editing')) showStep(p[0]); else go(cur + 1); }
     const modalOpen = () => !!$('.modal.open, .lightbox.open');
     document.addEventListener('keydown', (e) => {
       if (document.body.classList.contains('editing') && e.target && e.target.isContentEditable) { if (e.key === 'Escape') e.target.blur(); return; }
       if (e.key === 'Escape') { closeAll(); return; }
       if (modalOpen()) { if ($('.lightbox.open')) { if (e.key === 'ArrowRight') lbStep(1); if (e.key === 'ArrowLeft') lbStep(-1); } return; }
       if (e.target.matches && e.target.matches('input')) return;
-      if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.key === 'Enter' && e.target.matches && e.target.matches('button')) return; e.preventDefault(); go(cur + 1); }
+      if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (e.key === 'Enter' && e.target.matches && e.target.matches('button')) return; e.preventDefault(); advance(); }
       else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(cur - 1); }
       else if (/^[0-9]$/.test(e.key)) { go(e.key === '0' ? 9 : +e.key - 1); }
     });
     let sx = null, sy = 0;
     stage.addEventListener('pointerdown', (e) => { if (document.body.classList.contains('editing') || modalOpen() || e.target.closest('[data-nodrag],button,input')) { sx = null; return; } sx = e.clientX; sy = e.clientY; });
-    stage.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 80 * S + 30 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1)); });
+    stage.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 80 * S + 30 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (dx < 0) advance(); else go(cur - 1); } });
     { const hb = $('#homeBtn'); if (hb) hb.onclick = () => go(0); }
     $('#prevBtn').onclick = () => go(cur - 1);
-    $('#nextBtn').onclick = () => go(cur + 1);
+    $('#nextBtn').onclick = () => advance();
+    stage.addEventListener('click', (e) => { if (document.body.classList.contains('editing')) return; const st = e.target.closest('.step:not(.shown)'); if (st) { e.stopPropagation(); showStep(st); } });
     $('#fullBtn').onclick = () => {
       try {
         if (document.fullscreenElement) document.exitFullscreen();
@@ -770,16 +853,66 @@ body.editing .slide .hl{background-size:100% 34%}
     window.__deck = { confetti, flash, toast, store, reduce, scale: () => S, refit: (keep) => refit(keep) };
 
     /* 눌러서 공개 */
-    $$('.reveal .big-btn').forEach((b) => b.onclick = () => b.closest('.reveal').classList.add('open'));
+    $$('.reveal .big-btn').forEach((b) => b.onclick = (e) => { const st = b.closest('.step:not(.shown)'); if (st && !document.body.classList.contains('editing')) { showStep(st); return; } b.closest('.reveal').classList.add('open'); moreDot(); });
+    /* 1.9.0: 생각할 시간 */
+    $$('.think-go').forEach((b) => b.onclick = () => {
+      const sec = +b.dataset.sec || 30, sp = $('span', b); clearInterval(b.__t); b.classList.remove('end', 'run'); void b.offsetWidth; b.style.setProperty('--sec', sec + 's'); b.classList.add('run');
+      let left = sec; sp.textContent = left + '초';
+      b.__t = setInterval(() => { left--; if (left > 0) { sp.textContent = left + '초'; return; } clearInterval(b.__t); b.classList.remove('run'); b.classList.add('end'); sp.textContent = '이제 답을 볼까요?'; toast('생각할 시간이 끝났어요'); moreDot(); }, 1000);
+    });
 
     /* 크게 보기 */
     let lbList = [], lbI = 0;
     function lbShow() { const f = lbList[lbI]; $('.lb-img').innerHTML = f.querySelector('img,svg').outerHTML; $('.lb-cap').textContent = f.dataset.cap || ''; $$('.lb-l,.lb-r').forEach((b) => b.style.display = lbList.length > 1 ? 'flex' : 'none'); }
     function lbStep(d) { lbI = (lbI + d + lbList.length) % lbList.length; lbShow(); }
-    $$('.zoomable').forEach((f) => {
-      const open = () => { lbList = f.dataset.group ? $$('.zoomable[data-group="' + f.dataset.group + '"]', f.closest('.slide')) : [f]; lbI = lbList.indexOf(f); lbShow(); $('.lightbox').classList.add('open'); };
-      f.addEventListener('click', open); f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    function bindZoom(f) {
+      if (f.__zb) return; f.__zb = 1;
+      const open = () => { if (document.body.classList.contains('editing')) return; lbList = f.dataset.group ? $$('.zoomable[data-group="' + f.dataset.group + '"]', f.closest('.slide')) : [f]; lbI = lbList.indexOf(f); lbShow(); $('.lightbox').classList.add('open'); };
+      f.addEventListener('click', (e) => { if (!f.classList.contains('zoomable') || e.target.closest('.ph-swap')) return; open(); }); f.addEventListener('keydown', (e) => { if (f.classList.contains('zoomable') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(); } });
+    }
+    $$('.zoomable').forEach(bindZoom);
+
+    /* 1.9.0: 빈 사진 자리를 누르면 기기의 사진을 골라 바로 넣어요. 편집 중에는 있는 사진도 바꿀 수 있어요 */
+    const SWAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><path d="M9.5 12.5a2.5 2.5 0 0 1 4.3-1.7M14.5 12.5a2.5 2.5 0 0 1-4.3 1.7"/></svg>';
+    const picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/*'; picker.style.display = 'none'; document.body.appendChild(picker);
+    let pickFor = null;
+    function shrink(file) {
+      return new Promise((ok, no) => {
+        const u = URL.createObjectURL(file), im = new Image();
+        im.onload = () => {
+          const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+          c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+          let d = c.toDataURL('image/jpeg', 0.82); if (d.length > 1.6e6) d = c.toDataURL('image/jpeg', 0.68); ok(d);
+        };
+        im.onerror = () => { URL.revokeObjectURL(u); no(); }; im.src = u;
+      });
+    }
+    function putPhoto(f, url) {
+      const old = f.querySelector(':scope > .pick-in, :scope > svg, :scope > img'), im = document.createElement('img');
+      im.src = url; im.alt = f.dataset.cap || ''; im.draggable = false;
+      if (old) old.replaceWith(im); else f.prepend(im);
+      f.classList.remove('pick-photo'); f.removeAttribute('role'); f.removeAttribute('aria-label'); f.classList.add('zoomable');
+      if (!f.dataset.cap) { const fc = f.querySelector('figcaption'); f.dataset.cap = fc ? fc.textContent : ''; }
+      bindZoom(f); addSwap(f); setTimeout(() => refit(true), 80);
+    }
+    function addSwap(f) { if (f.querySelector('.ph-swap')) return; const b = document.createElement('button'); b.className = 'ph-swap'; b.type = 'button'; b.setAttribute('aria-label', '사진 바꾸기'); b.setAttribute('data-noedit', ''); b.innerHTML = SWAP; b.onclick = (e) => { e.stopPropagation(); pickFor = f; picker.value = ''; picker.click(); }; f.appendChild(b); }
+    picker.addEventListener('change', async () => {
+      const file = picker.files && picker.files[0], f = pickFor; pickFor = null; if (!file || !f) return;
+      if (!/^image\//.test(file.type)) { toast('사진 파일을 골라 주세요'); return; }
+      try {
+        const url = await shrink(file); putPhoto(f, url);
+        const [k, j] = String(f.dataset.ph).split('.');
+        let saved = false; try { saved = !!(window.__lexioPhoto && window.__lexioPhoto(+k, j == null ? null : +j, url)); } catch (e) {}
+        toast(saved ? '사진을 넣고 수업에 저장했어요' : '사진을 넣었어요');
+      } catch (e) { toast('이 사진은 열 수 없어요. 다른 사진을 골라 주세요'); }
     });
+    $$('.pick-photo').forEach((f) => {
+      const go2 = () => { if (document.body.classList.contains('editing') && !f.classList.contains('pick-photo')) return; pickFor = f; picker.value = ''; picker.click(); };
+      f.addEventListener('click', (e) => { if (f.classList.contains('pick-photo')) { e.stopPropagation(); go2(); } });
+      f.addEventListener('keydown', (e) => { if (f.classList.contains('pick-photo') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go2(); } });
+    });
+    $$('[data-ph]').forEach((f) => { if (!f.classList.contains('pick-photo') && f.querySelector(':scope > img')) addSwap(f); });
     $('.lightbox').addEventListener('click', (e) => { if (e.target.closest('.lb-l')) lbStep(-1); else if (e.target.closest('.lb-r')) lbStep(1); else $('.lightbox').classList.remove('open'); });
 
     /* 끌어서 나누기 */
@@ -1049,13 +1182,13 @@ body.editing .slide .hl{background-size:100% 34%}
         slides.forEach((sl) => texts(sl).forEach((el) => { if (onoff) { el.setAttribute('contenteditable', 'true'); el.setAttribute('spellcheck', 'false'); } else { el.removeAttribute('contenteditable'); el.removeAttribute('spellcheck'); } }));
       }
       stage.addEventListener('pointerdown', (e) => {
-        if (!on || e.target.closest('#edBox') || !e.target.closest('.slide')) return;
+        if (!on || e.target.closest('#edBox,.ph-swap,.pick-photo') || !e.target.closest('.slide')) return;
         e.stopPropagation();
         const b = blockOf(e.target); pick(b);
         if (!e.target.isContentEditable) e.preventDefault();
       }, true);
       ['click', 'pointerup', 'dblclick'].forEach((ev) => stage.addEventListener(ev, (e) => {
-        if (!on || e.target.closest('#edBox') || !e.target.closest('.slide')) return;
+        if (!on || e.target.closest('#edBox,.ph-swap,.pick-photo') || !e.target.closest('.slide')) return;
         e.stopPropagation(); if (!e.target.isContentEditable) e.preventDefault();
       }, true));
       stage.addEventListener('input', (e) => {
@@ -1083,6 +1216,7 @@ body.editing .slide .hl{background-size:100% 34%}
       window.addEventListener('resize', () => setTimeout(place, 60));
       window.__lexioEdit = (v) => {
         on = !!v; document.body.classList.toggle('editing', on); editable(on);
+        if (on) $$('.step').forEach((x) => x.classList.add('shown')); moreDot();
         if (!on) { pick(null); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
         else toast('글자를 눌러 고치고, 손잡이로 옮기거나 크기를 바꿔요');
         return on;
@@ -1116,12 +1250,57 @@ ${t.titleStyle === 'band' ? `.slide:not([data-type=cover]) .label{align-self:fle
 ${t.frame ? `#stage::before{content:"";position:absolute;inset:26px;border:5px solid ${fr};border-radius:44px;pointer-events:none;z-index:1}` : ''}
 ${t.sparkles ? `.slide::after{content:"";position:absolute;right:120px;top:120px;width:150px;height:110px;background:url("${spark}") no-repeat;pointer-events:none}
 .slide[data-type=quiz]::after,.slide[data-type=cases]::after,.slide[data-type=tool]::after{display:none}` : ''}
-.chara-img{width:100%;height:100%;object-fit:contain}`;
+.chara-img{width:100%;height:100%;object-fit:contain}
+${layoutCss(t, ink, acc)}`;
+  }
+  /* 1.9.0: 템플릿마다 배치·꾸밈이 달라요 — 가운데(center) / 카드(card) / 옆 띠(side), 점·동그라미·모서리 꾸밈 */
+  function layoutCss(t, ink, acc) {
+    const P = t.point, out = [];
+    if (t.layout === 'center') out.push(`
+.slide:not([data-type=cover])>.label{align-self:center;text-align:center;padding-bottom:10px;background:linear-gradient(${P},${P}) no-repeat 50% 100%/72px 6px}
+.slide:not([data-type=cover])>.title{text-align:center}
+.cover-text{align-items:center;text-align:center}.cover-text .big-btn{align-self:center}
+.num{border-radius:50%}
+.conclusion{text-align:center}
+.think .tcard{border-radius:999px;padding-left:28px}
+.slide[data-type=activity] .points,.slide[data-type=think] .think{max-width:1500px;margin:0 auto;width:100%}`);
+    if (t.layout === 'card') out.push(`
+.points li{background:${t.surface || '#FFFFFF'};border-radius:28px;padding:22px 28px;box-shadow:0 2px 0 ${tint(ink, 0.08)}}
+.points{gap:22px}
+.conclusion,.reveal-box,.tcard,.case{background:${t.surface || '#FFFFFF'};box-shadow:0 2px 0 ${tint(ink, 0.08)}}
+.tcard{border:0}
+.case{padding:20px;border-radius:32px}
+.slide:not([data-type=cover])>.label{align-self:flex-start;background:${t.surface || '#FFFFFF'};color:${P};padding:10px 30px;border-radius:999px}
+.num{border-radius:50%;background:${tint(P, 0.18)};color:${P}}
+.parts .part-box:nth-child(2n) .num,.steps li:nth-child(2n) .num{background:${tint(acc, 0.2)};color:${acc}}`);
+    if (t.layout === 'side') out.push(`
+.slide::before{content:"";position:absolute;left:0;top:0;bottom:0;width:24px;background:${P};pointer-events:none}
+.slide[data-type=cover]::before{width:48px}
+.slide:not([data-type=cover])>.label{display:flex;align-items:center;gap:16px}
+.slide:not([data-type=cover])>.label::before{content:"";width:48px;height:6px;border-radius:3px;background:${P}}
+.num{border-radius:8px}
+.big-btn,.think-go{border-radius:10px}
+.conclusion{background:none;border-left:12px solid ${P};border-radius:0 ${t.radius || 24}px ${t.radius || 24}px 0;padding-left:40px}
+.tcard{border-width:0 0 4px;border-radius:0;background:none;padding-left:0}`);
+    if (t.deco === 'dots') out.push(`
+.slide:not([data-type=cover])::after{content:"";position:absolute;left:40px;bottom:36px;width:196px;height:84px;background:radial-gradient(circle,${tint(P, 0.45)} 5px,transparent 6px) 0 0/28px 28px;pointer-events:none;z-index:-1}
+.slide{z-index:0}`);
+    if (t.deco === 'blob') out.push(`
+.slide::before{content:"";position:absolute;right:-120px;top:-140px;width:440px;height:440px;border-radius:50%;background:${tint(P, 0.16)};pointer-events:none;z-index:-1}
+.slide::after{content:"";position:absolute;left:-90px;bottom:-110px;width:300px;height:300px;border-radius:50%;background:${tint(acc, 0.16)};pointer-events:none;z-index:-1}
+.slide.in::before,.slide.in::after{animation:float 9s ease-in-out infinite}
+@keyframes float{50%{transform:translate(18px,14px)}}
+.slide{z-index:0}`);
+    if (t.deco === 'corner') out.push(`
+.slide:not([data-type=cover])::after{content:"";position:absolute;right:52px;bottom:40px;width:84px;height:84px;border-right:10px solid ${P};border-bottom:10px solid ${P};border-radius:0 0 20px 0;pointer-events:none;z-index:-1}
+.slide{z-index:0}`);
+    return out.join('\n');
   }
 
   function renderSlides(L) {
     THEME = cleanTheme(L.meta.theme);
     CUR_CONE = coneLesson(L);
+    L = Object.assign({}, L, { slides: L.slides.map((x, i) => Object.assign({}, x, { _k: i })) }); // 1.9.0: 사진 넣기가 원래 몇째 장인지 알게
     // 1.5.12: 돌려 보기(원뿔 전용) 장은 원뿔 차시가 아니면 빼요
     if (!CUR_CONE) L = Object.assign({}, L, { slides: L.slides.filter((x) => x.type !== 'parts3d' && x.type !== 'revolve') });
     const point = (THEME && THEME.point) || L.meta.point || '#3182F6';

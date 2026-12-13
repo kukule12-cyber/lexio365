@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>layout check</title>
+<style>.full .x{position:absolute;z-index:9;right:calc(12px * var(--k,1));top:calc(12px * var(--k,1));width:calc(48px * var(--k,1));height:calc(48px * var(--k,1));border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:calc(28px * var(--k,1))}body{font:14px sans-serif;margin:8px}#out{white-space:pre-wrap;font:13px monospace}#box{position:relative;overflow:hidden;border:1px solid #ccc}#box iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style></head>
+<body><pre id="errs" style="position:fixed;left:70px;top:0;margin:0;font:12px monospace;color:#c00;z-index:9;background:#fff8"></pre>
+<div><button id="run">run all</button> <span id="st"></span></div>
+<div id="box"></div>
+<pre id="out"></pre>
+<script>(function(){var v=Date.now();["decks.js","../sample-lesson.js","../geo-data.js","../tools-more.js","../tools-plus.js","../tools.js","../render.js"].forEach(function(f){document.write('<script src="'+f+'?v='+v+'"><\/script>')})})()</script>
+<script>
+const TL = window.LexioTools, clone = (o) => JSON.parse(JSON.stringify(o));
+const SIZES = { board: [1920, 1080], pc: [1440, 900], tablet: [1024, 768], phone: [390, 844], tabp: [768, 1024], wide: [2520, 1080] };
+const qs = new URLSearchParams(location.search);
+/* 1.5.12: 사진(긴 출처 포함)을 이 화면에서 만들어 넣어요 */
+function fakePhoto(c1, c2) {
+  const cv = document.createElement('canvas'); cv.width = 900; cv.height = 600; const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 900, 600); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fillRect(0, 0, 900, 600);
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(600, 260, 150, 0, 7); g.fill();
+  return cv.toDataURL('image/jpeg', 0.7);
+}
+/* 1.5.12: 선생님 사진 속 도덕 수업과 같은 모양, 더 긴 글로 (모든 장 종류) */
+function moralDeck() {
+  const P = (c1, c2, credit) => ({ src: fakePhoto(c1, c2), credit });
+  return [
+    { type: 'cover', label: '6학년 도덕 · 6. 인공지능 시대의 도덕 · 3차시', title: '도덕적으로 행동하는 인공지능 로봇을 어떻게 만들 수 있을까요?', hl: '어떻게', sub: '인공지능 로봇이 지켜야 할 도덕 원칙을 함께 생각해 봐요', photo: P('#9fb4c7', '#3d5a73', '사진: Gabriele Malaspina / Unsplash') },
+    { type: 'hook', label: '생각 열기 · 우리 생활 속 인공지능', title: '인공지능 로봇이 사람을 도울 때 무엇을 먼저 생각해야 할까요?', hl: '무엇을', body: '요양원에서 할머니를 돕는 돌봄 로봇이 약 먹을 시간을 알려 주고, 넘어지면 가족에게 바로 연락해요. 그런데 할머니가 혼자 있고 싶다고 말하면 로봇은 어떻게 해야 할까요?', reveal: { button: '생각할 거리 보기', text: '사람의 안전과 사람의 뜻을 함께 존중하려면 로봇에게 어떤 규칙을 알려 주어야 할지 떠올려 봐요. 두 가지가 부딪칠 때 무엇을 먼저 할지도 정해야 해요.' }, photo: P('#c9d9c3', '#5b7d4f', '사진: Possessed Photography / Unsplash') },
+    { type: 'tool', tool: 'vote', label: '함께 해 보기 · 투표', title: '자율주행차는 무엇을 가장 먼저 지켜야 할까요?', hl: '무엇을', question: '피할 수 없는 사고 상황에서 자율주행차가 최우선으로 삼아야 할 가치는 무엇일까요?', options: ['탑승자의 안전을 가장 먼저 지키기', '길을 건너는 보행자의 생명 지키기', '교통 법규를 끝까지 지키기', '피해를 최소화하는 우회로 선택', '사람에게 운전을 바로 넘기기'], hide: true },
+    { type: 'concept', label: '개념 정리', title: '인공지능 로봇에게 필요한 도덕 원칙은 무엇일까요?', hl: '도덕 원칙', points: ['사람의 생명과 안전을 가장 먼저 지켜야 해요.', '사람의 뜻과 사생활을 존중하고 함부로 정보를 모으지 않아야 해요.', '잘못된 결정을 했을 때 누가 책임지는지 분명해야 해요.'], conclusion: '로봇을 만드는 사람과 쓰는 사람 모두가 도덕적인 책임을 함께 져요.' },
+    { type: 'quiz', label: '얼마나 알고 있을까요?', questions: [
+      { kind: 'ox', q: '인공지능 로봇은 사람의 허락 없이 사람의 얼굴 사진을 모아도 괜찮을까요?', a: false, explain: '얼굴 사진은 소중한 개인 정보라서 허락 없이 모으면 사생활을 해칠 수 있어요.' },
+      { kind: 'mc', q: '돌봄 로봇이 할머니를 도울 때 가장 먼저 지켜야 할 것은 무엇일까요?', options: ['할머니의 생명과 안전을 지키기', '정해진 일을 빨리 끝내기', '로봇의 배터리를 아끼기', '가족에게 모든 대화를 알리기'], a: 0, explain: '로봇은 무엇보다 사람의 생명과 안전을 먼저 지켜야 해요. 그다음 사람의 뜻을 존중해요.' }] },
+    { type: 'sort', label: '직접 해 보기 · 끌어서 나누기', title: '인공지능 로봇의 행동을 어떻게 나눌 수 있을까요?', hl: '어떻게', bins: ['바람직한 행동', '개선해야 할 행동'], items: [
+      { text: '위험한 상황에서 사람에게 먼저 알려 줘요', bin: 0 }, { text: '사용자의 개인 정보를 허락 없이 다른 회사에 보내요', bin: 1 },
+      { text: '모르는 일은 모른다고 솔직하게 말해요', bin: 0 }, { text: '특정 친구의 말만 듣고 다른 친구는 무시해요', bin: 1 },
+      { text: '어린이와 어르신이 쓰기 쉽게 천천히 안내해요', bin: 0 }, { text: '잘못을 숨기려고 기록을 지워요', bin: 1 }], hint: '카드를 끌어 알맞은 칸에 넣어 보세요. 칸을 눌러도 돼요.' },
+    { type: 'activity', label: '함께 해 보기 · 7분', title: '우리 모둠의 인공지능 로봇 약속을 어떻게 정할까요?', hl: '어떻게', tasks: ['모둠 친구들과 함께 우리 반에 필요한 인공지능 로봇을 하나 떠올려요.', '그 로봇이 꼭 지켜야 할 도덕 원칙 세 가지를 까닭과 함께 정해요.', '정한 약속을 활동지에 적고, 다른 모둠과 서로 비교해 봐요.'], minutes: 7 },
+    { type: 'cases', label: '생활 속 사례', title: '우리 주변의 인공지능은 어떤 약속을 지키고 있을까요?', hl: '어떤 약속', body: '사진을 누르면 크게 볼 수 있어요.', photos: [
+      { caption: '도서관 안내 로봇', q: '안내 로봇은 어떤 점을 조심해야 할까요?', answer: '책을 빌린 사람의 정보를 함부로 보여 주지 않아야 해요.', photo: P('#e3d3b8', '#8a6a3c', '사진: Andy Kelly / Unsplash') },
+      { caption: '식당 서빙 로봇', q: '사람이 많은 곳에서 로봇은 무엇을 먼저 지켜야 할까요?', answer: '사람과 부딪치지 않도록 천천히 움직이고 길을 양보해요.', photo: P('#d8c3d9', '#6b4a6e', '사진: Lenin Estrada / Unsplash') },
+      { caption: '자율주행 버스', q: '자율주행 버스가 지켜야 할 약속은 무엇일까요?', answer: '승객과 보행자의 안전을 먼저 생각하고 교통 법규를 지켜요.', photo: P('#bcd6e6', '#2f5f80', '사진: Nathan Dumlao / Unsplash') }] },
+  ];
+}
+const THEMES = {
+  earth: { bg: '#EFEFEF', surface: '#FFFFFF', ink: '#214832', band: '#214832', bandText: '#FFFFFF', point: '#35A967', accent: '#FD8E6A', frame: true, frameColor: '#214832', sparkles: true, titleStyle: 'band', radius: 36 },
+  blue: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#3182F6', accent: '#3182F6', frame: false, sparkles: false, titleStyle: 'plain', radius: 32, font: 'dohyeon', layout: 'center', deco: 'dots' },
+  green: { bg: '#FFFFFF', surface: '#EEF8F2', ink: '#1F2D26', point: '#03B26C', accent: '#F59E0B', frame: false, sparkles: false, titleStyle: 'plain', radius: 40, font: 'jua', layout: 'card', deco: 'blob' },
+  orange: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#FF6B00', accent: '#191F28', frame: false, sparkles: false, titleStyle: 'plain', radius: 16, font: 'blackhan', layout: 'side', deco: 'corner' } };
+function lesson() {
+  if (qs.get('deck') === 'v19') { const D = window.__DECKS, L = clone(D[qs.get('subj') || 'sci']); const t = qs.get('tpl'); L.meta.theme = t && THEMES[t] ? THEMES[t] : null; L.meta.tryOnly = true;
+    if (!qs.get('subj')) { L.slides = L.slides.concat(['math','soc','moral','music'].reduce((a, k) => a.concat(D[k].slides.filter((s) => s.type !== 'cover')), [])); }
+    return L; }
+  const L = clone(window.LEXIO_SAMPLE); L.meta.theme = null; L.meta.tryOnly = true;
+  if (qs.get('deck') === 'moral') { L.meta.subject = '도덕'; L.meta.unit = '6. 인공지능 시대의 도덕'; L.meta.lessonTitle = '도덕적인 인공지능 로봇'; L.slides = (window._moral = window._moral || moralDeck()); return L; }
+  const extra = [ // 사회 수업 모양 (원뿔이 안 나오는지)
+    { type: 'cover', label: '6학년 사회 · 1. 세계의 여러 나라', title: '세계 여러 나라는 어떻게 다를까요?', hl: '어떻게', sub: '1차시' },
+    { type: 'hook', label: '생각 열기', title: '이 나라는 어디일까요?', hl: '어디', body: '사진을 보고 떠오르는 나라를 말해 봐요.', reveal: { button: '생각할 거리', text: '기후와 옷차림을 살펴봐요.' } },
+    { type: 'sort', label: '끌어서 나누기', title: '어느 대륙에 있을까요?', hl: '어느', bins: ['아시아', '유럽'], items: [{ text: '대한민국', bin: 0 }, { text: '프랑스', bin: 1 }, { text: '베트남', bin: 0 }, { text: '독일', bin: 1 }, { text: '사우디아라비아', bin: 0 }, { text: '영국', bin: 1 }], hint: '나라 카드를 알맞은 대륙으로 옮겨 봐요.' },
+    { type: 'concept', label: '개념 정리', title: '세계 지도에서 무엇을 알 수 있을까요?', hl: '세계 지도', points: ['대륙과 대양의 위치를 알 수 있어요.', '나라의 위치와 크기를 비교할 수 있어요.', '위도와 경도로 위치를 나타낼 수 있어요.'], conclusion: '세계 지도로 여러 나라의 위치를 알 수 있어요.' },
+    { type: 'cases', label: '생활 속 사례', title: '우리 주변의 세계 문화는 무엇일까요?', hl: '무엇', photos: [{ caption: '쌀국수 가게', q: '어느 나라 음식일까요?', answer: '베트남' }, { caption: '케밥', q: '어느 나라 음식일까요?', answer: '튀르키예' }, { caption: '피자', q: '어느 나라 음식일까요?', answer: '이탈리아' }] },
+  ];
+  L.meta.subject = qs.get('subj') || '사회'; L.meta.unit = '1. 세계의 여러 나라'; L.meta.lessonTitle = '세계 지도 보기';
+  const tools = TL.CATALOG.map((x) => TL.demoSlide(x.tool, null));
+  L.slides = qs.get('only') === 'tools' ? tools : extra.concat(tools);
+  return L;
+}
+let frame, curSize;
+function mount(name) {
+  const [w, h] = SIZES[name]; curSize = name;
+  const box = document.getElementById('box'); box.innerHTML = '';
+  frame = document.createElement('iframe'); frame.width = w; frame.height = h; box.appendChild(frame);
+  const k = Math.min(1, (window.innerWidth - 20) / w); frame.style.transform = `scale(${k})`; box.style.width = w * k + 'px'; box.style.height = h * k + 'px'; box.style.setProperty('--k', k);
+  if (qs.get('framex') !== '0') { const fx = document.createElement('div'); fx.className = 'full'; fx.innerHTML = '<button class="x" aria-label="닫기">×</button>'; box.appendChild(fx); }
+  const d = frame.contentDocument; d.open(); d.write(LexioRender.renderSlides(lesson()).replace('<head>','<head><script>window.__errs=[];window.onerror=function(m,s,l,c){__errs.push(String(m)+" @"+l+":"+c)};window.addEventListener("unhandledrejection",function(e){__errs.push("rej "+e.reason)});<\/script>')); d.close();
+  const st = d.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}'; d.head.appendChild(st);
+  return new Promise((r) => setTimeout(r, 900));
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function show(i) { const d = frame.contentDocument; const b = d.querySelectorAll('.toc button')[i]; if (b) b.click(); }
+function vis(el, win) { const cs = win.getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false; const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; }
+function inter(a, b) { const x = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)), y = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)); return x * y; }
+function check(i) {
+  const d = frame.contentDocument, win = frame.contentWindow, sl = d.querySelectorAll('.slide')[i], stage = d.getElementById('stage');
+  if (!qs.get('hidden')) { sl.querySelectorAll('.step').forEach((x) => x.classList.add('shown')); sl.querySelectorAll('.reveal').forEach((x) => x.classList.add('open')); }
+  const S = +getComputedStyle(stage).getPropertyValue('--s') || 1, sr = stage.getBoundingClientRect(), out = [];
+  const name = (el) => (el.className && el.className.baseVal === undefined ? '.' + String(el.className).split(' ')[0] : el.tagName.toLowerCase()) + ' "' + (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 18) + '"';
+  const all = Array.from(sl.querySelectorAll('*')).filter((el) => !el.closest('svg') || el.tagName === 'svg');
+  // 1 화면 밖
+  all.forEach((el) => { if (!vis(el, win)) return; const r = el.getBoundingClientRect(); if (r.right > sr.right + 2 || r.bottom > sr.bottom + 2 || r.left < sr.left - 2 || r.top < sr.top - 2) { if (!el.parentElement || el.parentElement.closest('[style*="overflow"]') === null) out.push('화면 밖: ' + name(el)); } });
+  // 2 잘린 글(넘친 칸)
+  all.forEach((el) => { if (!vis(el, win) || el.tagName === 'svg') return; const cs = win.getComputedStyle(el); if (cs.overflow === 'visible' && cs.overflowY === 'visible') { if (el.scrollHeight > el.clientHeight + 4 && el.children.length === 0 && el.clientHeight > 0 && (el.textContent || '').trim()) out.push('글 넘침: ' + name(el)); return; } if (cs.overflowY === 'auto' || cs.overflowY === 'scroll') return; if (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) out.push('잘림: ' + name(el)); });
+  // 3 글끼리, 글과 그림 겹침
+  const texts = all.filter((el) => vis(el, win) && el.tagName !== 'svg' && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim()));
+  for (let a = 0; a < texts.length; a++) for (let b = a + 1; b < texts.length; b++) {
+    const A = texts[a], B = texts[b]; if (A.contains(B) || B.contains(A)) continue;
+    if (A.closest('.fc-card') && A.closest('.fc-card') === B.closest('.fc-card')) continue; // 뒤집기 카드 앞뒤 면
+    const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect(), I = inter(ra, rb);
+    if (I > 0.15 * Math.min(ra.width * ra.height, rb.width * rb.height)) out.push('글 겹침: ' + name(A) + ' ↔ ' + name(B));
+  }
+  const SH = ['circle', 'ellipse', 'path', 'polygon', 'rect', 'image', 'line', 'polyline', 'text', 'canvas', 'img'];
+  const shapes = Array.from(sl.querySelectorAll('svg *, canvas, img')).filter((el) => SH.includes(el.tagName.toLowerCase()));
+  texts.forEach((t) => {
+    if (t.closest('.big-timer,.tm') || t.tagName === 'FIGCAPTION' || t.closest('.hint') || t.closest('.sa2-slot,.mm-n,.li-n')) return; // 흐름선 위 칸, 생각 그물 연결선, 그림 위 번호표는 일부러 겹쳐요 // 시계 안 숫자, 사진 위 이름표는 일부러 겹쳐요
+    const rt = t.getBoundingClientRect(), at = rt.width * rt.height; let hit = null;
+    for (const g of shapes) {
+      if (t.contains(g) || !vis(g.closest('svg') || g, win)) continue;
+      const svg = g.closest('svg'); if (svg && t.contains(svg)) continue;
+      const rg = g.getBoundingClientRect(); if (rg.width < 2 && rg.height < 2) continue;
+      if (svg) { const rs = svg.getBoundingClientRect(); if (rg.width * rg.height > 0.85 * rs.width * rs.height) continue; } // 배경 판
+      if (g.tagName === 'CANVAS' || g.tagName === 'IMG') { /* 전체 */ }
+      const fill = g.getAttribute && g.getAttribute('fill'); if (fill === 'none' && !g.getAttribute('stroke')) continue;
+      if (inter(rt, rg) > 0.2 * at) { hit = g; break; }
+    }
+    if (hit && t.classList && t.classList.contains('wb-hint')) hit = null; /* 판서 안내: 빈 판 위에 일부러 띄움 */
+    if (hit) out.push('글이 그림과 겹침: ' + name(t) + ' ↔ ' + (hit.tagName || '') + (hit.closest('svg') ? ' in svg.' + (hit.closest('svg').getAttribute('class') || '') : ''));
+  });
+  // 4 쪽 번호가 앱 닫기(X) 버튼 밑에 깔리는지 (1.5.12)
+  const x = document.querySelector('.full .x'), pn = d.getElementById('pageNo');
+  if (x && pn && pn.textContent) { const fr = frame.getBoundingClientRect(), q = fr.width / win.innerWidth, xr = x.getBoundingClientRect(), pr = pn.getBoundingClientRect();
+    const P = { left: fr.left + pr.left * q, right: fr.left + pr.right * q, top: fr.top + pr.top * q, bottom: fr.top + pr.bottom * q };
+    if (inter(P, xr) > 0) out.push('쪽 번호가 닫기 버튼과 겹침'); }
+  // 5 원뿔 차시가 아닌데 원뿔 글이 보이는지 (1.5.12)
+  if (qs.get('deck') === 'moral') {
+    if (/원뿔|꼭짓점|밑면/.test(sl.textContent)) out.push('다른 수업에 원뿔 글');
+    if (sl.dataset.type === 'sort' && curSize === 'board') { // 틀린 칸에 넣어 보고 안내 글 확인
+      const it = sl.querySelector('.sort-item:not(.done)'); const wrong = it && sl.querySelector('.bin[data-bin="' + (1 - +it.dataset.bin) + '"]');
+      if (it && wrong) { it.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 5, clientY: 5 })); it.dispatchEvent(new win.PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 5, clientY: 5 })); wrong.click();
+        const t = sl.querySelector('.state').textContent; if (/원뿔|꼭짓점|밑면|도형/.test(t)) out.push('분류 안내 글에 원뿔: ' + t); else out.push('(확인) 틀렸을 때 안내: ' + t); }
+    }
+  }
+  return [...new Set(out)];
+}
+async function runAll() {
+  const sizes = (qs.get('sizes') || 'board,pc,tablet,tabp,phone,wide').split(','), res = {}; let line = '';
+  for (const sz of sizes) {
+    await mount(sz); const d = frame.contentDocument, n = d.querySelectorAll('.slide').length, L = lesson();
+    for (let i = 0; i < n; i++) {
+      document.getElementById('st').textContent = sz + ' ' + (i + 1) + '/' + n;
+      show(i); await wait(qs.get('slow') ? 600 : 250);
+      const s = L.slides[i], key = (s.type === 'tool' ? s.tool : s.type);
+      check(i).forEach((p) => { (res[key] = res[key] || {})[p] = (res[key][p] || []).concat(sz); });
+    }
+  }
+  Object.keys(res).forEach((k) => { line += k + '\n'; Object.keys(res[k]).forEach((p) => { line += '   ' + p + '  [' + res[k][p].join(',') + ']\n'; }); });
+  document.getElementById('out').textContent = 'DONE ' + Object.keys(res).length + ' slides with issues\n' + line;
+  document.getElementById('st').textContent = 'done';
+}
+document.getElementById('run').onclick = runAll;
+if (qs.get('view')) { (async () => { await mount(qs.get('size') || 'board'); const L = lesson(); const i = L.slides.findIndex((s) => (s.type === 'tool' ? s.tool : s.type) === qs.get('view')); show(i); })(); }
+else if (qs.get('auto')) runAll();
+</script><script>setInterval(function(){try{var e=frame&&frame.contentWindow.__errs;document.getElementById('errs').textContent=(e&&e.length?('ERR '+e.length+': '+e.slice(-4).join(' | ')):'')}catch(x){}},700)</script></body></html>

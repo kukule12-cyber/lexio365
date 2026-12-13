@@ -1,5 +1,5 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.8.0
+ * 버전: 1.9.0
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
@@ -26,7 +26,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.8.0';
+const APP_VERSION = '1.9.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -779,13 +779,13 @@ function request() {
 const BUILTIN_TPL = [
   { id: 'earth', name: '지구 지킴이', thumb: 'templates/earth-cover.jpg', builtin: true,
     theme: { bg: '#EFEFEF', surface: '#FFFFFF', ink: '#214832', band: '#214832', bandText: '#FFFFFF', point: '#35A967', accent: '#FD8E6A', frame: true, frameColor: '#214832', sparkles: true, titleStyle: 'band', radius: 36 } },
-  /* 1.6.0: 흰 바탕의 심플한 기본 템플릿 3가지 (앱이 직접 만든 것이라 글씨체까지 그대로 들어가요) */
-  { id: 'clean-blue', name: '깔끔한 파랑', thumb: 'templates/clean-blue.svg', builtin: true,
-    theme: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#3182F6', accent: '#3182F6', frame: false, sparkles: false, titleStyle: 'plain', radius: 32, font: 'dohyeon' } },
-  { id: 'soft-green', name: '연두 띠', thumb: 'templates/soft-green.svg', builtin: true,
-    theme: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#1F2D26', band: '#03B26C', bandText: '#FFFFFF', point: '#03B26C', accent: '#03B26C', frame: false, sparkles: false, titleStyle: 'band', radius: 40, font: 'jua' } },
-  { id: 'line-orange', name: '주황 테두리', thumb: 'templates/line-orange.svg', builtin: true,
-    theme: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#FF6B00', accent: '#FF6B00', frame: true, frameColor: '#FFC9A3', sparkles: false, titleStyle: 'plain', radius: 24, font: 'blackhan' } },
+  /* 1.9.0: 기본 템플릿 3가지는 색만이 아니라 배치·꾸밈·글씨체가 서로 달라요 (흰 바탕은 그대로) */
+  { id: 'clean-blue', name: '가운데 파랑', thumb: 'templates/clean-blue.svg', builtin: true,
+    theme: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#3182F6', accent: '#3182F6', frame: false, sparkles: false, titleStyle: 'plain', radius: 32, font: 'dohyeon', layout: 'center', deco: 'dots' } },
+  { id: 'soft-green', name: '카드 초록', thumb: 'templates/soft-green.svg', builtin: true,
+    theme: { bg: '#FFFFFF', surface: '#EEF8F2', ink: '#1F2D26', point: '#03B26C', accent: '#F59E0B', frame: false, sparkles: false, titleStyle: 'plain', radius: 40, font: 'jua', layout: 'card', deco: 'blob' } },
+  { id: 'line-orange', name: '옆 띠 주황', thumb: 'templates/line-orange.svg', builtin: true,
+    theme: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#FF6B00', accent: '#191F28', frame: false, sparkles: false, titleStyle: 'plain', radius: 16, font: 'blackhan', layout: 'side', deco: 'corner' } },
 ];
 let userTpls = store.get('lexio-templates', []), tplChars = store.get('lexio-tpl-chars', {}), tplLoaded = false;
 let pickTpl = store.get('lexio-tpl-pick', 'earth');
@@ -1149,7 +1149,7 @@ $('#toPlan').addEventListener('click', () => makePlan());
 $('#rePlan').addEventListener('click', () => makePlan($('#planFix').value.trim() || '다시 짜 주세요'));
 
 const STEP_COLOR = { 도입: '#3CC79D', 전개: '#0E8A6B', 정리: '#0B5F4B' };
-const TYPE_NAME = { cover: '표지', hook: '생각 열기', sort: '끌어서 나누기', parts3d: '돌려 보기', concept: '개념 정리', revolve: '돌려 만들기', quiz: '퀴즈', activity: '활동', cases: '생활 속 사례' };
+const TYPE_NAME = { cover: '표지', hook: '생각 열기', sort: '끌어서 나누기', parts3d: '돌려 보기', concept: '개념 정리', revolve: '돌려 만들기', quiz: '퀴즈', activity: '활동', cases: '생활 속 사례', think: '생각해 볼까요' };
 function renderPlan() {
   const L = planDraft, m = L.meta, p = L.plan, b = bookById(reqBook);
   $('#manualNote').hidden = !m.manual;
@@ -1332,48 +1332,92 @@ $('#reBuild').addEventListener('click', () => {
 function askTitle(t, unitName) {
   t = String(t || '').replace(/[.?!\s]+$/, '').replace(/^\d+(~\d+)?차시$/, '');
   if (!t || /단원 도입/.test(t)) return `${unitName}에서는 무엇을 배울까요?`;
+  t = t.replace(/(까요)\s*[⑴-⒇(（].*$/, '$1').replace(/\s*\[[^\]]*\]$/, '').trim(); // 1.9.0: 'ㅇㅇ할까요 ⑵ …', '[리코더 2중주]' 꼬리는 빼요
+  if (/[은는]$/.test(t)) return t + ' 무엇일까요?';
+  if (/하기$/.test(t)) return t.replace(/하기$/, '해 볼까요?');
   if (/까요$/.test(t)) return t + '?';
   if (/해요$/.test(t)) return t.replace(/해요$/, '해 볼까요?');
   if (/요$/.test(t)) return t + '?';
   return `${t}, 함께 알아볼까요?`;
 }
+/* 1.9.0: 지도서에서 뽑아 둔 발문(q, [발문, 답])·활동(s)·흐름(f) — app/lesson-extra.js (국어 제외) */
+function extraOf(u, g, r) {
+  const E = window.LESSON_EXTRA || {}, id = g && (g.book || g.id);
+  const X = E[id] || (E[id + '-1'] || E[id + '-2'] ? Object.assign({}, E[id + '-1'], E[id + '-2']) : null); // 도덕은 지도서가 1·2권
+  if (!X || !u) return {};
+  const k = normName(u.name), key = Object.keys(X).find((x) => normName(x) === k);
+  if (!key) return {};
+  const U = X[key], no = +r.lessonNo;
+  if (U[r.lessonRange]) return U[r.lessonRange];
+  if (U[String(no)]) return U[String(no)];
+  const hit = Object.keys(U).find((x) => { const a = x.split('~').map(Number); return a.length === 2 && no >= a[0] && no <= a[1]; });
+  return hit ? U[hit] : {};
+}
+const qmark = (t) => { t = String(t || '').trim().replace(/[.。]$/, ''); return /[?？]$/.test(t) ? t : t + '?'; };
+const softEnd = (t) => String(t || '').trim().replace(/봅시다\.?$/, '봐요.').replace(/합시다\.?$/, '해요.');
+/* 지도서 말투(…한다, …하기)를 학생에게 하는 말(…해요)로 */
+const kidSay = (x) => { x = String(x || '').trim().replace(/\.$/, '');
+  const y = x.replace(/ 수 있다$/, ' 수 있어요').replace(/이해한다$/, '이해해요').replace(/안다$/, '알아요').replace(/가진다$/, '가져요').replace(/진다$/, '져요')
+    .replace(/한다$/, '해요').replace(/알아보기$/, '알아봐요').replace(/보기$/, '봐요').replace(/하기$/, '해요').replace(/만들기$/, '만들어요').replace(/그리기$/, '그려요')
+    .replace(/쓰기$/, '써요').replace(/부르기$/, '불러요').replace(/듣기$/, '들어요').replace(/읽기$/, '읽어요').replace(/찾기$/, '찾아요').replace(/나누기$/, '나눠요');
+  return y === x ? '' : y + '.'; };
 function manualLesson() {
   const r = request(), g = curGuide(), u = curUnit(g), b = bookById(r.book);
-  /* 1.6.1: 지도서에서 뽑아 둔 학습 목표·주요 활동이 있으면 뼈대에 넣어요(없으면 예전처럼 빈 칸 글) */
+  /* 1.6.1: 지도서에서 뽑아 둔 학습 목표·주요 활동, 1.9.0: 발문·활동·흐름까지 넣어요(없으면 예전처럼 빈 칸 글) */
   const li = lessonItems(u, g).find((x) => x.n === r.lessonNo) || {};
   const goals = (li.goals || []).map((x) => x.replace(/\.$/, '')), acts = li.acts || [];
-  const selfOf = (x) => { const y = x.replace(/ 수 있다$/, ' 수 있어요').replace(/이해한다$/, '이해해요').replace(/안다$/, '알아요').replace(/가진다$/, '가져요');
-    return y === x ? '' : y + '.'; };
-  const selfs = goals.map(selfOf).filter(Boolean).slice(0, 3);
+  const ex = extraOf(u, g, r);
+  const qs = (ex.q || []).map((x) => (Array.isArray(x) ? { q: qmark(x[0]), a: String(x[1] || '') } : { q: qmark(x), a: '' })).filter((x) => x.q.length > 3);
+  const doSteps = (ex.s || []).map(softEnd), flow = ex.f || [];
+  const selfs = goals.map(kidSay).filter(Boolean).slice(0, 3);
   const unitName = String(u.name || '').replace(/^\d+\.\s*/, '');
   const q = askTitle(r.lessonTitle, unitName);
   const meta = { grade: 6, semester: (b && b.sem) || sem, subject: r.subject, unit: r.unit, lessonNo: r.lessonNo, lessonRange: r.lessonRange,
     lessonTitle: r.lessonTitle, standard: '', pages: '', goal: goals.map((x) => x + '.').join(' '), minutes: r.minutes, classSize: r.classSize,
     point: SUBJECT_COLOR[r.subject] || '#0E8A6B', manual: true };
   const picks = TL.recommend(meta).filter((id) => TL.PROC.indexOf(id) < 0).slice(0, 2);
-  const photo = (s) => ({ search: (unitName + ' ' + String(r.lessonTitle || '').replace(/\d+차시/, '')).trim().slice(0, 60), ai: '' });
+  const photo = () => ({ search: (unitName + ' ' + String(r.lessonTitle || '').replace(/\d+차시/, '')).trim().slice(0, 60), ai: '' });
+  // 여는 질문: 답이 없는 첫 발문(지도서), 나머지는 '생각해 볼까요' 장으로
+  const openI = qs.findIndex((x) => !x.a && x.q.length <= 46);
+  const openQ = openI >= 0 ? qs[openI].q : '오늘은 무엇을 알아볼까요?';
+  const rest = qs.filter((x, i) => i !== openI).slice(0, 6);
+  const hlOf = (t) => (t.match(/(무엇|어떻게|왜|어떤|어디|누구|얼마나|언제)/) || [])[1] || pickHl(t);
+  // 할 일: 교과서 활동 단계 → 시트의 주요 활동 → 지도서 흐름 순서로 3개까지
+  const tasks = [];
+  doSteps.concat(acts.map((x) => kidSay(x) || x), flow).forEach((x) => { x = String(x || '').trim(); if (x.length < 9 && !/[요다]\.?$/.test(x)) return; // '모범 사례' 같은 짧은 이름은 할 일이 아니에요
+    if (x && tasks.length < 3 && !tasks.some((y) => y.replace(/\W/g, '').slice(0, 12) === x.replace(/\W/g, '').slice(0, 12))) tasks.push(x); });
+  const think = [];
+  for (let i = 0; i < rest.length; i += 3) think.push({ type: 'think', label: think.length ? '더 생각해 보기' : '생각해 보기', title: think.length ? '더 생각해 볼까요?' : '함께 생각해 볼까요?', hl: '생각', cards: rest.slice(i, i + 3), seconds: 30 });
   const slides = [
     { type: 'cover', label: `6학년 ${r.subject} · ${u.no}단원 ${unitName} · ${r.lessonRange}차시`, title: q, hl: pickHl(q), sub: '함께 알아봐요' },
-    { type: 'hook', label: '생각 열기', title: '오늘은 무엇을 알아볼까요?', hl: '무엇을', body: '사진을 보고 떠오르는 것을 이야기해 보세요.', photoQuery: photo(),
+    { type: 'hook', label: '생각 열기', title: openQ, hl: hlOf(openQ), body: openI >= 0 ? '사진을 보며 떠오르는 생각을 짝과 나눠 보세요.' : '사진을 보고 떠오르는 것을 이야기해 보세요.', photoQuery: photo(),
       reveal: { button: '학습 문제 볼까요', text: q } },
     goals.length
-      ? { type: 'concept', label: '학습 목표', title: '오늘은 무엇을 할 수 있게 될까요?', hl: '무엇을', key: '목표', points: goals.slice(0, 3), conclusion: '오늘 배운 것을 한 문장으로 정리해요.' }
-      : { type: 'concept', label: '개념 정리', title: '오늘 알게 된 것은 무엇일까요?', hl: '무엇', points: ['첫 번째로 알게 된 것', '두 번째로 알게 된 것', '세 번째로 알게 된 것'], conclusion: '오늘 배운 것을 한 문장으로 정리해요.' },
-    acts.length
-      ? { type: 'activity', label: '함께 해 보기 · 5분', title: '무엇을 해 볼까요?', hl: '무엇을', tasks: acts.slice(0, 3), minutes: 5 }
+      ? { type: 'concept', label: '학습 목표', title: '오늘은 무엇을 할 수 있게 될까요?', hl: '무엇을', key: '목표', points: goals.slice(0, 3).map((x) => kidSay(x) || x + '.'), conclusion: '' }
+      : null,
+    ...think,
+    tasks.length
+      ? { type: 'activity', label: '함께 해 보기 · 5분', title: '무엇을 해 볼까요?', hl: '무엇을', tasks, minutes: 5 }
       : { type: 'activity', label: '함께 해 보기 · 5분', title: '친구와 무엇을 나눠 볼까요?', hl: '무엇을', tasks: ['짝과 오늘 배운 내용을 말해요.', '알게 된 것을 활동지에 적어요.', '모둠에서 한 명이 발표해요.'], minutes: 5 },
-  ];
+    selfs.length
+      ? { type: 'concept', label: '정리하기', title: '오늘 배운 것을 말할 수 있나요?', hl: '말할', key: '정리', points: selfs, conclusion: '짝에게 한 가지씩 설명해 봐요.' }
+      : { type: 'concept', label: '정리하기', title: '오늘 알게 된 것은 무엇일까요?', hl: '무엇', points: ['첫 번째로 알게 된 것', '두 번째로 알게 된 것', '세 번째로 알게 된 것'], conclusion: '오늘 배운 것을 한 문장으로 정리해요.' },
+  ].filter(Boolean);
   const n = slides.length + picks.length;
+  const mid = (flow.length ? flow : tasks.length ? tasks : acts).slice(0, 4).join(', ');
+  const lastQ = rest.length ? rest[rest.length - 1].q : '';
   return {
     id: 'draft', meta, slides,
-    plan: { flow: [{ step: '도입', min: 5, what: '생각 열기, 학습 문제 확인', slides: '1~2' }, { step: '전개', min: r.minutes - 15, what: acts.length ? acts.join(', ') : '도구로 직접 해 보기, 개념 정리', slides: `3~${n - 1}` }, { step: '정리', min: 10, what: '짝 활동, 발표', slides: String(n) }],
-      questions: [q], tools: picks.map((id) => TL.toolName(id)), materials: [], toolPicks: picks, toolRec: picks.slice(), manual: true },
+    plan: { flow: [{ step: '도입', min: 5, what: openI >= 0 ? `생각 열기(${openQ}), 학습 문제 확인` : '생각 열기, 학습 문제 확인', slides: '1~2' },
+      { step: '전개', min: r.minutes - 15, what: mid || '도구로 직접 해 보기, 생각 나누기', slides: `3~${n - 1}` }, { step: '정리', min: 10, what: '배운 것 말하기, 짝 활동, 발표', slides: String(n) }],
+      questions: [q].concat(qs.map((x) => x.q)).slice(0, 8), tools: picks.map((id) => TL.toolName(id)), materials: [], toolPicks: picks, toolRec: picks.slice(), manual: true },
     worksheet: { problem: q, acts: [
-      acts[0] ? { title: `활동 1. ${acts[0]}`, guide: '해 본 것과 알게 된 것을 써 보세요.', kind: 'lines', lines: 4 }
+      tasks[0] ? { title: `활동 1. ${tasks[0]}`, guide: '해 본 것과 알게 된 것을 써 보세요.', kind: 'lines', lines: 4 }
         : { title: '활동 1. 오늘 알게 된 것은 무엇인가요?', guide: '알게 된 것을 세 가지 써 보세요.', kind: 'lines', lines: 4 },
-      acts[1] ? { title: `활동 2. ${acts[1]}`, guide: '해 본 것과 알게 된 것을 써 보세요.', kind: 'lines', lines: 3 }
+      tasks[1] ? { title: `활동 2. ${tasks[1]}`, guide: '해 본 것과 알게 된 것을 써 보세요.', kind: 'lines', lines: 3 }
+        : rest[0] ? { title: `활동 2. ${rest[0].q}`, guide: '내 생각을 써 보세요.', kind: 'lines', lines: 3 }
         : { title: '활동 2. 친구의 생각은 어땠나요?', guide: '친구에게 들은 내용을 써 보세요.', kind: 'lines', lines: 3 },
-      { title: '생각 넓히기. 더 알고 싶은 것은 무엇인가요?', guide: '궁금한 점을 써 보세요.', kind: 'lines', lines: 2 }],
+      { title: lastQ && lastQ !== (rest[0] || {}).q ? `생각 넓히기. ${lastQ}` : '생각 넓히기. 더 알고 싶은 것은 무엇인가요?', guide: '내 생각을 써 보세요.', kind: 'lines', lines: 2 }],
       self: selfs.length ? selfs : ['오늘 배운 내용을 말할 수 있어요.', '친구와 생각을 나눌 수 있어요.'] },
   };
 }
@@ -1547,6 +1591,21 @@ async function openPhoto(search) {
 }
 
 /* 미리보기: 같은 페이지 안의 빈 iframe에 직접 써요(다른 사이트를 불러오지 않음) */
+/* 1.9.0: 슬라이드의 빈 사진 자리에 선생님이 고른 사진을 수업에 저장해요(k: 몇째 장, j: 사례 사진 몇째) */
+function hookPhoto(frame, L, save) {
+  try {
+    const w = frame && frame.contentWindow; if (!w || !L || (L.meta && L.meta.tryOnly)) return;
+    w.__lexioPhoto = (k, j, url) => {
+      const s = L.slides[k]; if (!s || !/^data:image\/jpeg;base64,/.test(url)) return false;
+      const ph = { src: url, credit: '' };
+      if (j == null) s.photo = ph;
+      else if (s.photos && s.photos[j]) s.photos[j].photo = ph;
+      else return false;
+      if (save) save(L);
+      return true;
+    };
+  } catch (e) {}
+}
 function writeFrame(frame, html) {
   const d = frame.contentDocument;
   if (!d) return;
@@ -1554,7 +1613,7 @@ function writeFrame(frame, html) {
 }
 function renderResult() {
   const L = current;
-  writeFrame($('#pvSlide'), LexioRender.renderSlides(L));
+  writeFrame($('#pvSlide'), LexioRender.renderSlides(L)); hookPhoto($('#pvSlide'), L, () => saveCurrentEdits());
   writeFrame($('#pvSheet'), LexioRender.renderWorksheet(L));
   tab('slide');
   renderChecks(LexioRender.review(L), null);
@@ -1610,6 +1669,7 @@ function openFull(kind, L, opt) {
   fullKind = kind; fullL = L; fullSave = opt.onSave || null; fullEditing = false;
   $('#full').classList.add('open');
   writeFrame($('#fullFrame'), kind === 'sheet' ? LexioRender.renderWorksheet(L) : LexioRender.renderSlides(L));
+  if (kind === 'slide' && fullSave) hookPhoto($('#fullFrame'), L, fullSave);
   const canEdit = kind === 'slide' && !!fullSave && !(L.meta && L.meta.tryOnly);
   $('#fullEdit').hidden = !canEdit; setFullEdit(false);
   if (canEdit) { hookFull(); if (opt.edit) setTimeout(() => setFullEdit(true), 60); }
@@ -1622,7 +1682,7 @@ function closeFull() {
   if (fullEditing) setFullEdit(false);
   $('#fullTool').hidden = true; closeModals();
   $('#full').classList.remove('open'); writeFrame($('#fullFrame'), ''); fullKind = null; fullL = null; fullSave = null;
-  if (wasEdit && L === current && $('#pvSlide')) { writeFrame($('#pvSlide'), LexioRender.renderSlides(current)); setTimeout(runLayoutCheck, 1200); }
+  if (wasEdit && L === current && $('#pvSlide')) { writeFrame($('#pvSlide'), LexioRender.renderSlides(current)); hookPhoto($('#pvSlide'), current, () => saveCurrentEdits()); setTimeout(runLayoutCheck, 1200); }
 }
 $('#fullX').addEventListener('click', closeFull);
 $('#fullEdit').addEventListener('click', () => setFullEdit(!fullEditing));
@@ -1630,7 +1690,7 @@ $('#fullReset').addEventListener('click', () => {
   const w = fullWin(); if (!w || !w.__lexioResetSlide || !fullL) return;
   w.__lexioResetSlide();
   writeFrame($('#fullFrame'), LexioRender.renderSlides(fullL)); // 마지막 본 장으로 다시 열려요
-  hookFull(); hookToolBtn(); toast('이 장을 처음 모습으로 되돌렸어요');
+  hookPhoto($('#fullFrame'), fullL, fullSave); hookFull(); hookToolBtn(); toast('이 장을 처음 모습으로 되돌렸어요');
 });
 /* 1.7.0: 도구 설정 — 크게 보기에서 지금 장에 있는 도구의 값을 바로 바꿔요 (45가지 도구 모두 같은 창).
    도구 설명(SPEC)과 지금 값으로 칸을 만들고, '바꾸기'를 누르면 그 장을 다시 그려요. */
@@ -1774,7 +1834,7 @@ $('#tsApply').addEventListener('click', () => {
   if (fullSave) fullSave(fullL);
   closeModals();
   writeFrame($('#fullFrame'), LexioRender.renderSlides(fullL)); // 마지막 본 장으로 다시 열려요
-  if (fullSave && !(fullL.meta && fullL.meta.tryOnly)) hookFull();
+  if (fullSave && !(fullL.meta && fullL.meta.tryOnly)) { hookPhoto($('#fullFrame'), fullL, fullSave); hookFull(); }
   hookToolBtn(); toast(fullSave ? '도구 값을 바꿔 저장했어요' : '도구 값을 바꿨어요');
 });
 

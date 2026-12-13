@@ -1,5 +1,5 @@
 /* 렉시오 365 · 수업 도구 더하기 (v1.4.0에서 늘린 36가지)
- * 버전 1.8.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
+ * 버전 1.9.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
  * tools.js가 이 파일의 부품(R·css·runtime·목록)을 가져다 함께 써요. runtime은 문자열로 슬라이드 안에 들어가므로 바깥 변수를 쓰지 않아요.
  * 세계지도 자료: geo-data.js (자연 지구 Natural Earth, 공공 저작물)
  */

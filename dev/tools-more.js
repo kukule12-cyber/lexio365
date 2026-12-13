@@ -337,7 +337,9 @@
           <div class="tw-foot"><p class="key oc-say" aria-live="polite">카드를 끌거나 두 카드를 차례로 눌러 자리를 바꿔요</p><div class="row"><button class="big-btn ghost oc-reset">섞기</button><button class="big-btn oc-check">확인하기</button></div></div></div>`;
     },
     debate_scale(s) {
-      let rs = arr(s.reasons).filter(Array.isArray).map((r, i) => ({ id: i, t: str(r[0], 40), side: r[1] === 'con' ? 'con' : 'pro' })).slice(0, 8);
+      // 1.9.3: '찬성'·'반대'로 와도 제자리를 찾아요. 어느 쪽인지 모르는 근거는 빼요
+      const sd = (v) => { const t = String(v == null ? '' : v).toLowerCase(); return /con|반대|against|no/.test(t) ? 'con' : /pro|찬성|for|yes/.test(t) ? 'pro' : ''; };
+      let rs = arr(s.reasons).filter(Array.isArray).map((r) => ({ t: str(r[0], 40), side: sd(r[1]) })).filter((r) => r.t && r.side).slice(0, 8).map((r, i) => Object.assign(r, { id: i }));
       return `<div class="ds" data-sides="${J(rs.map((r) => r.side))}"><p class="key ds-topic">${esc(str(s.topic || s.title || '어떻게 생각하나요?', 50))}</p>
           <div class="ds-row"><div class="ds-pan zone" tabindex="0" role="button" data-side="pro"><p class="ds-h">찬성</p><div class="ds-drop"></div></div>
             <svg class="ds-svg" viewBox="0 0 400 300"><path d="M200 60V270M140 280h120" stroke="#191F28" stroke-width="10" stroke-linecap="round"/><g class="ds-beam"><path d="M40 60H360" stroke="#191F28" stroke-width="12" stroke-linecap="round"/><circle cx="40" cy="60" r="16" fill="var(--point)"/><circle cx="360" cy="60" r="16" fill="#8B95A1"/></g><circle cx="200" cy="60" r="14" fill="#191F28"/></svg>
@@ -401,8 +403,10 @@
           <div class="tw-foot"><p class="sub py-src">${demo ? '모양을 비교하려고 만든 예시 자료예요' : s.source ? '자료: ' + esc(str(s.source, 60)) : ''}</p><p class="key py-read" aria-live="polite">줄을 누르면 값이 보여요</p></div></div>`;
     },
     venn(s) {
-      let cs = arr(s.cards).filter(Array.isArray).map((c, i) => ({ id: i, t: str(c[0], 20), k: ['a', 'b', 'both'].includes(c[1]) ? c[1] : 'both' })).slice(0, 8);
       const a = str(s.a || '가', 8), b = str(s.b || '나', 8);
+      // 1.9.3: 'a'·'b'·'both' 말고 이름(가·나)이나 '둘 다'로 와도 제자리를 찾아요. 모르는 카드는 빼요
+      const vk = (v) => { const t = String(v == null ? '' : v).replace(/\s/g, '').toLowerCase(); if (['a', 'b', 'both'].includes(t)) return t; if (/둘|both|공통|모두|겹|같은/.test(t)) return 'both'; if (t && t === a.replace(/\s/g, '').toLowerCase()) return 'a'; if (t && t === b.replace(/\s/g, '').toLowerCase()) return 'b'; if (t === '0' || t === 'left' || t === '왼쪽') return 'a'; if (t === '1' || t === 'right' || t === '오른쪽') return 'b'; return ''; };
+      let cs = arr(s.cards).filter(Array.isArray).map((c) => ({ t: str(c[0], 20), k: vk(c[1]) })).filter((c) => c.t && c.k).slice(0, 8).map((c, i) => Object.assign(c, { id: i }));
       return `<div class="vn" data-k="${J(cs.map((c) => c.k))}"><div class="vn-box"><svg class="vn-svg" viewBox="0 0 1200 440" aria-hidden="true"><circle cx="460" cy="220" r="210" class="vn-a"/><circle cx="740" cy="220" r="210" class="vn-b"/></svg>
           <p class="vn-h vn-ha">${esc(a)}</p><p class="vn-h vn-hb">${esc(b)}</p>
           <div class="vn-z zone" tabindex="0" role="button" data-z="a" aria-label="${esc(a)}만"></div><div class="vn-z zone" tabindex="0" role="button" data-z="both" aria-label="둘 다"></div><div class="vn-z zone" tabindex="0" role="button" data-z="b" aria-label="${esc(b)}만"></div></div>
@@ -440,7 +444,9 @@
           <div class="tw-foot"><p class="key li-say" aria-live="polite">이름표를 알맞은 자리에 붙여 볼까요?</p><div class="row"><button class="big-btn ghost li-reset">다시</button><button class="big-btn li-all">정답 보기</button></div></div></div>`;
     },
     cause_effect(s) {
-      let cs = arr(s.cards).filter(Array.isArray).map((c, i) => ({ id: i, t: str(c[0], 30), k: ['cause', 'effect', 'solution'].includes(c[1]) ? c[1] : 'cause' })).slice(0, 9);
+      // 1.9.3: '원인'·'결과'·'해결'처럼 우리말로 와도 제자리를 찾아요. 모르는 카드는 빼요
+      const ck = (v) => { const t = String(v == null ? '' : v).toLowerCase(); return /cause|원인|까닭|이유/.test(t) ? 'cause' : /effect|결과|영향|문제점/.test(t) ? 'effect' : /solution|해결|방안|대책|노력/.test(t) ? 'solution' : ''; };
+      let cs = arr(s.cards).filter(Array.isArray).map((c) => ({ t: str(c[0], 30), k: ck(c[1]) })).filter((c) => c.t && c.k).slice(0, 9).map((c, i) => Object.assign(c, { id: i }));
       const col = (k, h) => `<div class="ce-col zone" tabindex="0" role="button" data-k="${k}"><p class="ce-h">${h}</p><div class="ce-drop"></div></div>`;
       return `<div class="ce" data-k="${J(cs.map((c) => c.k))}"><p class="key ce-prob">${esc(str(s.problem || '', 30))}</p>
           <div class="ce-cols">${col('cause', '원인')}<span class="ce-arr" aria-hidden="true">→</span>${col('effect', '결과(영향)')}<span class="ce-arr" aria-hidden="true">→</span>${col('solution', '해결 방안')}</div>

@@ -5,7 +5,7 @@
 <div><button id="run">run all</button> <span id="st"></span></div>
 <div id="box"></div>
 <pre id="out"></pre>
-<script src="sample-lesson.js?v=chk16"></script><script src="geo-data.js?v=chk16"></script><script src="tools-more.js?v=chk16"></script><script src="tools-plus.js?v=chk16"></script><script src="tools.js?v=chk16"></script><script src="render.js?v=chk16"></script>
+<script src="sample-lesson.js?v=chk17"></script><script src="geo-data.js?v=chk17"></script><script src="tools-more.js?v=chk17"></script><script src="tools-plus.js?v=chk17"></script><script src="tools.js?v=chk17"></script><script src="render.js?v=chk17"></script>
 <script>
 const TL = window.LexioTools, clone = (o) => JSON.parse(JSON.stringify(o));
 const SIZES = { board: [1920, 1080], pc: [1440, 900], tablet: [1024, 768], phone: [390, 844], tabp: [768, 1024], wide: [2520, 1080] };
@@ -45,6 +45,8 @@ function lesson() {
   const extra = [ // 사회 수업 모양 (원뿔이 안 나오는지)
     { type: 'cover', label: '6학년 사회 · 1. 세계의 여러 나라', title: '세계 여러 나라는 어떻게 다를까요?', hl: '어떻게', sub: '1차시' },
     { type: 'hook', label: '생각 열기', title: '이 나라는 어디일까요?', hl: '어디', body: '사진을 보고 떠오르는 나라를 말해 봐요.', reveal: { button: '생각할 거리', text: '기후와 옷차림을 살펴봐요.' } },
+    { type: 'sort', label: '활동 3', title: '과소비와 자원 낭비, 저임금과 노사 갈등은 어떤 문제일까요?', hl: '어떤 문제', bins: ['과소비와 자원 낭비', '저임금과 노사 갈등'], items: [{ text: '음식을 많이 남겨 버려요', bin: '과소비와 자원 낭비' }, { text: '월급 문제로 근로자와 회사가 다퉈요', bin: '저임금과 노사 갈등' }, { text: '필요 없는 물건을 마구 사요', bin: '과소비와 자원 낭비' }, { text: '일한 만큼 월급을 받지 못해요', bin: '저임금과 노사 갈등' }, { text: '전기와 물을 아껴 쓰지 않아요', bin: '과소비와 자원 낭비' }, { text: '일하는 환경에 근로자가 불만이에요', bin: '저임금과 노사 갈등' }], hint: '카드를 알맞은 칸으로 옮겨 봐요.' },
+    { type: 'quiz', label: '확인 퀴즈', questions: [{ kind: 'mc', q: '자원 낭비에 해당하는 것은?', options: ['전기를 아껴 써요', '음식을 많이 남겨요', '물건을 아껴 써요', '재활용해요'], a: '음식을 많이 남겨요', explain: '남긴 음식은 자원 낭비예요.' }, { kind: 'ox', q: '일한 만큼 월급을 받지 못하는 것은 노사 갈등의 원인이 될 수 있다.', a: 'O', explain: '임금 문제는 갈등의 원인이 돼요.' }] },
     { type: 'sort', label: '끌어서 나누기', title: '어느 대륙에 있을까요?', hl: '어느', bins: ['아시아', '유럽'], items: [{ text: '대한민국', bin: 0 }, { text: '프랑스', bin: 1 }, { text: '베트남', bin: 0 }, { text: '독일', bin: 1 }, { text: '사우디아라비아', bin: 0 }, { text: '영국', bin: 1 }], hint: '나라 카드를 알맞은 대륙으로 옮겨 봐요.' },
     { type: 'concept', label: '개념 정리', title: '세계 지도에서 무엇을 알 수 있을까요?', hl: '세계 지도', points: ['대륙과 대양의 위치를 알 수 있어요.', '나라의 위치와 크기를 비교할 수 있어요.', '위도와 경도로 위치를 나타낼 수 있어요.'], conclusion: '세계 지도로 여러 나라의 위치를 알 수 있어요.' },
     { type: 'cases', label: '생활 속 사례', title: '우리 주변의 세계 문화는 무엇일까요?', hl: '무엇', photos: [{ caption: '쌀국수 가게', q: '어느 나라 음식일까요?', answer: '베트남' }, { caption: '케밥', q: '어느 나라 음식일까요?', answer: '튀르키예' }, { caption: '피자', q: '어느 나라 음식일까요?', answer: '이탈리아' }] },
@@ -116,6 +118,17 @@ function check(i) {
         const t = sl.querySelector('.state').textContent; if (/원뿔|꼭짓점|밑면|도형/.test(t)) out.push('분류 안내 글에 원뿔: ' + t); else out.push('(확인) 틀렸을 때 안내: ' + t); }
     }
   }
+  // 7 (1.9.3) 분류: 카드마다 제 칸이 있고, 틀린 칸에 넣으면 틀렸다고 하는지
+  if (sl.dataset.type === 'sort' && curSize === 'board' && qs.get('deck') !== 'moral') {
+    const nb = sl.querySelectorAll('.bin').length; sl.querySelectorAll('.sort-item').forEach((it) => { const b = +it.dataset.bin; if (!(b >= 0 && b < nb)) out.push('분류 카드 칸 없음: ' + it.textContent); });
+    const it = sl.querySelector('.sort-item:not(.done)'); const wrong = it && sl.querySelector('.bin[data-bin="' + (+it.dataset.bin ? 0 : 1) + '"]');
+    if (it && wrong) { it.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 5, clientY: 5 })); it.dispatchEvent(new win.PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 5, clientY: 5 })); wrong.click();
+      const stt = sl.querySelector('.state'); if (it.classList.contains('done') || !stt.classList.contains('bad')) out.push('틀린 칸을 맞다고 함: ' + it.textContent + ' → ' + stt.textContent);
+      const right = sl.querySelector('.bin[data-bin="' + it.dataset.bin + '"]'); it.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true, pointerId: 1, clientX: 5, clientY: 5 })); it.dispatchEvent(new win.PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: 5, clientY: 5 })); right.click();
+      if (!it.classList.contains('done') || !stt.classList.contains('good')) out.push('맞는 칸을 틀렸다고 함: ' + it.textContent); }
+    const sr = sl.getBoundingClientRect(); sl.querySelectorAll('.bin').forEach((b) => { const r = b.getBoundingClientRect(); if (r.right > sr.right + 1 || r.left < sr.left - 1) out.push('분류 칸이 화면 밖으로 나감'); });
+  }
+  if (sl.dataset.type === 'quiz' && curSize === 'board') sl.querySelectorAll('.q').forEach((q) => { if (q.dataset.a === '') out.push('퀴즈 정답을 모름: ' + q.querySelector('.qtext').textContent); });
   // 6 (1.9.2) 동그라미·네모 안 글자가 가운데에 있는지 — 실제 글자 모양(잉크) 기준으로 재요
   centreCheck(sl, win, S).forEach((p) => out.push(p));
   return [...new Set(out)];

@@ -241,6 +241,30 @@
     const px = n <= 8 ? 170 : n <= 14 ? 150 : n <= 20 ? 126 : n <= 26 ? 106 : n <= 34 ? 90 : 78;
     return Math.round(Math.min(190, px * k));
   }
+  /* 1.9.3: 분류 카드의 칸 찾기 — 0부터 번호, 1부터 번호, 칸 이름, A·B, 이름 일부 */
+  function sortBins(items, bins) {
+    const nm = (x) => String(x == null ? '' : x).toLowerCase().replace(/[\s·.,!?'"()\[\]{}:;~\-_/]/g, '');
+    const bn = (bins || []).map(nm), n = bn.length, raw = (items || []).map((it) => it && typeof it === 'object' ? (it.bin != null ? it.bin : it.box != null ? it.box : it.group != null ? it.group : it.answer) : null);
+    const nums = raw.map((v) => typeof v === 'number' ? v : /^\s*\d+\s*$/.test(String(v == null ? '' : v)) ? Number(v) : null);
+    const allNum = nums.every((v) => v != null), oneBased = allNum && nums.length && Math.min(...nums) >= 1 && Math.max(...nums) === n;
+    return raw.map((v, k) => {
+      if (nums[k] != null) { const x = oneBased ? nums[k] - 1 : nums[k]; return x >= 0 && x < n ? x : -1; }
+      const t = nm(v); if (!t) return -1;
+      let x = bn.indexOf(t); if (x >= 0) return x;
+      if (/^[a-z]$/.test(t) && t.charCodeAt(0) - 97 < n) return t.charCodeAt(0) - 97;
+      const hit = bn.map((b, j) => (b && (b.indexOf(t) >= 0 || t.indexOf(b) >= 0)) ? j : -1).filter((j) => j >= 0);
+      return hit.length === 1 ? hit[0] : -1;
+    });
+  }
+  /* 1.9.3: 퀴즈 정답 맞추기 — 객관식은 번호(0부터·1부터) 또는 보기 글, OX는 O·X·참·거짓 */
+  function quizAns(q) {
+    const v = q.a != null ? q.a : q.answer;
+    if (q.kind === 'ox') { if (v === true || /^(true|o|○|참|맞)/i.test(String(v))) return 'true'; if (v === false || /^(false|x|×|거짓|틀)/i.test(String(v))) return 'false'; return ''; }
+    const ops = (q.options || []).map((o) => String(o).trim()), n = ops.length;
+    if (typeof v === 'number' || /^\s*\d+\s*$/.test(String(v))) { const x = Number(v); return x >= 0 && x < n ? String(x) : ''; }
+    const c = '①②③④⑤'.indexOf(String(v).trim()); if (c >= 0 && c < n) return String(c);
+    const j = ops.indexOf(String(v == null ? '' : v).trim()); return j >= 0 ? String(j) : '';
+  }
   const SLIDE = {
     tool(s, L) {
       return `${s.title ? titleBlock(s) : ''}${TOOLS ? TOOLS.render(s, L) : ''}`;
@@ -283,14 +307,16 @@
         </div>`;
     },
     sort(s, L) {
-      const items = s.items.map((it, k) => SHAPE_NAME[it.shape] // 1.5.6: 그림 카드(도형)와 글 카드 모두 돼요
-        ? `<button class="sort-item" data-bin="${+it.bin || 0}" data-k="${k}" aria-label="${esc(SHAPE_NAME[it.shape])}">${shape(it.shape, L.meta.point)}</button>`
-        : `<button class="sort-item txt" data-bin="${+it.bin || 0}" data-k="${k}">${esc(it.text || it.name || '')}</button>`).join('');
+      // 1.9.3: 카드의 칸(bin)이 번호든 칸 이름이든 제 칸을 찾아요. 어느 칸인지 모르는 카드는 빼요(아무 칸이나 맞다고 하지 않아요)
+      const binIx = sortBins(s.items, s.bins);
+      const items = s.items.map((it, k) => [it, binIx[k], k]).filter((x) => x[1] >= 0).map(([it, b, k]) => SHAPE_NAME[it.shape] // 1.5.6: 그림 카드(도형)와 글 카드 모두 돼요
+        ? `<button class="sort-item" data-bin="${b}" data-k="${k}" aria-label="${esc(SHAPE_NAME[it.shape])}">${shape(it.shape, L.meta.point)}</button>`
+        : `<button class="sort-item txt" data-bin="${b}" data-k="${k}">${esc(it.text || it.name || '')}</button>`).join('');
       const bins = s.bins.map((b, k) => `<div class="bin" data-bin="${k}"><p class="bin-name">${esc(b)}</p><div class="bin-in"></div></div>`).join('');
       return `${titleBlock(s)}
         <div class="sort" data-nodrag${coneLesson(L) && s.items.every((it) => SHAPE_NAME[it.shape]) ? ' data-cone="1"' : ''}${s.done ? ` data-done="${esc(s.done)}"` : ''}${s.retry ? ` data-retry="${esc(s.retry)}"` : ''}>
           <div class="sort-tray rise" style="--i:2">${items}</div>
-          <div class="bins rise" style="--i:3">${bins}</div>
+          <div class="bins rise" style="--i:3;--nb:${s.bins.length}">${bins}</div>
           <p class="state sub" aria-live="polite">${esc(s.hint)}</p>
         </div>`;
     },
@@ -343,7 +369,7 @@
         const ans = q.kind === 'ox'
           ? `<div class="ox"><button class="ox-btn" data-v="true" aria-label="O">${ICON.o}</button><button class="ox-btn" data-v="false" aria-label="X">${ICON.x}</button></div>`
           : `<div class="mc">${q.options.map((o, j) => `<button class="mc-btn" data-v="${j}"><span class="n">${'①②③④'[j]}</span>${esc(o)}</button>`).join('')}</div>`;
-        return `<div class="q" data-k="${k}" data-kind="${q.kind}" data-a="${q.kind === 'ox' ? q.a : q.a}">
+        return `<div class="q" data-k="${k}" data-kind="${q.kind}" data-a="${quizAns(q)}">
           <p class="qtype">${q.kind === 'ox' ? 'OX' : '객관식'} · ${k + 1} / ${s.questions.length}</p>
           <h2 class="qtext">${esc(q.q)}</h2>${ans}
           <p class="explain" aria-live="polite" data-text="${esc(q.explain)}"></p></div>`;
@@ -479,8 +505,8 @@ body.editing .cover-pick{display:flex}
 .reveal.open .big-btn{display:none}
 .reveal.open .reveal-box{display:block;animation:up .5s ease-out both}
 /* 분류 */
-.sort{flex:1;min-height:0;display:flex;flex-direction:column;gap:20px}
-.sort-tray{flex:none;display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:center;align-content:center;min-height:120px}
+.sort{flex:1;min-height:0;min-width:0;width:100%;max-width:100%;display:flex;flex-direction:column;gap:20px}
+.sort-tray{flex:none;min-width:0;max-width:100%;display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:center;align-content:center;min-height:120px}
 .sort-item{width:190px;height:190px;border:3px solid var(--line);border-radius:32px;background:#fff;padding:12px;touch-action:none;display:flex;align-items:center;justify-content:center}
 .sort-item svg{width:100%;height:100%;pointer-events:none}
 .sort-item.drag{position:relative;z-index:20;pointer-events:none;border-color:var(--point)}
@@ -488,7 +514,7 @@ body.editing .cover-pick{display:flex}
 .sort-item.done{width:150px;height:150px;border-color:var(--ok);cursor:default}
 .sort-item.txt{width:auto;min-width:160px;max-width:560px;height:auto;min-height:84px;padding:12px 26px;font-family:'Do Hyeon',sans-serif;font-size:38px;line-height:1.2;color:var(--ink);text-align:center;border-radius:24px}
 .sort-item.txt.done{width:auto;height:auto;min-height:60px;max-width:100%;font-size:30px;padding:8px 18px;border-radius:18px}
-.bins{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;min-height:220px}
+.bins{flex:1;display:grid;grid-template-columns:repeat(var(--nb,2),minmax(0,1fr));gap:32px;min-height:220px;width:100%;min-width:0;box-sizing:border-box}
 .bin{border:4px dashed var(--line);border-radius:40px;padding:20px 28px;display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;overflow:auto;cursor:pointer}
 .bin.hot{border-color:var(--point);background:var(--soft)}
 .bin-name{margin:0;font-family:'Do Hyeon';font-size:46px;line-height:1.15}
@@ -1307,7 +1333,7 @@ body.editing .ph-swap{display:flex}
         const kind = q.dataset.kind, a = q.dataset.a, ex = $('.explain', q);
         $$('.ox-btn,.mc-btn', q).forEach((b) => b.onclick = () => {
           if (q.dataset.done) return; q.dataset.done = 1;
-          const ok = String(b.dataset.v) === String(a);
+          const ok = a !== '' && String(b.dataset.v) === String(a);
           if (ok) { b.classList.add('ok-pick'); right++; sc.textContent = right; confetti(); ex.className = 'explain good'; ex.textContent = '정답이에요! ' + ex.dataset.text; }
           else { b.classList.add('bad-pick'); flash(); $$('.ox-btn,.mc-btn', q).forEach((x) => { if (String(x.dataset.v) === String(a)) x.style.borderColor = 'var(--ok)'; }); ex.className = 'explain bad'; ex.textContent = '아쉬워요. ' + ex.dataset.text; }
           next.disabled = false;

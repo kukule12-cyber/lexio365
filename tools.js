@@ -29,8 +29,8 @@
     { tool: 'picker', name: '발표자 뽑기', set: 'count(번호 수), putBack(true면 다시 넣기)' },
     { tool: 'dice', name: '주사위·수 카드', set: 'mode(dice|cards), count, faces(주사위 면 수), cards[뽑을 숫자들]' },
     { tool: 'chart', name: '그래프', set: 'chart(bar|line|pie|band|pict 처음 보일 종류), items[[이름,값]...최대 8], unit, source, big(그림그래프 큰 그림 값), sets{종류:{title,items,unit}}(종류마다 다른 자료일 때), switch(false면 종류 바꾸기 버튼 숨김)' },
-    { tool: 'solid3d', name: '입체도형 3D', set: 'solid(prism|pyramid|cube|cuboid|cylinder|cone|sphere), sides(3~8), dims[가로,세로,높이]' },
-    { tool: 'net_fold', name: '전개도 접기', set: 'solid(cube|cuboid|pyramid), net(0~10, 또는 "wrong"), dims[가로,세로,높이], sides(3|4)' },
+    { tool: 'solid3d', name: '입체도형 3D', set: 'solid(prism|pyramid|cube|cuboid|cylinder|cone|sphere), sides(3~8), dims[가로,세로,높이], choose[슬라이드에서 고를 수 있는 입체도형], switch(false면 바꾸기 버튼 숨김)' },
+    { tool: 'net_fold', name: '전개도 접기', set: 'solid(cube|cuboid|prism|pyramid|cylinder|cone), sides(3~8 각기둥·각뿔의 밑면 변 수), net(정육면체 전개도 0~10, 또는 "wrong"), dims[직육면체 가로,세로,높이 / 원기둥·원뿔 반지름,높이(원뿔은 모선)], choose[슬라이드에서 고를 수 있는 입체도형], switch(false면 바꾸기 버튼 숨김)' },
     { tool: 'fraction_bar', name: '분수 막대', set: 'a[분자,분모] ÷ b[분자,분모] (자연수는 [k,1])' },
     { tool: 'double_line', name: '이중 수직선', set: 'top{name,unit}, bottom{name,unit}, base[위 값,아래 값], ticks(2~8), ask(정답을 가릴 눈금 번호)' },
   ];
@@ -92,7 +92,12 @@
       solid3d: /원기둥/.test(t) ? { solid: 'cylinder', title: '원기둥은 어떻게 생겼을까요?', hl: '어떻게' }
         : /각뿔/.test(t) ? { solid: 'pyramid', sides: 4, title: '사각뿔은 어떻게 생겼을까요?', hl: '어떻게' }
         : { solid: 'prism', sides: 5, title: '오각기둥은 어떻게 생겼을까요?', hl: '어떻게' },
-      net_fold: { solid: 'cube', net: 3, title: '전개도를 접으면 어떤 모양이 될까요?', hl: '어떤' },
+      net_fold: /원기둥/.test(t) ? { solid: 'cylinder', title: '원기둥의 전개도는 어떻게 생겼을까요?', hl: '어떻게' }
+        : /원뿔/.test(t) ? { solid: 'cone', title: '원뿔의 옆면을 펼치면 어떤 모양일까요?', hl: '어떤' }
+        : /각뿔/.test(t) ? { solid: 'pyramid', sides: 4, title: '사각뿔의 전개도를 접어 볼까요?', hl: '접어' }
+        : /각기둥/.test(t) ? { solid: 'prism', sides: 5, title: '오각기둥의 전개도를 접어 볼까요?', hl: '접어' }
+        : /직육면체/.test(t) ? { solid: 'cuboid', dims: [3, 2, 1.5], title: '직육면체의 전개도를 접어 볼까요?', hl: '접어' }
+        : { solid: 'cube', net: 3, title: '전개도를 접으면 어떤 모양이 될까요?', hl: '어떤' },
       fraction_bar: { a: [3, 4], b: [3, 1], title: '3/4 ÷ 3은 얼마일까요?', hl: '얼마' },
       double_line: { top: { name: '설탕', unit: 'g' }, bottom: { name: '물', unit: 'mL' }, base: [15, 100], ticks: 6, ask: 4, title: '설탕이 60g이면 물은 얼마일까요?', hl: '얼마' },
     };
@@ -105,7 +110,7 @@
     if (/분수의 나눗셈|분수.*나누/.test(t)) add('fraction_bar');
     if (/비와 비율|비례|비율/.test(t)) add('double_line');
     if (/각기둥|각뿔|직육면체|정육면체|전개도/.test(t)) { add('solid3d'); add('net_fold'); }
-    if (/원기둥|원뿔|입체|공간/.test(t)) add('solid3d');
+    if (/원기둥|원뿔|입체|공간/.test(t)) { add('solid3d'); if (/원기둥|원뿔/.test(t)) add('net_fold'); }
     if (/그래프|자료|통계|기후|인구|백분율/.test(t)) add('chart');
     if (/가능성|경우의 수/.test(t)) add('dice');
     if (More) More.recommend(meta).forEach(add);
@@ -127,6 +132,13 @@
   PARTS.cube = PARTS.prism.map((p) => (p[0] === 'base' ? [p[0], p[1], '서로 평행한 두 면이에요. 정육면체는 어느 면이든 밑면이 될 수 있어요'] : p[0] === 'side' ? [p[0], p[1], '밑면과 만나는 면이에요. 모두 정사각형이에요'] : p));
   PARTS.cuboid = PARTS.prism.map((p) => (p[0] === 'base' ? [p[0], p[1], '서로 평행한 두 면이에요'] : p));
 
+  /* 1.7.0: 슬라이드 안에서 입체도형 고르기 (s.choose로 고를 것을 줄이고, switch:false면 버튼을 숨겨요) */
+  const SOLIDS3 = ['prism', 'pyramid', 'cube', 'cuboid', 'cylinder', 'cone', 'sphere'], NETS = ['cube', 'cuboid', 'prism', 'pyramid', 'cylinder', 'cone'];
+  function solChoose(s, all) {
+    const ch = Array.isArray(s.choose) ? s.choose.filter((k) => all.indexOf(k) >= 0) : all;
+    return ` data-choose="${esc(JSON.stringify(ch.length ? ch : all))}"`;
+  }
+  const solBtn = (s) => (s.switch === false ? '' : '<button class="sol-btn" aria-label="입체도형 바꾸기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/></svg>바꾸기</button>');
   function solidKind(s) {
     const k = String(s.solid || 'prism');
     return PARTS[k] ? k : 'prism';
@@ -262,19 +274,18 @@
     solid3d(s) {
       const kind = solidKind(s), n = clamp(int(s.sides, 4), 3, 8);
       const btns = PARTS[kind].map((p) => `<button class="pill-btn" data-part="${p[0]}" data-text="${esc(p[2])}">${esc(p[1])}</button>`).join('');
-      return `<div class="split">
+      return `<div class="split"${solChoose(s, SOLIDS3)}>
           <div class="viewer s3" data-kind="${kind}" data-n="${n}"><svg class="s3-svg" viewBox="-400 -380 800 760"></svg><p class="hint">손가락으로 돌려 보세요</p></div>
-          <div class="col"><p class="key">${esc(solidName(kind, n))}</p><div class="part-btns">${btns}</div>
+          <div class="col"><div class="s3-top"><p class="key s3-name">${esc(solidName(kind, n))}</p>${solBtn(s)}</div><div class="part-btns" data-parts="${esc(JSON.stringify(PARTS))}">${btns}</div>
             <div class="part-box" aria-live="polite"><p class="key">이름을 눌러 보세요</p><p class="sub"></p></div></div></div>`;
     },
     net_fold(s) {
-      const kind = ['cube', 'cuboid', 'pyramid'].includes(s.solid) ? s.solid : 'cube';
-      return `<div class="split">
+      return `<div class="split"${solChoose(s, NETS)}>
           <div class="viewer nf"><svg class="nf-svg" viewBox="-420 -380 840 760"></svg><p class="hint">손가락으로 돌려 보세요</p></div>
           <div class="col"><p class="key nf-name"></p>
             <div class="slider"><button class="round-btn nf-play" aria-label="접기"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button><input type="range" min="0" max="100" step="1" value="0" aria-label="접은 정도"><span class="deg">0%</span></div>
             <p class="key nf-state" aria-live="polite">밀대를 움직여 접어 볼까요?</p>
-            ${kind === 'cube' ? '<button class="big-btn ghost nf-next">다른 전개도</button>' : ''}</div></div>`;
+            <div class="row nf-row"><button class="big-btn ghost nf-next">다른 전개도</button>${solBtn(s)}</div></div></div>`;
     },
     fraction_bar(s, P) {
       const A = Array.isArray(s.a) ? s.a : [3, 4], B = Array.isArray(s.b) ? s.b : [1, 4];
@@ -415,6 +426,17 @@
 .tw .pill-btn{min-height:72px;font-size:36px;padding:0 28px}
 .tw .part-btns{gap:14px}
 .nf-name{color:var(--sub);font-size:44px}
+.tw-solid3d,.tw-net_fold{position:relative}
+.s3-top{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.nf-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.nf-row .big-btn{align-self:auto}
+.sol-btn{display:inline-flex;align-items:center;gap:10px;min-height:72px;padding:0 26px;border:3px solid var(--point);border-radius:22px;background:#fff;color:var(--point);font-family:'Do Hyeon';font-size:34px;cursor:pointer}
+.sol-btn svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sol-pick{position:absolute;inset:0;z-index:6;background:#fff;border-radius:32px;display:flex;flex-direction:column;gap:24px;padding:8px 4px;overflow:auto}
+.sol-pick[hidden]{display:none}
+.sp-head{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.sp-x{width:80px;height:80px}.sp-x svg{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round}
+.sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.sp-grid .pill-btn{min-height:88px;font-size:38px;padding:0 16px}
 /* 분수 막대 */
 .fb{flex:1;min-height:0;display:flex;flex-direction:column;gap:24px}
 .fb-svg{width:100%;flex:1;min-height:0}
@@ -497,14 +519,52 @@
     void xs; return { polys, parent: [-1, 0, 1, 2, 0, 0], root: 0, angle: polys.map(() => Math.PI / 2) };
   }
   function pyramidNet(n) {
-    const s = 2, r = s / (2 * Math.tan(Math.PI / n)), l = n === 3 ? (s * Math.sqrt(3)) / 2 : s, Rc = s / (2 * Math.sin(Math.PI / n));
+    const s = 2, r = s / (2 * Math.tan(Math.PI / n)), l = n === 3 ? (s * Math.sqrt(3)) / 2 : Math.max(s, r * 1.5), Rc = s / (2 * Math.sin(Math.PI / n));
     const base = Array.from({ length: n }, (_, i) => { const t = -Math.PI / 2 + Math.PI / n + (2 * Math.PI * i) / n; return [Rc * Math.cos(t), Rc * Math.sin(t)]; });
-    const polys = [base], parent = [-1], angle = [0], fold = Math.PI - Math.acos(r / l);
+    const polys = [base], parent = [-1], angle = [0], role = ['base'], fold = Math.PI - Math.acos(r / l);
     for (let i = 0; i < n; i++) {
       const p = base[i], q2 = base[(i + 1) % n], mx = (p[0] + q2[0]) / 2, my = (p[1] + q2[1]) / 2, len = Math.hypot(mx, my);
-      polys.push([p, q2, [mx + (mx / len) * l, my + (my / len) * l]]); parent.push(0); angle.push(fold);
+      polys.push([p, q2, [mx + (mx / len) * l, my + (my / len) * l]]); parent.push(0); angle.push(fold); role.push('side');
     }
-    return { polys, parent, root: 0, angle };
+    return { polys, parent, root: 0, angle, role };
+  }
+  /* 1.7.0: 한 변 A→B에 붙은 정다각형 (u는 변에서 다각형 안쪽으로 가는 방향) */
+  function gonOn(A, B, m, u) {
+    const w = Math.hypot(B[0] - A[0], B[1] - A[1]), ap = w / (2 * Math.tan(Math.PI / m));
+    const c = [(A[0] + B[0]) / 2 + u[0] * ap, (A[1] + B[1]) / 2 + u[1] * ap];
+    const rotA = (k, sg) => { const t = sg * (2 * Math.PI * k) / m, x = A[0] - c[0], y = A[1] - c[1]; return [c[0] + x * Math.cos(t) - y * Math.sin(t), c[1] + x * Math.sin(t) + y * Math.cos(t)]; };
+    const t1 = rotA(1, 1), sg = Math.hypot(t1[0] - B[0], t1[1] - B[1]) < 1e-6 ? 1 : -1;
+    return Array.from({ length: m }, (_, k) => (k === 0 ? A : k === 1 ? B : rotA(k, sg)));
+  }
+  /* 각기둥(n)·원기둥(curved): 옆면 띠 + 가운데 옆면 위아래에 밑면 */
+  function prismNet(n, h, curved, r) {
+    const w = curved ? (2 * Math.PI * (r || 1)) / n : 2, m0 = Math.floor((n - 1) / 2);
+    const polys = [], parent = [], angle = [], role = [], edges = [], X = Array.from({ length: n + 1 }, (_, i) => i * w);
+    const P = X.map((x) => [[x, 0], [x, h]]);
+    for (let i = 0; i < n; i++) {
+      polys.push([P[i][0], P[i + 1][0], P[i + 1][1], P[i][1]]); parent.push(i === m0 ? -1 : i < m0 ? i + 1 : i - 1); angle.push(i === m0 ? 0 : (2 * Math.PI) / n); role.push('side');
+      edges.push(curved ? [true, i === n - 1, true, i === 0] : null);
+    }
+    polys.push(gonOn(P[m0][1], P[m0 + 1][1], n, [0, 1])); parent.push(m0); angle.push(Math.PI / 2); role.push('base'); edges.push(null);
+    polys.push(gonOn(P[m0][0], P[m0 + 1][0], n, [0, -1])); parent.push(m0); angle.push(Math.PI / 2); role.push('base'); edges.push(null);
+    return { polys, parent, root: m0, angle, role, edges, curved: !!curved };
+  }
+  /* 원뿔: 부채꼴을 m조각 삼각형으로, 가운데 조각 밖에 밑면(원) */
+  function coneNet(m, r, L) {
+    const th = (2 * Math.PI * r) / L, ph = th / m, m0 = Math.floor((m - 1) / 2), O = [0, 0];
+    const B = Array.from({ length: m + 1 }, (_, k) => { const a = Math.PI / 2 - th / 2 + k * ph; return [L * Math.cos(a), L * Math.sin(a)]; });
+    const sd = 2 * L * Math.sin(ph / 2), Rc = sd / (2 * Math.sin(Math.PI / m)), H = Math.sqrt(Math.max(0.01, L * L - Rc * Rc));
+    const nrm = (k) => { const a = (2 * Math.PI * k) / m, b = (2 * Math.PI * (k + 1)) / m, p = [Rc * Math.cos(a), 0, Rc * Math.sin(a)], q = [Rc * Math.cos(b), 0, Rc * Math.sin(b)], t = [0, H, 0];
+      let v = cross(sub(q, p), sub(t, p)); const c = mean([p, q, t]); if (dot(v, c) < 0) v = v.map((x) => -x); const l = Math.hypot(...v); return v.map((x) => x / l); };
+    const n0 = nrm(0), side = Math.acos(Math.max(-1, Math.min(1, dot(n0, nrm(1))))), bot = Math.acos(Math.max(-1, Math.min(1, -n0[1])));
+    const polys = [], parent = [], angle = [], role = [], edges = [];
+    for (let i = 0; i < m; i++) {
+      polys.push([O, B[i], B[i + 1]]); parent.push(i === m0 ? -1 : i < m0 ? i + 1 : i - 1); angle.push(i === m0 ? 0 : side); role.push('side');
+      edges.push([i === 0, true, i === m - 1]);
+    }
+    const A = B[m0], Bq = B[m0 + 1], mx = (A[0] + Bq[0]) / 2, my = (A[1] + Bq[1]) / 2, ml = Math.hypot(mx, my);
+    polys.push(gonOn(A, Bq, m, [mx / ml, my / ml])); parent.push(m0); angle.push(bot); role.push('base'); edges.push(null);
+    return { polys, parent, root: m0, angle, role, edges, curved: true };
   }
   const mmul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
   const mvec = (A, v) => A.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
@@ -530,7 +590,7 @@
     }
     return P3.map((poly, i) => poly.map((p) => apply(get(i), p)));
   }
-    return { rot, sub, cross, dot, mean, solidMesh, CUBE_NETS, WRONG_NETS, gridNet, cuboidNet, pyramidNet, foldNet };
+    return { rot, sub, cross, dot, mean, solidMesh, CUBE_NETS, WRONG_NETS, gridNet, cuboidNet, pyramidNet, prismNet, coneNet, foldNet };
   }
 
   /* ---------- 전자칠판에서 실행 (문자열로 들어감) ---------- */
@@ -633,7 +693,24 @@
 
     /* 3D 그리기 공통 */
     /* 3D 그리기 공통 */
-    const G = window.__toolGeo, { rot, sub, cross, dot, mean, solidMesh, CUBE_NETS, WRONG_NETS, gridNet, cuboidNet, pyramidNet, foldNet } = G;
+    const G = window.__toolGeo, { rot, sub, cross, dot, mean, solidMesh, CUBE_NETS, WRONG_NETS, gridNet, cuboidNet, pyramidNet, prismNet, coneNet, foldNet } = G;
+    const KN = { 3: '삼각', 4: '사각', 5: '오각', 6: '육각', 7: '칠각', 8: '팔각' };
+    const sName = (k, n) => ({ prism: (KN[n] || '') + '기둥', pyramid: (KN[n] || '') + '뿔', cube: '정육면체', cuboid: '직육면체', cylinder: '원기둥', cone: '원뿔', sphere: '구' })[k] || '';
+    /* 1.7.0: 입체도형 바꾸기 창 */
+    function solidPick(tw, cur, onPick) {
+      const btn = $('.sol-btn', tw); if (!btn) return;
+      let ch = []; try { ch = JSON.parse($('[data-choose]', tw).dataset.choose); } catch (e) {}
+      const items = [];
+      ch.forEach((k) => { if (k === 'prism' || k === 'pyramid') { const now = cur(); const ns = [3, 4, 5, 6]; if (now.k === k && ns.indexOf(now.n) < 0) ns.push(now.n); ns.forEach((n) => items.push({ k, n })); } else items.push({ k, n: 0 }); });
+      btn.onclick = () => {
+        let ov = $('.sol-pick', tw); if (!ov) { ov = document.createElement('div'); ov.className = 'sol-pick'; tw.appendChild(ov); }
+        const now = cur();
+        ov.innerHTML = '<div class="sp-head"><p class="key">어떤 입체도형으로 바꿀까요?</p><button class="round-btn sp-x" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="sp-grid">'
+          + items.map((it, i) => '<button class="pill-btn' + (it.k === now.k && (!it.n || it.n === now.n) ? ' on' : '') + '" data-i="' + i + '">' + sName(it.k, it.n) + '</button>').join('') + '</div>';
+        ov.hidden = false;
+        ov.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) { ov.hidden = true; onPick(items[+b.dataset.i]); } else if (e.target.closest('.sp-x')) ov.hidden = true; };
+      };
+    }
     function dragRotate(view, st, draw) {
       let drag = null;
       view.addEventListener('pointerdown', (e) => { if (e.target.closest('button,input')) return; view.setPointerCapture && view.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, yaw: st.yaw, pitch: st.pitch }; st.touched = true; const h = $('.hint', view); if (h) h.style.opacity = 0; });
@@ -643,12 +720,12 @@
 
     /* 입체도형 */
     $$('.tw-solid3d').forEach((tw) => {
-      const view = $('.s3', tw), svg = $('.s3-svg', tw), c = cfg(tw), kind = view.dataset.kind, n = +view.dataset.n;
-      const box = $('.part-box', tw), parts = {};
-      $$('.pill-btn', tw).forEach((b) => { parts[b.dataset.part] = b; });
+      const view = $('.s3', tw), svg = $('.s3-svg', tw), c = cfg(tw), pb = $('.part-btns', tw);
+      let kind = view.dataset.kind, n = +view.dataset.n, PRT = {}; try { PRT = JSON.parse(pb.dataset.parts); } catch (e) {}
+      const box = $('.part-box', tw); let parts = {};
       const st = { yaw: -0.55, pitch: 0.34, part: null, touched: false }, K = 52;
       const SOFT = tintC(PC, 0.14), SOFT2 = tintC(PC, 0.3), HI = tintC(PC, 0.62);
-      const M = kind === 'sphere' ? null : solidMesh(kind, n, c.dims);
+      let M = kind === 'sphere' ? null : solidMesh(kind, n, c.dims);
       const pt = (p) => (p[0] * K).toFixed(1) + ' ' + (-p[1] * K).toFixed(1);
       function draw() {
         const part = st.part; let out = '';
@@ -689,17 +766,26 @@
         });
         svg.innerHTML = out;
       }
-      const COUNT = { prism: [n + 2, 3 * n, 2 * n], cube: [6, 12, 8], cuboid: [6, 12, 8], pyramid: [n + 1, 2 * n, n + 1] };
-      Object.values(parts).forEach((b) => b.onclick = () => {
+      const COUNT = () => ({ prism: [n + 2, 3 * n, 2 * n], cube: [6, 12, 8], cuboid: [6, 12, 8], pyramid: [n + 1, 2 * n, n + 1] });
+      const bindParts = () => { parts = {}; $$('.pill-btn', pb).forEach((b) => { parts[b.dataset.part] = b; }); Object.values(parts).forEach((b) => b.onclick = () => {
         const key = b.dataset.part; st.part = st.part === key ? null : key;
         Object.values(parts).forEach((x) => x.classList.toggle('on', x.dataset.part === st.part));
         const txt = b.dataset.text || '';
         if (!st.part) { $('.key', box).textContent = '이름을 눌러 보세요'; $('.sub', box).textContent = ''; }
-        else if (key === 'count') { const k3 = COUNT[kind]; $('.key', box).textContent = `면 ${k3[0]}개 · 모서리 ${k3[1]}개 · 꼭짓점 ${k3[2]}개`; $('.sub', box).textContent = '직접 세어 보고 맞는지 확인해 볼까요?'; }
+        else if (key === 'count') { const k3 = COUNT()[kind]; $('.key', box).textContent = `면 ${k3[0]}개 · 모서리 ${k3[1]}개 · 꼭짓점 ${k3[2]}개`; $('.sub', box).textContent = '직접 세어 보고 맞는지 확인해 볼까요?'; }
         else { $('.key', box).textContent = b.textContent; $('.sub', box).textContent = txt; }
         if ((kind === 'pyramid' || kind === 'cone') && key === 'base' && st.part) st.pitch = -0.45;
         else if (st.part && st.pitch < 0.1) st.pitch = 0.34;
         draw();
+      }); };
+      bindParts();
+      solidPick(tw, () => ({ k: kind, n }), (it) => {
+        kind = it.k; if (it.n) n = it.n; view.dataset.kind = kind; view.dataset.n = n;
+        M = kind === 'sphere' ? null : solidMesh(kind, n, kind === 'cuboid' ? c.dims : null);
+        $('.s3-name', tw).textContent = sName(kind, n);
+        pb.innerHTML = (PRT[kind] || []).map((p) => '<button class="pill-btn" data-part="' + p[0] + '" data-text="' + p[2].replace(/"/g, '&quot;') + '">' + p[1] + '</button>').join('');
+        st.part = null; $('.key', box).textContent = '이름을 눌러 보세요'; $('.sub', box).textContent = '';
+        bindParts(); draw(); D.refit && D.refit(true);
       });
       dragRotate(view, st, draw);
       (function idle() { if (!st.touched && tw.closest('.slide').classList.contains('on') && !D.reduce) { st.yaw += 0.004; draw(); } requestAnimationFrame(idle); })();
@@ -708,45 +794,56 @@
 
     /* 전개도 접기 */
     $$('.tw-net_fold').forEach((tw) => {
-      const c = cfg(tw), kind = ['cube', 'cuboid', 'pyramid'].includes(c.solid) ? c.solid : 'cube';
-      const svg = $('.nf-svg', tw), view = $('.nf', tw), range = $('input', tw), pct = $('.deg', tw), state = $('.nf-state', tw), name = $('.nf-name', tw);
+      const c = cfg(tw), NK = ['cube', 'cuboid', 'prism', 'pyramid', 'cylinder', 'cone'];
+      let kind = NK.indexOf(c.solid) >= 0 ? c.solid : 'cube', nS = Math.max(3, Math.min(8, Math.round(+c.sides || 4)));
+      const svg = $('.nf-svg', tw), view = $('.nf', tw), range = $('input', tw), pct = $('.deg', tw), state = $('.nf-state', tw), name = $('.nf-name', tw), nxb = $('.nf-next', tw);
       const list = CUBE_NETS.map((x) => ({ cells: x, ok: true })).concat(WRONG_NETS.map((x) => ({ cells: x, ok: false })));
       let ni = c.net === 'wrong' ? CUBE_NETS.length : Math.max(0, Math.min(CUBE_NETS.length - 1, Math.round(+c.net || 0)));
       const st = { yaw: 0.45, pitch: 0.8, touched: false };
       const COLS = [0.5, 0.3, 0.3, 0.3, 0.3, 0.3].map((a, i) => tintC(i ? ['#FF9F43', '#2EC4B6', '#8B5CF6', '#F06595', '#4DABF7'][(i - 1) % 5] : PC, i ? 0.38 : a));
+      const SIDE = tintC(PC, 0.34), BASE = tintC('#FF9F43', 0.42);
       let net, K = 100, cheered = false;
-      const nSides = +c.sides === 3 ? 3 : 4;
+      const dimv = (i, d, lo, hi) => { const v = Array.isArray(c.dims) ? +c.dims[i] : NaN; return isFinite(v) && v > 0 ? Math.max(lo, Math.min(hi, v)) : d; };
       function build() {
         if (kind === 'cube') net = gridNet(list[ni].cells);
         else if (kind === 'cuboid') { let d = Array.isArray(c.dims) ? c.dims.map((v) => Math.max(0.5, +v || 1)) : [3, 2, 1.5]; const m = Math.max(...d); d = d.map((v) => (v / m) * 2.2); net = cuboidNet(d); }
-        else net = pyramidNet(nSides);
+        else if (kind === 'prism') net = prismNet(nS, nS <= 4 ? 3 : 2.6, false);
+        else if (kind === 'cylinder') { const r = 1, h = c.solid === 'cylinder' ? dimv(1, 2.6, 0.6, 6) / dimv(0, 1, 0.3, 4) : 2.6; net = prismNet(32, h, true, r); }
+        else if (kind === 'cone') { const r = 1, L = c.solid === 'cone' ? Math.max(1.3, dimv(1, 2.6, 0.6, 8) / dimv(0, 1, 0.3, 4)) : 2.6; net = coneNet(32, r, L); }
+        else net = pyramidNet(nS);
         const flat = foldNet(net, 0).flat(), xs = flat.map((p) => p[0]), zs = flat.map((p) => p[2]);
         K = Math.min(150, 560 / Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)));
-        name.textContent = kind === 'cube' ? `전개도 ${ni + 1} / ${list.length}` : kind === 'cuboid' ? '직육면체의 전개도' : (nSides === 3 ? '삼각뿔' : '사각뿔') + '의 전개도';
+        name.textContent = kind === 'cube' ? `전개도 ${ni + 1} / ${list.length}` : sName(kind, nS) + '의 전개도';
+        if (nxb) nxb.hidden = kind !== 'cube';
         cheered = false;
       }
+      const P2 = (p) => (p[0] * K).toFixed(1) + ' ' + (-p[1] * K).toFixed(1);
       function draw() {
         const f = +range.value / 100; pct.textContent = range.value + '%';
         const faces = foldNet(net, f), ctr = mean(faces.flat());
         const P = faces.map((poly) => poly.map((p) => rot(sub(p, ctr), st.yaw, st.pitch)));
         const order = P.map((poly, i) => ({ i, z: mean(poly)[2] })).sort((a, b) => a.z - b.z);
         svg.innerHTML = order.map(({ i }) => {
-          const poly = P[i], n0 = cross(sub(poly[1], poly[0]), sub(poly[2], poly[0])), up = n0[2] < 0;
-          return `<path d="M${poly.map((p) => (p[0] * K).toFixed(1) + ' ' + (-p[1] * K).toFixed(1)).join('L')}Z" fill="${up ? COLS[i % COLS.length] : '#E5E8EB'}" stroke="#191F28" stroke-width="5" stroke-linejoin="round"/>`;
+          const poly = P[i], n0 = cross(sub(poly[1], poly[0]), sub(poly[2], poly[0])), up = n0[2] < 0, ed = net.edges && net.edges[i];
+          const fill = up ? (net.curved ? (net.role[i] === 'base' ? BASE : SIDE) : COLS[i % COLS.length]) : '#E5E8EB';
+          if (!ed) return `<path d="M${poly.map(P2).join('L')}Z" fill="${fill}" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
+          let e = ''; ed.forEach((on, j) => { if (on) e += 'M' + P2(poly[j]) + 'L' + P2(poly[(j + 1) % poly.length]); });
+          return `<path d="M${poly.map(P2).join('L')}Z" fill="${fill}" stroke="${fill}" stroke-width="2" stroke-linejoin="round"/>` + (e ? `<path d="${e}" fill="none" stroke="#191F28" stroke-width="5" stroke-linecap="round"/>` : '');
         }).join('');
         if (f >= 0.999) {
           const cs = faces.map((poly) => mean(poly)); let overlap = false;
           cs.forEach((a, i) => cs.forEach((b, j) => { if (j > i && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.05) overlap = true; }));
           state.className = 'key nf-state ' + (overlap ? 'bad' : 'good');
-          state.textContent = overlap ? '겹치는 면이 있어요. 이 전개도로는 만들 수 없어요' : ({ cube: '정육면체가', cuboid: '직육면체가', pyramid: nSides === 3 ? '삼각뿔이' : '사각뿔이' })[kind] + ' 되었어요';
+          state.textContent = overlap ? '겹치는 면이 있어요. 이 전개도로는 만들 수 없어요' : sName(kind, nS) + (kind === 'cube' || kind === 'cuboid' ? '가' : '이') + ' 되었어요';
           if (!overlap && !cheered) { cheered = true; D.confetti(); }
           if (overlap && !cheered) { cheered = true; D.flash(); }
         } else { state.className = 'key nf-state'; state.textContent = f > 0 ? '접는 중이에요' : '밀대를 움직여 접어 볼까요?'; cheered = false; }
       }
+      solidPick(tw, () => ({ k: kind, n: nS }), (it) => { kind = it.k; if (it.n) nS = it.n; range.value = 0; build(); draw(); });
       range.addEventListener('input', draw);
       let anim = 0;
       $('.nf-play', tw).onclick = () => { cancelAnimationFrame(anim); const from = +range.value >= 100 ? 0 : +range.value, t0 = performance.now(); (function g(t) { const k = Math.min(1, (t - t0) / 2600); range.value = Math.round(from + (100 - from) * k); draw(); if (k < 1) anim = requestAnimationFrame(g); })(t0); };
-      const nx = $('.nf-next', tw); if (nx) nx.onclick = () => { ni = (ni + 1) % list.length; range.value = 0; build(); draw(); };
+      if (nxb) nxb.onclick = () => { ni = (ni + 1) % list.length; range.value = 0; build(); draw(); };
       dragRotate(view, st, draw);
       build(); draw();
     });

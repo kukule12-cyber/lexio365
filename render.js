@@ -688,6 +688,7 @@ body.editing .slide .hl{background-size:100% 34%}
       pageNo.textContent = (n + 1) + ' / ' + slides.length;
       $$('.toc button').forEach((b, i) => b.classList.toggle('cur', i === n));
       if (!quiet && s.dataset.type && enter[s.dataset.type]) enter[s.dataset.type](s);
+      try { if (window.__lexioSlide) window.__lexioSlide(n); } catch (e) {}
     }
     const enter = {};
     const modalOpen = () => !!$('.modal.open, .lightbox.open');

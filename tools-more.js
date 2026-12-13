@@ -72,7 +72,7 @@
     { tool: 'character_map', name: '인물 관계도', set: 'people[이름...최대 6], links[[이름1, 이름2, 관계, hide(true면 가림)]...]' },
     { tool: 'flip_cards', name: '뒤집기 카드', set: 'mode(flip|match), pairs[[앞, 뒤]...최대 8]' },
     { tool: 'story_arc', name: '이야기 흐름', set: 'events[발단부터 결말 순서의 사건 5개], stages[단계 이름 5개]' },
-    { tool: 'chart_build', name: '그래프 만들기', set: 'items[[이름, 값]...최대 6], unit, step(눈금 한 칸 값)' },
+    { tool: 'chart_build', name: '그래프 만들기', set: 'chart(bar|line 처음 그릴 그래프), items[[이름, 값]...최대 6], unit, step(눈금 한 칸 값), switch(false면 막대·꺾은선 바꾸기 숨김)' },
     { tool: 'pyramid', name: '인구 피라미드', set: 'groups[연령대 이름...아래부터], countries[{name, male[%...], female[%...]}...최대 2], source' },
     { tool: 'venn', name: '벤 다이어그램', set: 'a(왼쪽 이름), b(오른쪽 이름), cards[[특징, "a"|"b"|"both"]...최대 8]' },
     { tool: 'mindmap', name: '생각 그물', set: 'center, branches[{name, items[...], blank[비워 둘 낱말]}...최대 5]' },
@@ -378,10 +378,11 @@
       let it = arr(s.items).filter(Array.isArray).map((x) => [str(x[0], 8), Math.max(0, num(x[1]))]).slice(0, 6);
       if (it.length < 2) it = [['봄', 6], ['여름', 9], ['가을', 5], ['겨울', 3]];
       const max = Math.max(...it.map((x) => x[1])), stp = num(s.step) > 0 ? num(s.step) : (max > 20 ? Math.ceil(max / 10) : 1);
-      return `<div class="cb2" data-items="${J(it)}" data-step="${stp}" data-unit="${esc(str(s.unit || '명', 6))}">
-          <div class="cb2-tbl">${it.map((x) => `<span><b>${esc(x[0])}</b>${fmt(x[1])}${esc(str(s.unit || '명', 6))}</span>`).join('')}</div>
+      const md = s.chart === 'line' ? 'line' : 'bar';
+      return `<div class="cb2" data-items="${J(it)}" data-step="${stp}" data-unit="${esc(str(s.unit || '명', 6))}" data-mode="${md}">
+          ${s.switch === false ? '' : seg('cb2-seg', [['bar', '막대그래프'], ['line', '꺾은선그래프']], md === 'line' ? 1 : 0)}<div class="cb2-tbl">${it.map((x) => `<span><b>${esc(x[0])}</b>${fmt(x[1])}${esc(str(s.unit || '명', 6))}</span>`).join('')}</div>
           <svg class="cb2-svg" viewBox="0 0 1600 420"></svg>
-          <div class="tw-foot"><p class="key cb2-say" aria-live="polite">막대 끝을 위아래로 끌어 표의 값만큼 올려 볼까요?</p><div class="row"><button class="big-btn ghost cb2-reset">다시</button><button class="big-btn cb2-check">확인하기</button></div></div></div>`;
+          <div class="tw-foot"><p class="key cb2-say" aria-live="polite">${md === 'line' ? '점을 위아래로 끌어 표의 값에 찍어 볼까요?' : '막대 끝을 위아래로 끌어 표의 값만큼 올려 볼까요?'}</p><div class="row"><button class="big-btn ghost cb2-reset">다시</button><button class="big-btn cb2-check">확인하기</button></div></div></div>`;
     },
     pyramid(s) {
       let cs = arr(s.countries).filter((c) => c && arr(c.male).length && arr(c.male).length === arr(c.female).length).slice(0, 2);
@@ -666,7 +667,7 @@
 /* 그래프 만들기 */
 .cb2{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
 .cb2-tbl{display:flex;flex-wrap:wrap;gap:12px}.cb2-tbl span{background:var(--face);border-radius:18px;padding:8px 20px;font-size:32px}.cb2-tbl b{font-family:'Do Hyeon';font-weight:400;margin-right:12px}
-.cb2-svg{flex:1;min-height:0;width:100%;touch-action:none}.cb2-bar{cursor:ns-resize}.cb2-bar rect.b{fill:var(--point)}.cb2-bar.ok rect.b{fill:var(--ok)}.cb2-bar.no rect.b{fill:var(--bad)}
+.cb2-svg{flex:1;min-height:0;width:100%;touch-action:none}.cb2-bar{cursor:ns-resize}.cb2-bar .b{fill:var(--point)}.cb2-bar.ok .b{fill:var(--ok)}.cb2-bar.no .b{fill:var(--bad)}.cb2-seg{align-self:flex-start}
 .cb2-h{fill:transparent}
 /* 피라미드 */
 .py-svg{width:100%;flex:1;min-height:0}.py-r{cursor:pointer}.py-r:hover .py-m,.py-r.on .py-m{fill:#1B64DA}.py-r:hover .py-f,.py-r.on .py-f{fill:#E8590C}
@@ -1745,21 +1746,28 @@
       const box = $('.cb2', tw), svg = $('.cb2-svg', tw), st = $('.cb2-say', tw), it = data(box, 'items', []), step = +box.dataset.step || 1, unit = box.dataset.unit || '';
       const mxv = Math.max(...it.map((x) => x[1])), top = Math.max(step * 2, Math.ceil((mxv * 1.2) / step) * step), X0 = 160, X1 = 1540, Y0 = 360, Y1 = 30;
       const ticks = Math.min(10, Math.round(top / step)), tickV = top / ticks;
-      let val = it.map(() => 0), marks = it.map(() => '');
+      let val = it.map(() => 0), marks = it.map(() => ''), mode = box.dataset.mode === 'line' ? 'line' : 'bar';
+      const hint = () => (mode === 'line' ? '점을 위아래로 끌어 표의 값에 찍어 볼까요?' : '막대 끝을 위아래로 끌어 표의 값만큼 올려 볼까요?');
       const Y = (v) => Y0 - (v / top) * (Y0 - Y1), w = (X1 - X0) / it.length;
       const draw = () => {
         clear(svg);
         for (let i = 0; i <= ticks; i++) { const v = tickV * i, y = Y(v); svgEl('path', { d: 'M' + X0 + ' ' + y + 'H' + X1, stroke: '#E5E8EB', 'stroke-width': 2 }, svg); svgEl('text', { x: X0 - 14, y: y + 9, 'text-anchor': 'end', class: 'sv s', 'font-size': 26 }, svg, f2(v)); }
         svgEl('text', { x: X0 - 14, y: 18, 'text-anchor': 'end', class: 'sv s', 'font-size': 22 }, svg, '(' + unit + ')');
         svgEl('path', { d: 'M' + X0 + ' ' + Y1 + 'V' + Y0 + 'H' + X1, fill: 'none', stroke: '#191F28', 'stroke-width': 4 }, svg);
+        if (mode === 'line') svgEl('path', { d: it.map((x, i) => (i ? 'L' : 'M') + (X0 + i * w + w / 2) + ' ' + Y(val[i])).join(''), fill: 'none', stroke: 'var(--point)', 'stroke-width': 7, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
         it.forEach((x, i) => {
           const cx = X0 + i * w + w / 2, bw = Math.min(150, w * 0.55);
           const g = svgEl('g', { class: 'cb2-bar' + (marks[i] ? ' ' + marks[i] : ''), tabindex: 0, role: 'slider', 'aria-label': x[0], 'aria-valuenow': val[i], 'data-i': i }, svg);
-          svgEl('rect', { class: 'b', x: cx - bw / 2, y: Y(val[i]), width: bw, height: Y0 - Y(val[i]), rx: 6 }, g);
-          svgEl('rect', { class: 'cb2-h', x: cx - w / 2 + 6, y: Y1 - 10, width: w - 12, height: Y0 - Y1 + 10 }, g);
-          svgEl('rect', { x: cx - bw / 2 - 6, y: Y(val[i]) - 10, width: bw + 12, height: 20, rx: 10, fill: '#191F28', opacity: 0.85 }, g);
+          if (mode === 'line') {
+            svgEl('rect', { class: 'cb2-h', x: cx - w / 2 + 6, y: Y1 - 10, width: w - 12, height: Y0 - Y1 + 10 }, g);
+            svgEl('circle', { class: 'b', cx, cy: Y(val[i]), r: 18, stroke: '#fff', 'stroke-width': 5 }, g);
+          } else {
+            svgEl('rect', { class: 'b', x: cx - bw / 2, y: Y(val[i]), width: bw, height: Y0 - Y(val[i]), rx: 6 }, g);
+            svgEl('rect', { class: 'cb2-h', x: cx - w / 2 + 6, y: Y1 - 10, width: w - 12, height: Y0 - Y1 + 10 }, g);
+            svgEl('rect', { x: cx - bw / 2 - 6, y: Y(val[i]) - 10, width: bw + 12, height: 20, rx: 10, fill: '#191F28', opacity: 0.85 }, g);
+          }
           svgEl('text', { x: cx, y: Y0 + 44, 'text-anchor': 'middle', class: 'sv', 'font-size': 32 }, g, x[0]);
-          if (val[i]) svgEl('text', { x: cx, y: Y(val[i]) - 22, 'text-anchor': 'middle', class: 'sv s', 'font-size': 28 }, g, f2(val[i]));
+          if (val[i]) svgEl('text', { x: cx, y: Y(val[i]) - (mode === 'line' ? 32 : 22), 'text-anchor': 'middle', class: 'sv s', 'font-size': 28 }, g, f2(val[i]));
         });
       };
       const setV = (i, v) => { val[i] = clamp(Math.round(v / step) * step, 0, top); marks = it.map(() => ''); draw(); };
@@ -1775,9 +1783,11 @@
       svg.addEventListener('keydown', (e) => { const g = e.target.closest('.cb2-bar'); if (!g) return; const i = +g.dataset.i; if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setV(i, val[i] + (e.key === 'ArrowUp' ? step : -step)); const n = $('.cb2-bar[data-i="' + i + '"]', svg); n && n.focus(); } });
       $('.cb2-check', tw).onclick = () => {
         let ok = 0; marks = it.map((x, i) => { const g = Math.abs(val[i] - x[1]) < step / 2 + 1e-9; if (g) ok++; return g ? 'ok' : 'no'; }); draw();
-        if (ok === it.length) { say(st, '표의 값과 막대가 모두 같아요!', 'good'); D.confetti(); } else say(st, it.length + '개 중 ' + ok + '개가 맞아요. 빨간 막대를 다시 맞춰 볼까요?', 'bad');
+        const what = mode === 'line' ? '점' : '막대';
+        if (ok === it.length) { say(st, '표의 값과 ' + what + (mode === 'line' ? '이' : '가') + ' 모두 같아요!', 'good'); D.confetti(); } else say(st, it.length + '개 중 ' + ok + '개가 맞아요. 빨간 ' + what + '을 다시 맞춰 볼까요?', 'bad');
       };
-      $('.cb2-reset', tw).onclick = () => { val = it.map(() => 0); marks = it.map(() => ''); draw(); say(st, '막대 끝을 위아래로 끌어 표의 값만큼 올려 볼까요?'); };
+      $('.cb2-reset', tw).onclick = () => { val = it.map(() => 0); marks = it.map(() => ''); draw(); say(st, hint()); };
+      $$('.cb2-seg button', tw).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.v === 'line' ? 'line' : 'bar'; $$('.cb2-seg button', tw).forEach((x) => x.classList.toggle('on', x === b)); marks = it.map(() => ''); draw(); say(st, hint()); }));
       draw();
     });
 

@@ -26,7 +26,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.6.2';
+const APP_VERSION = '1.7.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1613,12 +1613,14 @@ function openFull(kind, L, opt) {
   const canEdit = kind === 'slide' && !!fullSave && !(L.meta && L.meta.tryOnly);
   $('#fullEdit').hidden = !canEdit; setFullEdit(false);
   if (canEdit) { hookFull(); if (opt.edit) setTimeout(() => setFullEdit(true), 60); }
+  $('#fullTool').hidden = true; if (kind === 'slide') hookToolBtn();
   setTimeout(() => { try { $('#fullFrame').contentWindow.focus(); } catch (e) {} }, 100);
 }
 function closeFull() {
   if (!fullKind) return;
   const wasEdit = fullKind === 'slide' && fullSave, L = fullL;
   if (fullEditing) setFullEdit(false);
+  $('#fullTool').hidden = true; closeModals();
   $('#full').classList.remove('open'); writeFrame($('#fullFrame'), ''); fullKind = null; fullL = null; fullSave = null;
   if (wasEdit && L === current && $('#pvSlide')) { writeFrame($('#pvSlide'), LexioRender.renderSlides(current)); setTimeout(runLayoutCheck, 1200); }
 }
@@ -1628,8 +1630,151 @@ $('#fullReset').addEventListener('click', () => {
   const w = fullWin(); if (!w || !w.__lexioResetSlide || !fullL) return;
   w.__lexioResetSlide();
   writeFrame($('#fullFrame'), LexioRender.renderSlides(fullL)); // 마지막 본 장으로 다시 열려요
-  hookFull(); toast('이 장을 처음 모습으로 되돌렸어요');
+  hookFull(); hookToolBtn(); toast('이 장을 처음 모습으로 되돌렸어요');
 });
+/* 1.7.0: 도구 설정 — 크게 보기에서 지금 장에 있는 도구의 값을 바로 바꿔요 (45가지 도구 모두 같은 창).
+   도구 설명(SPEC)과 지금 값으로 칸을 만들고, '바꾸기'를 누르면 그 장을 다시 그려요. */
+const TS_SKIP = ['type', 'tool', 'label', 'title', 'hl', 'id'];
+const TS_LABEL = {
+  items: '항목과 값', unit: '단위', step: '눈금 한 칸 값', chart: '그래프 종류', sets: '그래프 종류마다 다른 자료', source: '자료 출처', big: '큰 그림 하나의 값', switch: '슬라이드에서 바꾸기 버튼 보이기',
+  solid: '입체도형', sides: '밑면의 변 수 (3~8)', dims: '크기', net: '전개도 번호 (0~10, 틀린 전개도는 wrong)', choose: '슬라이드에서 고를 수 있는 입체도형',
+  groups: '모둠 수', names: '이름', seconds: '시간(초)', name: '이름', count: '개수', putBack: '뽑은 번호 다시 넣기', mode: '방식', faces: '주사위 면 수', cards: '카드',
+  a: '나누어지는 수 [분자, 분모]', b: '나누는 수 [분자, 분모]', top: '위쪽 수직선', bottom: '아래쪽 수직선', base: '기준 값 [위, 아래]', ticks: '눈금 수', ask: '물음',
+  heights: '칸마다 쌓은 개수 (한 줄이 한 줄)', total: '전체 양', ratio: '비', d: '지름', pieces: '조각 수', shape: '식 모양', goal: '목표', solutions: '용액', indicator: '지시약',
+  racers: '달리는 것 [이름, 초속 m]', distance: '거리(m)', show: '보여 줄 곳', flower: '꽃 보이기', season: '계절', tilt: '자전축 기울이기', jars: '병', focus: '중심 내용',
+  bulbs: '전구 수', cells: '전지 수', link: '연결 방법', places: '장소', continents: '대륙·대양 이름 보이기', image: '그림 주소', pins: '그림 위 표시', compare: '비교할 나라',
+  lines: '위선·경선 보이기', start: '처음 보일 나라', cities: '도시 자료', events: '사건', candidates: '후보 [이름, 공약]', secret: '개표 전까지 가리기', parts: '묶음 이름',
+  topic: '논제', reasons: '근거 [근거, pro 또는 con]', people: '인물', links: '관계 [인물1, 인물2, 관계, 가리기]', pairs: '카드 [앞, 뒤]', stages: '단계 이름', countries: '나라 자료',
+  center: '가운데 낱말', branches: '가지', figure: '그림', labels: '이름표', spots: '이름표 자리', problem: '문제', question: '질문', options: '보기', hide: '공개 전까지 결과 가리기',
+  remove: '나온 칸 빼기', columns: '묶음 이름', notes: '처음 붙일 쪽지', size: '모둠 수', bpm: '빠르기(BPM)', beats: '박 수', sub: '한 박을 나누는 수', pattern: '칸마다 소리 (0, 1, 2)',
+  bar: '막대그래프', line: '꺾은선그래프', pie: '원그래프', band: '띠그래프', pict: '그림그래프',
+};
+const TS_OPT = {
+  bar: '막대그래프', line: '꺾은선그래프', pie: '원그래프', band: '띠그래프', pict: '그림그래프', prism: '각기둥', pyramid: '각뿔', cube: '정육면체', cuboid: '직육면체', cylinder: '원기둥',
+  cone: '원뿔', sphere: '구', dice: '주사위', cards: '수 카드', roll: '굴리기', cut: '잘라 펼치기', max: '가장 큰 값', min: '가장 작은 값', count: '개수 세기', views: '보는 방향', build: '쌓기',
+  spin: '자전', orbit: '공전', spring: '봄', summer: '여름', autumn: '가을', winter: '겨울', equinox: '춘분·추분', day: '하루 동안', altitude: '태양 고도', burn: '타는 조건', extinguish: '끄는 방법',
+  bulb: '전구', magnet: '전자석', series: '직렬', parallel: '병렬', find: '찾기', explore: '둘러보기', near: '가까운 곳', distance: '거리', free: '자유롭게', flip: '뒤집기', match: '짝 맞추기',
+  root: '뿌리', stem: '줄기', leaf: '잎', all: '모두', plant: '식물', flower: '꽃', circle: '원', litmus: '리트머스 종이', btb: 'BTB 용액', phenol: '페놀프탈레인 용액', cabbage: '붉은 양배추 지시약',
+  frac_div: '분수 ÷ 분수', nat_frac: '자연수 ÷ 분수', dec_div: '소수 ÷ 소수', mul2: '두 수의 곱',
+};
+const TS_TRUE = ['switch']; // 비워 두면 '예'로 보는 칸
+function tsSplitTop(str) {
+  const out = []; let d = 0, cur = '';
+  for (const ch of String(str || '')) { if ('([{'.indexOf(ch) >= 0) d++; if (')]}'.indexOf(ch) >= 0) d--; if (ch === ',' && d === 0) { out.push(cur.trim()); cur = ''; } else cur += ch; }
+  if (cur.trim()) out.push(cur.trim()); return out;
+}
+function tsSpec(id) {
+  const sp = ((TL && TL.SPEC) || []).find((x) => x.tool === id), map = {};
+  tsSplitTop(sp ? sp.set : '').forEach((part) => {
+    const m = part.match(/^([A-Za-z]\w*)\s*([([{])?([\s\S]*)$/); if (!m) return;
+    const key = m[1], br = m[2] || '', inner = (m[3] || '').replace(/[)\]}][^)\]}]*$/, '');
+    let kind = 'plain', opts = null;
+    if (br === '(') { const ps = inner.split('|'); if (ps.length > 1) { kind = 'opt'; opts = ps.map((x) => x.trim().split(/\s+/)[0]).filter(Boolean); } else if (/false|true/.test(inner)) kind = 'bool'; else if (/\d\s*~\s*\d/.test(inner) || /^\s*\d/.test(inner)) kind = 'num'; }
+    else if (br === '[') kind = 'list'; else if (br === '{') kind = 'obj';
+    map[key] = { kind, opts, hint: inner.replace(/"/g, '').trim() };
+  });
+  return map;
+}
+const tsPrim = (v) => v == null || ['string', 'number', 'boolean'].indexOf(typeof v) >= 0;
+const tsIsObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const tsCell = (x) => (typeof x === 'boolean' ? String(x) : x == null ? '' : String(x));
+function tsField(key, v, sp, path, depth) {
+  const lab = TS_LABEL[key] || (sp && sp.hint && /[가-힣]/.test(sp.hint) ? sp.hint.replace(/[[\]{}()]/g, ' ').trim().slice(0, 30) : key);
+  const hint = sp && sp.hint && sp.hint.length < 90 && TS_LABEL[key] ? `<small>${esc(sp.hint)}</small>` : '';
+  const P = esc(path);
+  if (tsIsObj(v) && depth < 2) {
+    const sub = Object.keys(v).map((k) => tsField(k, v[k], null, path + '.' + k, depth + 1)).join('');
+    return `<fieldset class="ts-set"><legend>${esc(lab)}</legend>${sub}</fieldset>`;
+  }
+  const kind = sp ? sp.kind : 'plain';
+  if (typeof v === 'boolean' || (v === undefined && kind === 'bool')) {
+    const on = v === undefined ? TS_TRUE.indexOf(key) >= 0 : v;
+    return `<label class="ts-chk"><input type="checkbox" data-p="${P}" data-t="bool" data-init="${on}" ${on ? 'checked' : ''}${v === undefined ? ' data-unset="1"' : ''}><span>${esc(lab)}</span></label>`;
+  }
+  if (kind === 'opt' && (v === undefined || tsPrim(v))) {
+    const opts = sp.opts.slice(); if (v != null && v !== '' && opts.indexOf(String(v)) < 0) opts.push(String(v));
+    return `<label class="fld"><span>${esc(lab)}</span><select class="inp" data-p="${P}" data-t="opt"><option value="">기본</option>${opts.map((o) => `<option value="${esc(o)}" ${String(v) === o ? 'selected' : ''}>${esc(TS_OPT[o] ? TS_OPT[o] + ' (' + o + ')' : o)}</option>`).join('')}</select>${hint}</label>`;
+  }
+  if (typeof v === 'number' || (v === undefined && kind === 'num')) {
+    return `<label class="fld"><span>${esc(lab)}</span><input class="inp" type="number" step="any" inputmode="decimal" data-p="${P}" data-t="num" value="${v === undefined ? '' : esc(String(v))}">${hint}</label>`;
+  }
+  if (Array.isArray(v) || (v === undefined && kind === 'list')) {
+    const a = v || [];
+    if (a.every(tsPrim)) {
+      const flat = a.length && a.length <= 4 && a.every((x) => typeof x === 'number');
+      if (flat) return `<label class="fld"><span>${esc(lab)}</span><input class="inp" type="text" data-p="${P}" data-t="flat" value="${esc(a.join(', '))}"><small>쉼표로 나누어 적어요</small>${hint}</label>`;
+      return `<label class="fld"><span>${esc(lab)}</span><textarea class="inp" rows="${Math.min(8, Math.max(3, a.length + 1))}" data-p="${P}" data-t="lines" data-num="${a.length && a.every((x) => typeof x === 'number')}">${esc(a.map(tsCell).join('\n'))}</textarea><small>한 줄에 하나씩 적어요</small>${hint}</label>`;
+    }
+    if (a.every((r) => Array.isArray(r) && r.every(tsPrim))) {
+      const cols = Math.max(...a.map((r) => r.length));
+      const types = Array.from({ length: cols }, (_, j) => (a.some((r) => typeof r[j] === 'number') ? 'n' : a.some((r) => typeof r[j] === 'boolean') ? 'b' : 's')).join('');
+      return `<label class="fld"><span>${esc(lab)}</span><textarea class="inp" rows="${Math.min(10, Math.max(3, a.length + 1))}" data-p="${P}" data-t="rows" data-cols="${cols}" data-types="${types}">${esc(a.map((r) => r.map(tsCell).join(', ')).join('\n'))}</textarea><small>한 줄에 하나씩, 칸은 쉼표로 나누어 적어요</small>${hint}</label>`;
+    }
+  }
+  if (typeof v === 'string' || (v === undefined && kind === 'plain')) {
+    const long = String(v || '').length > 40;
+    return `<label class="fld"><span>${esc(lab)}</span>${long ? `<textarea class="inp" rows="3" data-p="${P}" data-t="str">${esc(v || '')}</textarea>` : `<input class="inp" type="text" data-p="${P}" data-t="str" value="${esc(v || '')}">`}${hint}</label>`;
+  }
+  return `<label class="fld"><span>${esc(lab)} <em class="ts-adv">자세히</em></span><textarea class="inp ts-json" rows="6" data-p="${P}" data-t="json" spellcheck="false">${esc(v === undefined ? '' : JSON.stringify(v, null, 1))}</textarea>${hint}</label>`;
+}
+const tsNum = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? Number(x) : x);
+function tsRead(el) {
+  const t = el.dataset.t, raw = el.type === 'checkbox' ? el.checked : el.value;
+  if (t === 'bool') { if (el.dataset.unset && String(raw) === el.dataset.init) return undefined; return !!raw; }
+  if (t === 'opt' || t === 'str') { const s = String(raw).trim(); return s === '' ? undefined : (t === 'opt' ? tsNum(s) : s); }
+  if (t === 'num') { const s = String(raw).trim(); return s === '' || !isFinite(+s) ? undefined : +s; }
+  if (t === 'flat') { const a = String(raw).split(/[,\s]+/).map((x) => x.trim()).filter(Boolean).map(tsNum); return a.length ? a : undefined; }
+  if (t === 'lines') { const a = String(raw).split('\n').map((x) => x.trim()).filter(Boolean); return a.length ? (el.dataset.num === 'true' ? a.map(tsNum) : a) : undefined; }
+  if (t === 'rows') {
+    const cols = +el.dataset.cols || 2, ty = el.dataset.types || '';
+    const a = String(raw).split('\n').map((x) => x.trim()).filter(Boolean).map((line) => {
+      const ps = line.split(','), r = ps.slice(0, cols - 1).concat(ps.length >= cols ? [ps.slice(cols - 1).join(',')] : []);
+      return r.map((c, j) => { c = c.trim(); if (ty[j] === 'n') return tsNum(c); if (ty[j] === 'b') return c === 'true' || c === '예' || c === 'O'; return c; });
+    });
+    return a.length ? a : undefined;
+  }
+  if (t === 'json') { const s = String(raw).trim(); if (!s) return undefined; return JSON.parse(s); }
+  return raw;
+}
+function tsSet(obj, path, v) {
+  const ks = path.split('.'); let o = obj;
+  ks.slice(0, -1).forEach((k) => { if (!tsIsObj(o[k])) o[k] = {}; o = o[k]; });
+  const last = ks[ks.length - 1]; if (v === undefined) delete o[last]; else o[last] = v;
+}
+let tsK = -1;
+function fullToolSlide() {
+  const w = fullWin(); if (!w || !fullL || fullKind !== 'slide') return -1;
+  try { const sl = w.document.querySelector('.slide.on'); const k = sl ? +sl.dataset.k : -1; return fullL.slides[k] && fullL.slides[k].type === 'tool' ? k : -1; } catch (e) { return -1; }
+}
+function syncToolBtn() { $('#fullTool').hidden = fullToolSlide() < 0; }
+function hookToolBtn() {
+  const tryHook = () => { const w = fullWin(); if (!w) return; w.__lexioSlide = () => setTimeout(syncToolBtn, 0); syncToolBtn(); };
+  tryHook(); setTimeout(tryHook, 120); setTimeout(tryHook, 600);
+}
+function openToolSet() {
+  tsK = fullToolSlide(); if (tsK < 0) { toast('도구가 있는 장에서 눌러 주세요'); return; }
+  const s = fullL.slides[tsK], sp = tsSpec(s.tool);
+  const keys = Object.keys(s).filter((k) => TS_SKIP.indexOf(k) < 0);
+  Object.keys(sp).forEach((k) => { if (keys.indexOf(k) < 0 && TS_SKIP.indexOf(k) < 0) keys.push(k); });
+  $('#tsName').textContent = (TL && TL.toolName ? TL.toolName(s.tool) : s.tool) + ' 설정';
+  $('#tsBody').innerHTML = keys.length ? keys.map((k) => tsField(k, s[k], sp[k], k, 0)).join('') : '<p class="note">이 도구는 바꿀 값이 없어요</p>';
+  $('#tsErr').textContent = '';
+  openModal('#toolModal');
+}
+$('#fullTool').addEventListener('click', openToolSet);
+$('#tsApply').addEventListener('click', () => {
+  if (tsK < 0 || !fullL || !fullL.slides[tsK]) return;
+  const next = JSON.parse(JSON.stringify(fullL.slides[tsK]));
+  try { $$('#tsBody [data-p]').forEach((el) => tsSet(next, el.dataset.p, tsRead(el))); }
+  catch (e) { $('#tsErr').textContent = "'자세히' 칸의 형식이 맞지 않아요. 괄호와 따옴표를 확인해 주세요"; return; }
+  fullL.slides[tsK] = next;
+  if (fullSave) fullSave(fullL);
+  closeModals();
+  writeFrame($('#fullFrame'), LexioRender.renderSlides(fullL)); // 마지막 본 장으로 다시 열려요
+  if (fullSave && !(fullL.meta && fullL.meta.tryOnly)) hookFull();
+  hookToolBtn(); toast(fullSave ? '도구 값을 바꿔 저장했어요' : '도구 값을 바꿨어요');
+});
+
 const saveCurrentEdits = () => { dirty = true; saveDraftSoon(); };
 $$('[data-full]').forEach((b) => b.addEventListener('click', () => openFull(b.dataset.full, current, b.dataset.full === 'slide' ? { onSave: saveCurrentEdits } : null)));
 $('#editFull').addEventListener('click', () => { if (current) openFull('slide', current, { onSave: saveCurrentEdits, edit: true }); });
@@ -1637,7 +1782,7 @@ $('#editFull').addEventListener('click', () => { if (current) openFull('slide', 
 function saveLibEdits(id) {
   return (L) => {
     const ls = getLessons(); const it = ls.find((x) => x.id === id); if (!it) return;
-    it.lesson.edits = L.edits; it.editedAt = new Date().toISOString().slice(0, 10); store.set('lexio-lessons', ls);
+    it.lesson.edits = L.edits; it.lesson.slides = L.slides; it.editedAt = new Date().toISOString().slice(0, 10); store.set('lexio-lessons', ls);
     clearTimeout(saveLibEdits.t);
     saveLibEdits.t = setTimeout(() => { if (api.live()) api.call('saveLesson', { lesson: it.lesson, book: it.book, update: true }).catch(() => {}); }, 2500);
   };

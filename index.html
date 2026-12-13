@@ -259,6 +259,16 @@ kbd{font-family:inherit;font-size:.72rem;font-weight:700;padding:.1rem .4rem;bor
 /* 대화 상자 */
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.3);display:none;align-items:center;justify-content:center;padding:1.2rem;z-index:60}
 .ov.open{display:flex;animation:fade .2s ease}
+.ts-ov{z-index:80}
+.ts-body{display:grid;gap:.85rem;min-width:0}
+.ts-note{font-size:.85rem}
+.ts-set{border:1px solid var(--line);border-radius:14px;padding:.7rem .9rem .9rem;display:grid;gap:.75rem;min-width:0}
+.ts-set legend{font-size:.82rem;font-weight:700;color:var(--muted);padding:0 .3rem}
+.ts-chk{display:flex;align-items:center;gap:.55rem;font-size:.92rem;cursor:pointer}
+.ts-chk input{width:20px;height:20px;accent-color:var(--accent)}
+.ts-json{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem}
+.ts-adv{font-style:normal;font-weight:500;color:var(--faint);font-size:.75rem}
+.ts-body textarea.inp{resize:vertical;min-height:4.5em}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
 .dlg{background:#fff;border-radius:22px;width:min(620px,100%);max-height:calc(100dvh - 2.4rem);display:flex;flex-direction:column;box-shadow:0 20px 60px -20px rgba(0,0,0,.35);min-width:0}
@@ -744,6 +754,13 @@ button.acct:hover{background:var(--row-h)}
   <div class="dlg-f"><button class="btn" id="cfNo">계속 만들기</button><button class="btn acc" id="cfYes">나가기</button></div>
 </div></div>
 
+<!-- 1.7.0 도구 설정 -->
+<div class="ov ts-ov" id="toolModal" role="dialog" aria-modal="true" aria-label="도구 설정"><div class="dlg">
+  <div class="dlg-h"><h3 id="tsName">도구 설정</h3><button class="btn icon ghost" data-close aria-label="닫기"><span data-i="x"></span></button></div>
+  <div class="dlg-b"><p class="muted ts-note">값을 바꾸고 '바꾸기'를 누르면 이 장이 새로 그려져요</p><div id="tsBody" class="ts-body"></div><p class="lg-msg" id="tsErr" role="alert"></p></div>
+  <div class="dlg-f"><button type="button" class="btn" data-close>취소</button><button type="button" class="btn acc" id="tsApply">바꾸기</button></div>
+</div></div>
+
 <!-- 이름 · 비밀번호 · 가입 코드 바꾸기 -->
 <div class="ov" id="formModal" role="dialog" aria-modal="true" aria-label="바꾸기"><div class="dlg sm">
   <div class="dlg-h"><h3 id="fmTitle"></h3><button class="btn icon ghost" data-close aria-label="닫기"><span data-i="x"></span></button></div>
@@ -772,17 +789,17 @@ button.acct:hover{background:var(--row-h)}
   <div class="dlg-f"><span class="tm-n" id="tmCount"></span><button type="button" class="btn acc keep" id="tmDone">다 골랐어요</button></div>
 </div></div>
 
-<div class="full" id="full"><div class="fbar"><button class="fb" id="fullReset" hidden aria-label="이 장 원래대로" title="이 장 원래대로"><span data-i="reset"></span></button><button class="fb" id="fullEdit" hidden aria-label="직접 고치기" title="직접 고치기" aria-pressed="false"><span data-i="edit"></span></button><button class="x" id="fullX" aria-label="크게 보기 닫기" title="닫기"><span data-i="x"></span></button></div><iframe id="fullFrame" title="크게 보기"></iframe></div>
+<div class="full" id="full"><div class="fbar"><button class="fb" id="fullReset" hidden aria-label="이 장 원래대로" title="이 장 원래대로"><span data-i="reset"></span></button><button class="fb" id="fullTool" hidden aria-label="도구 설정" title="도구 설정"><span data-i="tool"></span></button><button class="fb" id="fullEdit" hidden aria-label="직접 고치기" title="직접 고치기" aria-pressed="false"><span data-i="edit"></span></button><button class="x" id="fullX" aria-label="크게 보기 닫기" title="닫기"><span data-i="x"></span></button></div><iframe id="fullFrame" title="크게 보기"></iframe></div>
 <div class="toast" id="toast" role="status"></div>
 
 <!-- 배포할 때 서버 주소(앱스 스크립트 웹 앱 /exec)를 api에 넣어 두면 선생님들은 가입·로그인만 하면 돼요. 비워 두면 시험 모드. -->
 <script>window.LEXIO_CONFIG = { api: 'https://script.google.com/macros/s/AKfycbxypxR3_EwH0QDnMl0kbkYHnm83bDZ8o6-_ekbBIGXZhyt2axT-kbdq8MSll3FZA2z1/exec' };</script>
-<script src="sample-lesson.js?v=1.6.2"></script>
-<script src="geo-data.js?v=1.6.2"></script>
-<script src="tools-more.js?v=1.6.2"></script>
-<script src="tools.js?v=1.6.2"></script>
-<script src="lesson-data.js?v=1.6.2"></script>
-<script src="render.js?v=1.6.2"></script>
-<script src="app.js?v=1.6.2"></script>
+<script src="sample-lesson.js?v=1.7.0"></script>
+<script src="geo-data.js?v=1.7.0"></script>
+<script src="tools-more.js?v=1.7.0"></script>
+<script src="tools.js?v=1.7.0"></script>
+<script src="lesson-data.js?v=1.7.0"></script>
+<script src="render.js?v=1.7.0"></script>
+<script src="app.js?v=1.7.0"></script>
 </body>
 </html>

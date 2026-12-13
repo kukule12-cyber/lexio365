@@ -796,7 +796,7 @@ body.editing .ph-swap{display:flex}
         best[0].forEach((el) => { const fz = parseFloat(getComputedStyle(el).fontSize); el.style.fontSize = Math.max(best[1], Math.floor(fz * 0.93)) + 'px'; });
       }
     }
-    const refit = (keep) => fitSlide(slides[cur], keep);
+    const refit = (keep) => { fitSlide(slides[cur], keep); if (window.__lexioInk) window.__lexioInk(slides[cur]); }; // 1.9.2: 글자 크기가 바뀌면 가운데 맞춤도 다시
     window.addEventListener('resize', () => { fit(); refit(); }); fit();
     try { window.parent && window.parent !== window && window.parent.addEventListener('resize', () => setTimeout(reserveX, 50)); } catch (e) {}
     stage.addEventListener('click', () => setTimeout(() => refit(true), 240)); // 1.8.0: 눌림 효과(살짝 내려감)가 끝난 뒤에 재요
@@ -810,7 +810,7 @@ body.editing .ph-swap{display:flex}
       if (n > cur && !document.body.classList.contains('editing')) $$('.step', slides[n]).forEach((x) => x.classList.remove('shown')), $$('.reveal', slides[n]).forEach((x) => x.classList.remove('open'));
       slides.forEach((s, i) => { s.classList.toggle('on', i === n); s.classList.remove('in'); });
       cur = n; store.set(KEY, n);
-      const s = slides[n]; if (window.__lexioPos) window.__lexioPos(s); fitSlide(s, true); reserveX(); void s.offsetWidth; s.classList.add('in');
+      const s = slides[n]; if (window.__lexioPos) window.__lexioPos(s); fitSlide(s, true); reserveX(); void s.offsetWidth; s.classList.add('in'); if (window.__lexioInk) window.__lexioInk(s); // 1.9.2: 보이는 장에서 다시 재요(숨은 장은 잴 수 없어요)
       pageNo.textContent = (n + 1) + ' / ' + slides.length; moreDot();
       $$('.toc button').forEach((b, i) => b.classList.toggle('cur', i === n));
       if (!quiet && s.dataset.type && enter[s.dataset.type]) enter[s.dataset.type](s);
@@ -920,10 +920,16 @@ body.editing .ph-swap{display:flex}
       if (el.dataset.inkTr != null) { if (!el.hasAttribute('data-ed')) el.style.translate = ''; delete el.dataset.inkTr; } // 직접 옮긴 자리(data-ed)는 건드리지 않아요
     }
     const inkRg = document.createRange();
-    function inkErr(el, dyPx) { // 실제로 그려진 글자 모양의 세로 가운데 − 칸의 세로 가운데 (무대 px, 아래가 +)
-      inkRg.selectNodeContents(el); const t = inkRg.getBoundingClientRect(), b = el.getBoundingClientRect();
-      const k = el.offsetHeight ? b.height / el.offsetHeight : 0; if (!t.height || !k) return null;
-      return (t.top + t.height / 2 - b.top - b.height / 2) / k - dyPx;
+    function inkErr(el, q) { // 실제로 그려진 글자 모양의 세로 가운데 − 칸의 세로 가운데 (무대 px, 아래가 +)
+      inkRg.selectNodeContents(el); const b = el.getBoundingClientRect(), k = el.offsetHeight ? b.height / el.offsetHeight : 0;
+      const rs = Array.from(inkRg.getClientRects()).filter((x) => x.width > 1); if (!rs.length || !k) return null;
+      const bc = b.top + b.height / 2;
+      if (rs.length === 1 && q.fA + q.fD > 0) { // 한 줄: 글꼴의 기준선에서 글자 모양을 재요(가운뎃점처럼 다른 글꼴로 그려지는 글자가 있어도 맞게)
+        const R = rs[0], kk = R.height / (q.fA + q.fD), base = R.top + q.fA * kk;
+        return (base - (q.aA - q.aD) / 2 * kk - bc) / k;
+      }
+      const t = inkRg.getBoundingClientRect();
+      return (t.top + t.height / 2 - bc) / k - q.dy * q.fz;
     }
     function inkMeasure(el) { // 읽기만 해요 (화면을 바꾸지 않음)
       if (!inkOk(el)) return null;
@@ -938,8 +944,9 @@ body.editing .ph-swap{display:flex}
       dy = Math.max(-0.12, Math.min(0.12, dy / fz)); dx = Math.max(-0.08, Math.min(0.08, dx / fz));
       if (Math.abs(dy) < 0.004) dy = 0; if (Math.abs(dx) < 0.004) dx = 0;
       const own = ownBox(cs) && cs.display !== 'inline';
-      { inkRg.selectNodeContents(el); const tr = inkRg.getBoundingClientRect(), br = el.getBoundingClientRect(), kk = el.offsetHeight ? br.height / el.offsetHeight : 1; el.dataset.inkDbg = [dy * fz, m.fontBoundingBoxAscent, m.fontBoundingBoxDescent, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent, (tr.top - br.top) / kk, tr.height / kk, br.height / kk, inkRg.getClientRects().length].map((v) => (+v).toFixed(1)).join(','); }
-      return { t, fz, dy, dx, own, e0: own ? inkErr(el, dy * fz) : null, pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0, pl: parseFloat(cs.paddingLeft) || 0, pr: parseFloat(cs.paddingRight) || 0, bs: cs.boxSizing, h: cs.height };
+      const r = { t, fz, dy, dx, own, fA: m.fontBoundingBoxAscent, fD: m.fontBoundingBoxDescent, aA: m.actualBoundingBoxAscent, aD: m.actualBoundingBoxDescent, e0: null, pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0, pl: parseFloat(cs.paddingLeft) || 0, pr: parseFloat(cs.paddingRight) || 0, bs: cs.boxSizing, h: cs.height };
+      if (own) r.e0 = inkErr(el, r);
+      return r;
     }
     /* 세로: 위·아래 여백 차이(u)를 바꿔 글자를 옮겨요. 반대쪽 여백이 모자라면 한쪽에만 더해요 */
     function inkV(r, u) { const h = u / 2; return h >= 0 ? (r.pb >= h ? [r.pt + h, r.pb - h] : [r.pt + u, r.pb]) : (r.pt >= -h ? [r.pt + h, r.pb - h] : [r.pt, r.pb - u]); }
@@ -949,7 +956,8 @@ body.editing .ph-swap{display:flex}
       el.dataset.inkFor = r.t;
       if (!r.own) { if ((!r.dy && !r.dx) || el.hasAttribute('data-ed') || el.style.translate) return; el.style.translate = r.dx.toFixed(3) + 'em ' + r.dy.toFixed(3) + 'em'; el.dataset.inkTr = ''; return; }
       // 칸이 있는 글자: 실제로 잰 어긋남(e0)만큼 안쪽 여백으로 옮겨요. 글자 크기의 1/4보다 크게 어긋난 것은 일부러 그렇게 둔 배치라 건드리지 않아요
-      const e0 = r.e0 != null ? r.e0 : -r.dy * r.fz;
+      if (r.e0 == null) return; // 숨은 장이라 잴 수 없어요. 그 장을 열 때 다시 맞춰요
+      const e0 = r.e0;
       const doV = Math.abs(e0) > 0.75 && Math.abs(e0) < r.fz * 0.25;
       const sh = (a, b, d) => { const v = d * r.fz; if (!v) return [a, b]; if (v > 0) return b >= v ? [a + v, b - v] : [a + 2 * v, b]; return a >= -v ? [a + v, b - v] : [a, b - 2 * v]; };
       const [pl, pr] = sh(r.pl, r.pr, r.dx);
@@ -966,7 +974,7 @@ body.editing .ph-swap{display:flex}
       const u2 = k > 0.15 && k < 1.5 ? r.u - e1 / k : (Math.abs(e1) < Math.abs(r.e0v) ? r.u : 0);
       const [pt, pb] = inkV(r, u2); inkSet(el, pt, pb, r.pl2, r.pr2);
     }
-    const inkE1 = (el, r) => (r && r.own && r.u ? inkErr(el, r.dy * r.fz) : null);
+    const inkE1 = (el, r) => (r && r.own && r.u ? inkErr(el, r) : null);
     function inkOne(el) { inkReset(el); const r = inkMeasure(el); inkApply(el, r); inkCal(el, r, inkE1(el, r)); }
     function inkFit(root) { // 지우기 → 모두 재기 → 모두 넣기 → 다시 재서 맞추기 (화면 계산을 몇 번만 하려고)
       const els = $$(INK, root || document); els.forEach(inkReset); const rs = els.map(inkMeasure); els.forEach((el, i) => inkApply(el, rs[i]));

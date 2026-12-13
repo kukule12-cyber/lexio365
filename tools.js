@@ -167,8 +167,8 @@
       return `<div class="split">
           <div class="col">${s.name ? `<p class="key">${esc(s.name)}</p>` : ''}${s.body ? `<p class="body">${esc(s.body)}</p>` : ''}<div class="row tm-pre">${pre}<button class="chip-btn" data-add="30">+30초</button></div></div>
           <div class="tm" data-sec="${sec}">
-            <svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="180" fill="none" stroke="#F2F4F6" stroke-width="22"/><circle class="tm-ring" cx="200" cy="200" r="180" fill="none" stroke="${P.point}" stroke-width="22" stroke-linecap="round" transform="rotate(-90 200 200)" pathLength="1" stroke-dasharray="1 1"/></svg>
-            <p class="tm-num">${mm(sec)}</p>
+            <div class="tm-face"><svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="180" fill="none" stroke="#F2F4F6" stroke-width="22"/><circle class="tm-ring" cx="200" cy="200" r="180" fill="none" stroke="${P.point}" stroke-width="22" stroke-linecap="round" transform="rotate(-90 200 200)" pathLength="1" stroke-dasharray="1 1"/></svg>
+            <p class="tm-num">${mm(sec)}</p></div>
             <div class="t-btns"><button class="big-btn tm-go">시작</button><button class="big-btn ghost tm-reset">다시</button></div>
           </div></div>`;
     },
@@ -379,8 +379,9 @@
 .sb-bar{height:14px;border-radius:7px;background:#fff;overflow:hidden}.sb-bar i{display:block;height:100%;width:0;background:var(--point);border-radius:7px;transition:width .4s}
 /* 타이머 */
 .tm{position:relative;height:100%;max-height:600px;aspect-ratio:1/1.12;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:24px}
-.tm svg{width:100%;flex:1;min-height:0}
-.tm-num{position:absolute;left:0;right:0;top:37%;margin:0;text-align:center;font-family:'Do Hyeon';font-size:140px;line-height:1;transform:translateY(-50%)}
+.tm-face{position:relative;flex:1;min-height:0;aspect-ratio:1/1;max-width:100%;container-type:size}
+.tm-face svg{position:absolute;inset:0;width:100%;height:100%}
+.tm-num{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;font-family:'Do Hyeon';font-size:122px;font-size:min(140px,26cqw);line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tm.end .tm-num{color:var(--point)}
 .tm-pre .chip-btn{min-height:80px}
 /* 발표자 뽑기 */

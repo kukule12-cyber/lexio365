@@ -360,8 +360,8 @@
         <div class="split">
           <ol class="points">${tasks}</ol>
           <div class="big-timer grow" data-nodrag data-min="${s.minutes}">
-            <svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="180" fill="none" stroke="#F2F4F6" stroke-width="22"/><circle class="ring" cx="200" cy="200" r="180" fill="none" stroke="${L.meta.point}" stroke-width="22" stroke-linecap="round" transform="rotate(-90 200 200)" pathLength="1" stroke-dasharray="1 1"/></svg>
-            <p class="t-num">${String(s.minutes).padStart(2, '0')}:00</p>
+            <div class="t-face"><svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="180" fill="none" stroke="#F2F4F6" stroke-width="22"/><circle class="ring" cx="200" cy="200" r="180" fill="none" stroke="${L.meta.point}" stroke-width="22" stroke-linecap="round" transform="rotate(-90 200 200)" pathLength="1" stroke-dasharray="1 1"/></svg>
+            <p class="t-num">${String(s.minutes).padStart(2, '0')}:00</p></div>
             <div class="t-btns"><button class="big-btn t-go">시작</button><button class="big-btn ghost t-reset">다시</button></div>
           </div>
         </div>`;
@@ -554,8 +554,9 @@ body.editing .cover-pick{display:flex}
 @keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
 /* 큰 타이머 */
 .big-timer{position:relative;height:100%;max-height:660px;aspect-ratio:1/1.08;justify-self:center;display:flex;flex-direction:column;align-items:center;gap:28px}
-.big-timer svg{width:100%;flex:1;min-height:0}
-.t-num{position:absolute;left:0;right:0;top:36%;margin:0;text-align:center;font-family:'Do Hyeon';font-size:150px;line-height:1;transform:translateY(-50%)}
+.t-face{position:relative;flex:1;min-height:0;aspect-ratio:1/1;max-width:100%;container-type:size}
+.t-face svg{position:absolute;inset:0;width:100%;height:100%}
+.t-num{position:absolute;inset:0;margin:0;display:flex;align-items:center;justify-content:center;font-family:'Do Hyeon';font-size:130px;font-size:min(150px,26cqw);line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
 .t-btns{display:flex;gap:20px}.t-btns .big-btn{align-self:auto}
 .big-timer.end .t-num{color:var(--point)}
 /* 생활 속 사례 */
@@ -795,7 +796,7 @@ body.editing .ph-swap{display:flex}
         best[0].forEach((el) => { const fz = parseFloat(getComputedStyle(el).fontSize); el.style.fontSize = Math.max(best[1], Math.floor(fz * 0.93)) + 'px'; });
       }
     }
-    const refit = (keep) => fitSlide(slides[cur], keep);
+    const refit = (keep) => { fitSlide(slides[cur], keep); if (window.__lexioInk) window.__lexioInk(slides[cur]); }; // 1.9.2: 글자 크기가 바뀌면 가운데 맞춤도 다시
     window.addEventListener('resize', () => { fit(); refit(); }); fit();
     try { window.parent && window.parent !== window && window.parent.addEventListener('resize', () => setTimeout(reserveX, 50)); } catch (e) {}
     stage.addEventListener('click', () => setTimeout(() => refit(true), 240)); // 1.8.0: 눌림 효과(살짝 내려감)가 끝난 뒤에 재요
@@ -809,7 +810,7 @@ body.editing .ph-swap{display:flex}
       if (n > cur && !document.body.classList.contains('editing')) $$('.step', slides[n]).forEach((x) => x.classList.remove('shown')), $$('.reveal', slides[n]).forEach((x) => x.classList.remove('open'));
       slides.forEach((s, i) => { s.classList.toggle('on', i === n); s.classList.remove('in'); });
       cur = n; store.set(KEY, n);
-      const s = slides[n]; if (window.__lexioPos) window.__lexioPos(s); fitSlide(s, true); reserveX(); void s.offsetWidth; s.classList.add('in');
+      const s = slides[n]; if (window.__lexioPos) window.__lexioPos(s); fitSlide(s, true); reserveX(); void s.offsetWidth; s.classList.add('in'); if (window.__lexioInk) window.__lexioInk(s); // 1.9.2: 보이는 장에서 다시 재요(숨은 장은 잴 수 없어요)
       pageNo.textContent = (n + 1) + ' / ' + slides.length; moreDot();
       $$('.toc button').forEach((b, i) => b.classList.toggle('cur', i === n));
       if (!quiet && s.dataset.type && enter[s.dataset.type]) enter[s.dataset.type](s);
@@ -898,7 +899,102 @@ body.editing .ph-swap{display:flex}
       (function f(t) { const k = (t - t0) / 1700; cx.clearRect(0, 0, cv.width, cv.height); if (k >= 1) return; ps.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += 1.1; p.a += .2; cx.save(); cx.globalAlpha = 1 - k; cx.translate(p.x, p.y); cx.rotate(p.a); cx.fillStyle = p.c; cx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); cx.restore(); }); requestAnimationFrame(f); })(t0);
     }
     function flash() { const f = $('.flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
-    window.__deck = { confetti, flash, toast, store, reduce, scale: () => S, refit: (keep) => refit(keep) };
+    /* 1.9.2: 글자 가운데 맞춤 — 도현체·주아체 같은 글꼴은 글자 모양이 줄 칸보다 살짝 위에 그려져요.
+       동그라미·네모 안에 들어가는 숫자와 버튼 글자를, 실제로 그려지는 글자 모양(잉크) 기준으로 가운데에 옮겨요. */
+    const INK = 'button,.num,.chip-btn,.pill-btn,.dc-card,.die b,.pk-big,.tm-num,.t-num,.m-num,.sb-score,.sb-name,.mc-btn,.ox-btn,.rh-count,.jg-c,.sf-b,.el-n,.li-n,.wm-ipin span,.gr-g span,.bt-c,.wh-out,.vt-m,.vt-p,.pn-song i,.ch-tab,.sol-btn,.stp-b,.nc-ex,.qtype,.bin-name,.sort-item.txt,[data-ink]';
+    const INK_XY = '.num,.tm-num,.t-num,.m-num,.pk-big,.dc-card,.die b,.el-n,.li-n,.jg-c,.bt-c,[data-ink="xy"]';
+    const inkCv = document.createElement('canvas').getContext('2d');
+    const TEXTY = /^(B|I|SMALL|SPAN|SUB|SUP|EM|STRONG)$/;
+    function inkOk(el) { // 글자만 들어 있는 칸만 (아이콘이 같이 있으면 아이콘까지 움직이므로 빼요)
+      for (const c of el.children) { if (!TEXTY.test(c.tagName) || c.children.length) return false; }
+      return /\S/.test(el.textContent || '');
+    }
+    /* 글자에 자기 테두리·배경이 있으면(버튼 등) 칸째 움직이면 소용없으니, 칸은 두고 안쪽 여백으로 글자만 옮겨요.
+       테두리·배경이 없으면(원 안의 숫자 등) 글자 칸을 translate로 옮겨요. */
+    function ownBox(cs) {
+      const bg = cs.backgroundColor;
+      return (bg && bg !== 'transparent' && !/,\s*0\)$/.test(bg)) || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderLeftWidth) > 0 || (cs.boxShadow && cs.boxShadow !== 'none');
+    }
+    function inkReset(el) { // 전에 넣은 값을 지워 원래 모습으로
+      if (el.dataset.inkPad != null) { const o = el.dataset.inkPad.split('|'); el.style.paddingTop = o[0]; el.style.paddingBottom = o[1]; el.style.paddingLeft = o[2]; el.style.paddingRight = o[3]; delete el.dataset.inkPad; }
+      if (el.dataset.inkTr != null) { if (!el.hasAttribute('data-ed')) el.style.translate = ''; delete el.dataset.inkTr; } // 직접 옮긴 자리(data-ed)는 건드리지 않아요
+    }
+    const inkRg = document.createRange();
+    function inkErr(el, q) { // 실제로 그려진 글자 모양의 세로 가운데 − 칸의 세로 가운데 (무대 px, 아래가 +)
+      inkRg.selectNodeContents(el); const b = el.getBoundingClientRect(), k = el.offsetHeight ? b.height / el.offsetHeight : 0;
+      const rs = Array.from(inkRg.getClientRects()).filter((x) => x.width > 1); if (!rs.length || !k) return null;
+      const bc = b.top + b.height / 2;
+      if (rs.length === 1 && q.fA + q.fD > 0) { // 한 줄: 글꼴의 기준선에서 글자 모양을 재요(가운뎃점처럼 다른 글꼴로 그려지는 글자가 있어도 맞게)
+        const R = rs[0], kk = R.height / (q.fA + q.fD), base = R.top + q.fA * kk;
+        return (base - (q.aA - q.aD) / 2 * kk - bc) / k;
+      }
+      const t = inkRg.getBoundingClientRect();
+      return (t.top + t.height / 2 - bc) / k - q.dy * q.fz;
+    }
+    function inkMeasure(el) { // 읽기만 해요 (화면을 바꾸지 않음)
+      if (!inkOk(el)) return null;
+      const cs = getComputedStyle(el), fz = parseFloat(cs.fontSize) || 16, t = el.textContent.trim().replace(/\s+/g, ' ');
+      const lines = t.length > 14 && el.getClientRects().length > 1;
+      inkCv.font = `${cs.fontStyle} ${cs.fontWeight} ${fz}px ${cs.fontFamily}`;
+      const m = inkCv.measureText(lines ? t.slice(0, 14) : t);
+      if (!m.fontBoundingBoxAscent && m.fontBoundingBoxAscent !== 0) return null; // 이 브라우저는 재지 못해요
+      let dy = ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) - (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent)) / 2;
+      let dx = 0;
+      if (!lines && el.matches(INK_XY)) dx = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight + m.width) / 2;
+      dy = Math.max(-0.12, Math.min(0.12, dy / fz)); dx = Math.max(-0.08, Math.min(0.08, dx / fz));
+      if (Math.abs(dy) < 0.004) dy = 0; if (Math.abs(dx) < 0.004) dx = 0;
+      const own = ownBox(cs) && cs.display !== 'inline';
+      const r = { t, fz, dy, dx, own, fA: m.fontBoundingBoxAscent, fD: m.fontBoundingBoxDescent, aA: m.actualBoundingBoxAscent, aD: m.actualBoundingBoxDescent, e0: null, pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0, pl: parseFloat(cs.paddingLeft) || 0, pr: parseFloat(cs.paddingRight) || 0, bs: cs.boxSizing, h: cs.height };
+      if (own) r.e0 = inkErr(el, r);
+      return r;
+    }
+    /* 세로: 위·아래 여백 차이(u)를 바꿔 글자를 옮겨요. 반대쪽 여백이 모자라면 한쪽에만 더해요 */
+    function inkV(r, u) { const h = u / 2; return h >= 0 ? (r.pb >= h ? [r.pt + h, r.pb - h] : [r.pt + u, r.pb]) : (r.pt >= -h ? [r.pt + h, r.pb - h] : [r.pt, r.pb - u]); }
+    function inkSet(el, pt, pb, pl, pr) { el.style.paddingTop = pt.toFixed(2) + 'px'; el.style.paddingBottom = pb.toFixed(2) + 'px'; el.style.paddingLeft = pl.toFixed(2) + 'px'; el.style.paddingRight = pr.toFixed(2) + 'px'; }
+    function inkApply(el, r) {
+      if (!r) return;
+      el.dataset.inkFor = r.t;
+      if (!r.own) { if ((!r.dy && !r.dx) || el.hasAttribute('data-ed') || el.style.translate) return; el.style.translate = r.dx.toFixed(3) + 'em ' + r.dy.toFixed(3) + 'em'; el.dataset.inkTr = ''; return; }
+      // 칸이 있는 글자: 실제로 잰 어긋남(e0)만큼 안쪽 여백으로 옮겨요. 글자 크기의 1/4보다 크게 어긋난 것은 일부러 그렇게 둔 배치라 건드리지 않아요
+      if (r.e0 == null) return; // 숨은 장이라 잴 수 없어요. 그 장을 열 때 다시 맞춰요
+      const e0 = r.e0;
+      const doV = Math.abs(e0) > 0.75 && Math.abs(e0) < r.fz * 0.25;
+      const sh = (a, b, d) => { const v = d * r.fz; if (!v) return [a, b]; if (v > 0) return b >= v ? [a + v, b - v] : [a + 2 * v, b]; return a >= -v ? [a + v, b - v] : [a, b - 2 * v]; };
+      const [pl, pr] = sh(r.pl, r.pr, r.dx);
+      if (!doV && pl === r.pl && pr === r.pr) return;
+      r.u = doV ? -2 * e0 : 0; r.e0v = e0; r.pl2 = pl; r.pr2 = pr;
+      const [pt, pb] = doV ? inkV(r, r.u) : [r.pt, r.pb];
+      el.dataset.inkPad = [el.style.paddingTop, el.style.paddingBottom, el.style.paddingLeft, el.style.paddingRight].join('|');
+      inkSet(el, pt, pb, pl, pr);
+    }
+    /* 한 번 옮긴 뒤 다시 재서, 칸이 여백에 따라 달리 움직이는 경우(높이가 정해진 칸 등)까지 맞춰요 */
+    function inkCal(el, r, e1) {
+      if (!r || !r.own || !r.u || e1 == null || Math.abs(e1) <= 0.75) return;
+      const k = (e1 - r.e0v) / r.u;
+      const u2 = k > 0.15 && k < 1.5 ? r.u - e1 / k : (Math.abs(e1) < Math.abs(r.e0v) ? r.u : 0);
+      const [pt, pb] = inkV(r, u2); inkSet(el, pt, pb, r.pl2, r.pr2);
+    }
+    const inkE1 = (el, r) => (r && r.own && r.u ? inkErr(el, r) : null);
+    function inkOne(el) { inkReset(el); const r = inkMeasure(el); inkApply(el, r); inkCal(el, r, inkE1(el, r)); }
+    function inkFit(root) { // 지우기 → 모두 재기 → 모두 넣기 → 다시 재서 맞추기 (화면 계산을 몇 번만 하려고)
+      const els = $$(INK, root || document); els.forEach(inkReset); const rs = els.map(inkMeasure); els.forEach((el, i) => inkApply(el, rs[i]));
+      const e1 = els.map((el, i) => inkE1(el, rs[i])); els.forEach((el, i) => inkCal(el, rs[i], e1[i]));
+    }
+    let inkT = 0;
+    const inkMo = new MutationObserver((ms) => {
+      if (inkT) return;
+      inkT = requestAnimationFrame(() => { inkT = 0; const seen = new Set();
+        ms.forEach((r) => { let el = r.target.nodeType === 3 ? r.target.parentElement : r.target; while (el && el !== document.body) { if (el.matches && el.matches(INK)) { seen.add(el); break; } el = el.parentElement; }
+          r.addedNodes && r.addedNodes.forEach((n) => { if (n.nodeType !== 1) return; if (n.matches(INK)) seen.add(n); n.querySelectorAll(INK).forEach((x) => seen.add(x)); }); });
+        seen.forEach((el) => { if (el.dataset.inkFor !== el.textContent.trim().replace(/\s+/g, ' ')) inkOne(el); });
+      });
+    });
+    inkMo.observe(document.body, { subtree: true, childList: true, characterData: true });
+    inkFit();
+    if (document.fonts) { document.fonts.ready.then(() => inkFit()); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => inkFit()); }
+    let inkRz = 0; addEventListener('resize', () => { clearTimeout(inkRz); inkRz = setTimeout(() => inkFit(), 200); });
+    window.__lexioInk = inkFit;
+    window.__deck = { confetti, flash, toast, store, reduce, scale: () => S, refit: (keep) => refit(keep), ink: inkFit };
 
     /* 눌러서 공개 */
     $$('.reveal .big-btn').forEach((b) => b.onclick = (e) => { const st = b.closest('.step:not(.shown)'); if (st && !document.body.classList.contains('editing')) { showStep(st); return; } b.closest('.reveal').classList.add('open'); moreDot(); });
@@ -1528,13 +1624,45 @@ ${hasTool && TOOLS ? `<script>{window.__toolGeo=(${TOOLS.geo.toString()})();(${T
   }
   function renderWorksheet(L) {
     const W = L.worksheet, m = L.meta, point = m.point;
+    /* 1.9.2: 활동지 문제를 모양(type)대로 그려요 — 동그라미·고르기·OX·선 잇기·나누기는 보기 낱말(그림)을 칸에 그리고, 쓰는 문제만 줄칸.
+       서버 1.6.14 필드: circle{items,answer} choice{questions[{q,options,answer}]} ox{questions[{q,answer}]} match{pairs[[왼,오]]}
+       sort{bins,items[{text,bin}]} fill{rows,answers} write{lines}. 예전 수업(kind만 있음)은 예전대로 그려요. 정답(answer·key)은 학생 활동지에 쓰지 않아요. */
+    const NUMS = '①②③④⑤⑥';
+    const word = (x) => (x && typeof x === 'object' ? x : { text: x });
+    const chip = (x) => { const w = word(x), src = w.img || w.src; return `<div class="ws-chip${src ? ' pic' : ''}">${src ? `<img src="${esc(src)}" alt="">` : ''}<span>${esc(w.text || '')}</span></div>`; };
+    const gridCols = (n) => (n <= 4 ? n : n <= 6 ? 3 : 4);
+    const choiceLike = /동그라미|골라|고르|고른|선으로|이어|잇기|나누어|분류|O\s*[,·]?\s*X|○|맞으면|틀리면|표시해/;
+    const miss = '<p class="ws-miss">이 문제에 고를 낱말(보기)이 오지 않았어요. 활동지를 다시 만들면 보기가 함께 나와요. (인쇄에는 이 안내 대신 쓰는 칸이 나와요)</p>';
+    const lines = (n) => `<div class="ws-lines">${'<i></i>'.repeat(n || 3)}</div>`;
+    const blankFill = (r) => esc(r).replace(/\(\s*\)|_{2,}|\(\s{2,}\)/g, '<span class="ws-blank"></span>');
     const acts = W.acts.map((a) => {
       let inner = '';
-      if (a.kind === 'circle-shapes') inner = `<div class="ws-shapes">${a.shapes.map((k) => `<div class="ws-shape">${shape(k, point, { fill: '#F5F6F8', sw: 4 })}</div>`).join('')}</div>`;
+      const type = a.type || '';
+      const qs = Array.isArray(a.questions) ? a.questions.filter((q) => q && q.q) : [];
+      if (a.kind === 'circle-shapes' && Array.isArray(a.shapes)) inner = `<div class="ws-shapes">${a.shapes.map((k) => `<div class="ws-shape">${shape(k, point, { fill: '#F5F6F8', sw: 4 })}</div>`).join('')}</div>`;
       else if (a.kind === 'label-diagram') inner = wsDiagram(a.diagram, point);
-      else if (a.kind === 'blanks') inner = `<div class="ws-two">${wsDiagram(a.diagram, point)}<ul class="ws-blanks">${a.rows.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
-      else if (a.kind === 'lines') inner = `<div class="ws-lines">${'<i></i>'.repeat(a.lines || 3)}</div>`;
-      return `<section class="ws-act"><h3>${esc(a.title)}</h3><p class="ws-guide">${esc(a.guide)}</p>${inner}</section>`;
+      else if (type === 'circle' && Array.isArray(a.items) && a.items.length) {
+        inner = `<div class="ws-chips" style="--c:${gridCols(a.items.length)}">${a.items.map(chip).join('')}</div>`;
+      } else if (type === 'choice' && qs.length) {
+        inner = qs.map((q, k) => { const o = (q.options || []).slice(0, 6);
+          return `<div class="ws-q"><p class="ws-qt">${qs.length > 1 ? `<b>${k + 1}.</b> ` : ''}${esc(q.q)}</p><div class="ws-opts" style="--c:${o.length === 3 ? 3 : 2}">${o.map((x, n) => `<div class="ws-opt"><b>${NUMS[n]}</b><span>${esc(word(x).text)}</span></div>`).join('')}</div></div>`; }).join('');
+      } else if (type === 'ox' && qs.length) {
+        inner = `<div class="ws-ox">${qs.map((q, k) => `<div class="ws-oxr"><b>${k + 1}.</b><span>${esc(q.q)}</span><i>O</i><i>X</i></div>`).join('')}</div>`;
+      } else if (type === 'match' && Array.isArray(a.pairs) && a.pairs.length > 1) {
+        const P2 = a.pairs.filter((p) => Array.isArray(p) && p.length > 1), right = P2.map((p) => p[1]), n = right.length;
+        const sh = n > 2 ? 2 : 1, uniqMix = right.slice(sh).concat(right.slice(0, sh)); // 오른쪽을 밀어 섞어요(어느 줄도 바로 옆이 정답이 되지 않게)
+        inner = `<div class="ws-match">${P2.map((p, k) => `<div class="ws-ml">${esc(p[0])}<i></i></div><div></div><div class="ws-mr"><i></i>${esc(uniqMix[k])}</div>`).join('')}</div>`;
+      } else if (type === 'sort' && Array.isArray(a.bins) && a.bins.length && Array.isArray(a.items) && a.items.length) {
+        inner = `<div class="ws-chips bank" style="--c:${gridCols(a.items.length)}">${a.items.map(chip).join('')}</div>
+          <div class="ws-bins" style="--c:${a.bins.length}">${a.bins.map((b) => `<div class="ws-bin"><p>${esc(b)}</p></div>`).join('')}</div>`;
+      } else if (type === 'fill' && Array.isArray(a.rows) && a.rows.length) {
+        inner = `<ol class="ws-fill">${a.rows.map((r) => `<li>${blankFill(r)}</li>`).join('')}</ol>`;
+      } else if (a.kind === 'blanks' && !type) inner = `<div class="ws-two${a.diagram ? '' : ' one'}">${a.diagram ? wsDiagram(a.diagram, point) : ''}<ul class="ws-blanks">${(a.rows || []).map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`;
+      else {
+        const n = a.lines || 3;
+        inner = (choiceLike.test((a.title || '') + ' ' + (a.guide || '')) || (type && type !== 'write') ? miss : '') + lines(n);
+      }
+      return `<section class="ws-act"><h3>${esc(a.title)}</h3>${a.guide ? `<p class="ws-guide">${esc(a.guide)}</p>` : ''}${inner}</section>`;
     }).join('');
     const self = W.self.map((t) => `<tr><td>${esc(t)}</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr>`).join('');
     return `<!DOCTYPE html>
@@ -1564,6 +1692,31 @@ h1{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:24pt;line-height:1.
 .ws-two{display:grid;grid-template-columns:42% 1fr;gap:5mm;align-items:center}
 .ws-two .ws-svg{max-height:50mm}
 .ws-blanks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5mm;font-size:13pt}
+.ws-two.one{grid-template-columns:1fr}
+.ws-chips{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:2.5mm}
+.ws-chip{min-height:13mm;border:1.4px solid #B0B8C1;border-radius:3mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm;padding:1.5mm 2mm;text-align:center;font-family:'Do Hyeon';font-size:14pt;line-height:1.2;break-inside:avoid}
+.ws-chip.pic img{width:100%;height:22mm;object-fit:contain}
+.ws-chips.bank .ws-chip{min-height:10mm;font-size:12.5pt;border-style:dashed}
+.ws-q{display:flex;flex-direction:column;gap:2mm;break-inside:avoid}.ws-q+.ws-q{margin-top:2.5mm}
+.ws-qt{margin:0;font-size:12pt}.ws-qt b{font-family:'Do Hyeon';font-weight:400}
+.ws-opts{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:2mm}
+.ws-opt{display:flex;align-items:center;gap:2.5mm;min-height:10mm;border:1.2px solid #D1D6DB;border-radius:2.5mm;padding:1.5mm 3mm;font-size:12pt;line-height:1.25}
+.ws-opt b{flex:none;font-family:'Do Hyeon';font-weight:400;font-size:14pt;color:${point}}
+.ws-ox{display:flex;flex-direction:column}
+.ws-oxr{display:grid;grid-template-columns:7mm 1fr 11mm 11mm;gap:2mm;align-items:center;padding:2mm 0;border-bottom:1.2px dashed #D1D6DB;font-size:12pt;break-inside:avoid}
+.ws-oxr b{font-family:'Do Hyeon';font-weight:400}
+.ws-oxr i{font-style:normal;width:10mm;height:10mm;border:1.4px solid #B0B8C1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Do Hyeon';font-size:14pt;color:#8B95A1}
+.ws-match{display:grid;grid-template-columns:minmax(0,1fr) 26mm minmax(0,1fr);row-gap:3mm;align-items:center}
+.ws-ml,.ws-mr{display:flex;align-items:center;gap:3mm;min-height:11mm;border:1.2px solid #D1D6DB;border-radius:2.5mm;padding:1.5mm 3mm;font-size:12pt;line-height:1.25}
+.ws-ml{justify-content:space-between}.ws-mr{justify-content:flex-start}
+.ws-ml i,.ws-mr i{flex:none;width:3.2mm;height:3.2mm;border-radius:50%;background:#191F28}
+.ws-ml i{margin-right:-4.6mm}.ws-mr i{margin-left:-4.6mm}
+.ws-bins{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:3mm;margin-top:1mm}
+.ws-bin{border:1.4px solid #B0B8C1;border-radius:3mm;min-height:30mm;padding:2mm 3mm}
+.ws-bin p{margin:0;padding-bottom:1.5mm;border-bottom:1.2px solid #E5E8EB;font-family:'Do Hyeon';font-size:13pt;text-align:center;color:${point}}
+.ws-fill{margin:0;padding-left:6mm;display:flex;flex-direction:column;gap:3.5mm;font-size:12.5pt;line-height:1.5}
+.ws-blank{display:inline-block;min-width:26mm;border-bottom:1.4px solid #191F28;margin:0 1.5mm;transform:translateY(-1mm)}
+.ws-miss{margin:0;padding:2mm 3mm;border-radius:2.5mm;background:#FFF4E5;color:#8A4B00;font-size:10.5pt}
 .ws-lines{display:flex;flex-direction:column}
 .ws-lines i{display:block;height:10mm;border-bottom:1.3px dashed #B0B8C1}
 table{width:100%;border-collapse:collapse;font-size:10.5pt}
@@ -1571,7 +1724,7 @@ th,td{border:1.2px solid #D1D6DB;padding:1.8mm 2.5mm}
 th{background:#F5F6F8;font-weight:400;font-family:'Do Hyeon';font-size:11.5pt}
 td.c{text-align:center;width:15mm;color:#8B95A1}
 .foot{margin-top:auto;font-size:8.5pt;color:#8B95A1;text-align:right}
-@media print{html{background:#fff}.wrap{padding:0}.sheet{margin:0;transform:none!important;width:auto;min-height:auto;padding:0}}
+@media print{html{background:#fff}.ws-miss{display:none}.wrap{padding:0}.sheet{margin:0;transform:none!important;width:auto;min-height:auto;padding:0}}
 </style></head><body><div class="wrap"><main class="sheet">
 <header><div><p class="tag">${m.grade}학년 ${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonRange || m.lessonNo)}차시</p><h1>${esc(L.slides[0].title)}</h1></div>
 <p class="who">6학년 (&nbsp;&nbsp;&nbsp;)반 (&nbsp;&nbsp;&nbsp;)번 이름 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</p></header>
@@ -1593,8 +1746,6 @@ ${acts}
     add('교육', '모든 큰 제목이 질문형이에요', !notQ.length, notQ.length ? notQ.length + '장 고치기' : L.slides.length + '장 모두');
     const quiz = L.slides.find((s) => s.type === 'quiz'); const qn = quiz ? quiz.questions.length : 0;
     add('교육', '확인 퀴즈가 4~5문제예요', qn >= 4 && qn <= 5, qn + '문제 (OX ' + (quiz ? quiz.questions.filter((q) => q.kind === 'ox').length : 0) + ', 객관식 ' + (quiz ? quiz.questions.filter((q) => q.kind === 'mc').length : 0) + ')');
-    const mins = (L.plan.flow || []).reduce((a, f) => a + (+f.min || 0), 0);
-    add('교육', '수업 시간이 40분에 맞아요', mins === (L.meta.minutes || 40), '합계 ' + mins + '분');
     add('교육', '활동지 학습 문제가 질문형이에요', (L.worksheet.problem || '').trim().endsWith('?'), '');
     const tools = L.slides.filter((s) => ['sort', 'parts3d', 'revolve', 'quiz', 'tool'].includes(s.type)).length;
     add('디자인', '직접 해 보는 도구가 2개 이상이에요', tools >= 2, tools + '개 + 타이머·발표자 뽑기');

@@ -26,7 +26,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.9.1';
+const APP_VERSION = '1.9.2';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1200,13 +1200,30 @@ function cleanPicks(L) {
 }
 function applyToolPicks(L, final) {
   const picks = ((L.plan && L.plan.toolPicks) || []).filter(TL.isTool);
-  L.slides = L.slides.filter((s) => s.type !== 'tool' || picks.indexOf(s.tool) >= 0);
+  /* 1.9.2: 도구를 고르면 활동 장 하나를 그 도구 장으로 바꿔요(장을 더 넣지 않아요). 도구를 빼면 원래 활동 장으로 되돌려요 */
+  const back = (s) => {
+    if (s._prev) return s._prev;
+    if (s.role === 'learn') return { type: 'concept', role: s.role, act: s.act, label: s.label || '알아보기', title: s.act ? s.act + '을(를) 알아볼까요?' : '무엇을 알아볼까요?', hl: '' };
+    if (s.role === 'act' || s.role === 'do') return { type: 'activity', role: s.role, act: s.act, label: s.label || '활동', title: s.act ? s.act + '을(를) 해 볼까요?' : '함께 해 볼까요?', hl: '' };
+    return null;
+  };
+  L.slides = L.slides.map((s) => (s.type !== 'tool' || picks.indexOf(s.tool) >= 0 ? s : back(s))).filter(Boolean);
   // 1.5.12: 완성본에는 예시 자료(다른 주제의 글)를 넣지 않아요. 서버가 이 차시 내용으로 채운 도구만 남겨요
   if (final) return;
   const have = L.slides.filter((s) => s.type === 'tool').map((s) => s.tool);
-  let at = L.slides.findIndex((s, i) => i > 0 && (s.type === 'quiz' || s.type === 'activity' || s.type === 'cases'));
-  if (at < 0) at = L.slides.length;
-  picks.filter((id) => have.indexOf(id) < 0).forEach((id, k) => L.slides.splice(at + k, 0, TL.demoSlide(id, L.meta)));
+  picks.filter((id) => have.indexOf(id) < 0).forEach((id) => {
+    // 서버 수업안의 활동 장(시트 주요 활동 한 장)을 바꿔요. AI 없이 만든 뼈대처럼 활동 장 틀이 없으면 예전처럼 활동 앞에 넣어요
+    const k = L.slides.findIndex((s) => s.type === 'activity' && (s.role === 'do' || s.role === 'act'));
+    const t = TL.demoSlide(id, L.meta);
+    if (k >= 0) { const was = L.slides[k]; t.role = was.role; t.act = was.act; t._prev = was; if (was.label) t.label = was.label; L.slides[k] = t; return; }
+    let at = L.slides.findIndex((s, i) => i > 0 && (s.type === 'quiz' || s.type === 'activity' || s.type === 'cases'));
+    if (at < 0) at = L.slides.length;
+    L.slides.splice(at, 0, t);
+  });
+}
+/* 서버에 보낼 수업안: 되돌리기용으로 기억해 둔 장(_prev)은 빼요 */
+function planForServer(P) {
+  const c = clone(P); (c.slides || []).forEach((s) => { delete s._prev; }); return c;
 }
 const tlStar = () => `<i class="tl-rec" title="추천" aria-label="추천">${icon('star')}</i>`;
 function tlTile(x, mode, picks, rec) {
@@ -1305,9 +1322,9 @@ async function build(fix) {
       if (api.live()) { mark(2); await fillPhotos(L); }
     } else if (api.live()) {
       mark(0);
-      const base = await api.call('buildLesson', { part: 'slides', plan: planDraft, fix: fix || '' });
+      const base = await api.call('buildLesson', { part: 'slides', plan: planForServer(planDraft), fix: fix || '' });
       mark(4);
-      const ws = await api.call('buildLesson', { part: 'worksheet', plan: planDraft, lesson: base, fix: fix || '' });
+      const ws = await api.call('buildLesson', { part: 'worksheet', plan: planForServer(planDraft), lesson: base, fix: fix || '' });
       base.worksheet = ws.worksheet || ws; L = base;
       L.plan = Object.assign({}, planDraft.plan, L.plan || {}, { toolPicks: planDraft.plan.toolPicks, toolRec: planDraft.plan.toolRec });
       applyToolPicks(L, true); // 선생님이 빼신 도구는 빼요 (차시 내용으로 채워지지 않은 도구는 예시 글이 섞이지 않게 넣지 않아요)
@@ -1316,6 +1333,7 @@ async function build(fix) {
       for (let i = 0; i < lis.length; i++) { mark(i); await wait(i === 3 ? 900 : 520); }
       L = clone(planDraft);
     }
+    L.slides.forEach((s) => { delete s._prev; });
     L.meta.theme = currentTheme();
     mark(lis.length);
     current = L; await wait(300);
@@ -1641,9 +1659,25 @@ function renderResult() {
   const L = current;
   writeFrame($('#pvSlide'), LexioRender.renderSlides(L)); hookPhoto($('#pvSlide'), L, () => saveCurrentEdits());
   writeFrame($('#pvSheet'), LexioRender.renderWorksheet(L));
+  renderKey(L);
   tab('slide');
-  renderChecks(LexioRender.review(L), null);
+  renderChecks(checksOf(L), null);
   setTimeout(runLayoutCheck, 1600);
+}
+/* 1.9.2: 자동 검수는 서버가 보낸 검사 결과(lesson.review·worksheet.review)를 그대로 보여 줘요.
+   서버 검사가 없는 수업(AI 없이 만든 수업, 예전 수업)만 앱이 볼 수 있는 것을 봐요 */
+function checksOf(L) {
+  const ok = (x) => x && typeof x === 'object' && x.item;
+  const srv = (Array.isArray(L.review) ? L.review : []).concat(Array.isArray(L.worksheet && L.worksheet.review) ? L.worksheet.review : []).filter(ok);
+  return srv.length ? srv.map((x) => ({ group: String(x.group || ''), item: String(x.item), ok: !!x.ok, note: String(x.note || '') })) : LexioRender.review(L);
+}
+/* 1.9.2: 활동지 정답은 앱(선생님 화면)에만 보여요 — 서버가 준 worksheet.key, 없으면 문제마다의 key */
+function renderKey(L) {
+  const W = (L && L.worksheet) || {}, box = $('#sheetKey'); if (!box) return;
+  let rows = Array.isArray(W.key) && W.key.length ? W.key.map((t) => { const i = String(t).lastIndexOf(' → '); return i > 0 ? [String(t).slice(0, i), String(t).slice(i + 3)] : ['', String(t)]; })
+    : (W.acts || []).filter((a) => a && a.key).map((a) => [a.title || '', String(a.key)]);
+  box.hidden = !rows.length; box.open = false;
+  $('#sheetKeyList').innerHTML = rows.map(([t, k]) => `<li>${t ? esc(t) + '<br>' : ''}<b>${esc(k)}</b></li>`).join('');
 }
 function renderChecks(list, layout) {
   const ok = `<span class="ck">${icon('check')}</span>`;
@@ -1655,13 +1689,13 @@ function renderChecks(list, layout) {
     : `<li>${ok}<div>모든 장에서 잘리거나 넘치는 글이 없어요<br><small>지금 미리보기 크기 기준</small></div><span class="grp">디자인</span></li>`;
   const ai = (current && current.meta && current.meta.needAi) || [];
   if (ai.length) html += `<li>${no}<div>사진을 못 찾아 그림으로 둔 곳이 ${ai.length}곳 있어요. 캔바 AI로 만들 때 쓸 설명이에요<br>${ai.map((x) => `<small>${x.slide}장 · ${esc(x.prompt)}</small>`).join('<br>')}</div><span class="grp">사진</span></li>`;
-  if (current && current.meta && current.meta.noGuide) html += `<li>${no}<div>지도서 글 없이 교과서 기준으로 만들었어요<br><small>설정에서 지도서 글을 준비하면 지도서대로 만들어요</small></div><span class="grp">내용</span></li>`;
+  if (current && current.meta && current.meta.noGuide) html += `<li>${no}<div>지도서 글 없이 교과서 기준으로 만들었어요<br><small>${esc(current.meta.noGuideWhy || '설정에서 지도서 글을 준비하면 지도서대로 만들어요')}</small></div><span class="grp">내용</span></li>`;
   $('#checkList').innerHTML = html;
 }
 function runLayoutCheck() {
   let res = [];
   try { const w = $('#pvSlide').contentWindow; if (w && w.__lexioCheck) res = w.__lexioCheck(); } catch (e) { res = []; }
-  if (current) renderChecks(LexioRender.review(current), res);
+  if (current) renderChecks(checksOf(current), res);
 }
 function tab(name) {
   $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));

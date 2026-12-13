@@ -230,6 +230,12 @@ kbd{font-family:inherit;font-size:.72rem;font-weight:700;padding:.1rem .4rem;bor
 .frame.a4{height:min(66rem,calc((100vw - 2rem) * 1.42))}
 .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .pv-tools{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-width:0}
+.key-box{margin-top:.8rem;border:1px solid var(--line);border-radius:14px;padding:.7rem .9rem;background:var(--surface-2)}
+.key-box summary{cursor:pointer;font-weight:700;display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .6rem;list-style:none}
+.key-box summary::-webkit-details-marker{display:none}
+.key-box summary small{font-weight:400;color:var(--muted);font-size:.8rem}
+.key-box ol{margin:.6rem 0 0;padding-left:1.3rem;display:grid;gap:.35rem;font-size:.92rem}
+.key-box li b{font-weight:700}
 .check-list{list-style:none;margin:0;padding:0;display:grid}
 .check-list li{display:grid;grid-template-columns:1.6rem minmax(0,1fr) auto;gap:.6rem;align-items:start;padding:.6rem 0;border-top:1px solid var(--line);font-size:.92rem}
 .check-list li:first-child{border-top:0}
@@ -663,6 +669,7 @@ button.acct:hover{background:var(--row-h)}
         <div class="tile" data-pane="sheet" hidden>
           <div class="frame a4"><iframe id="pvSheet" title="활동지 미리보기"></iframe></div>
           <div class="pv-tools"><button class="btn" id="printBtn"><span data-i="print"></span>인쇄</button></div>
+          <details class="key-box" id="sheetKey" hidden><summary>정답 보기 <small>선생님 화면에만 보여요. 인쇄·학생 화면에는 나오지 않아요</small></summary><ol id="sheetKeyList"></ol></details>
         </div>
         <div class="tile" data-pane="check" hidden><ul class="check-list" id="checkList"></ul></div>
         <div class="tile">
@@ -795,14 +802,14 @@ button.acct:hover{background:var(--row-h)}
 
 <!-- 배포할 때 서버 주소(앱스 스크립트 웹 앱 /exec)를 api에 넣어 두면 선생님들은 가입·로그인만 하면 돼요. 비워 두면 시험 모드. -->
 <script>window.LEXIO_CONFIG = { api: 'https://script.google.com/macros/s/AKfycbxypxR3_EwH0QDnMl0kbkYHnm83bDZ8o6-_ekbBIGXZhyt2axT-kbdq8MSll3FZA2z1/exec' };</script>
-<script src="sample-lesson.js?v=1.9.1"></script>
-<script src="geo-data.js?v=1.9.1"></script>
-<script src="tools-more.js?v=1.9.1"></script>
-<script src="tools-plus.js?v=1.9.1"></script>
-<script src="tools.js?v=1.9.1"></script>
-<script src="lesson-data.js?v=1.9.1"></script>
-<script src="lesson-extra.js?v=1.9.1"></script>
-<script src="render.js?v=1.9.1"></script>
-<script src="app.js?v=1.9.1"></script>
+<script src="sample-lesson.js?v=1.9.2"></script>
+<script src="geo-data.js?v=1.9.2"></script>
+<script src="tools-more.js?v=1.9.2"></script>
+<script src="tools-plus.js?v=1.9.2"></script>
+<script src="tools.js?v=1.9.2"></script>
+<script src="lesson-data.js?v=1.9.2"></script>
+<script src="lesson-extra.js?v=1.9.2"></script>
+<script src="render.js?v=1.9.2"></script>
+<script src="app.js?v=1.9.2"></script>
 </body>
 </html>

@@ -1435,6 +1435,7 @@ ${layoutCss(t, ink, acc)}`;
 .tcard{border-width:0 0 4px;border-radius:0;background:none;padding-left:0}`);
     if (t.deco === 'dots') out.push(`
 .slide:not([data-type=cover])::after{content:"";position:absolute;left:40px;bottom:36px;width:196px;height:84px;background:radial-gradient(circle,${tint(P, 0.45)} 5px,transparent 6px) 0 0/28px 28px;pointer-events:none;z-index:-1}
+.slide:has(.credit)::after{display:none}
 .slide{z-index:0}`);
     if (t.deco === 'blob') out.push(`
 .slide::before{content:"";position:absolute;right:-120px;top:-140px;width:440px;height:440px;border-radius:50%;background:${tint(P, 0.16)};pointer-events:none;z-index:-1}
@@ -1492,7 +1493,7 @@ ${layoutCss(t, ink, acc)}`;
     <p class="made">렉시오 365로 만든 수업 · v${VERSION} · 제작자 김동규</p></div></div>
   <div class="lightbox" role="dialog" aria-label="크게 보기"><div class="lb-img"></div><p class="lb-cap"></p>
     <button class="lb-btn lb-x" aria-label="닫기">${ICON.close}</button><button class="lb-btn lb-l" aria-label="이전 그림">${ICON.prev}</button><button class="lb-btn lb-r" aria-label="다음 그림">${ICON.next}</button></div>
-  <div class="modal" id="toast" style="background:none;pointer-events:none;align-items:flex-end;padding-bottom:140px"><p class="panel note" style="width:auto;padding:24px 40px"></p></div>
+  <div class="modal" id="toast" style="background:none;pointer-events:none;align-items:flex-end;padding-bottom:140px"><p class="panel note" style="width:auto;padding:24px 44px;font-size:36px;color:var(--ink,#191F28);box-shadow:0 8px 30px rgba(0,0,0,.18)"></p></div>
   <div class="flash"></div><canvas class="confetti"></canvas>
 </div>
 <script>window.LESSON=${JSON.stringify(L).replace(/</g, '\\u003c')};</script>

@@ -1,11 +1,11 @@
 /* 렉시오 365 · 수업 JSON → 전자칠판 슬라이드 HTML + A4 활동지 HTML
- * 버전 1.9.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
+ * 버전 1.10.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
  * Claude가 돌려준 수업 JSON(sample-lesson.js 모양)을 정해진 틀로 그려요.
  * 같은 코드가 브라우저(앱 미리보기)와 node(샘플 파일 만들기)에서 모두 돌아요.
  */
 (function (root) {
   'use strict';
-  const VERSION = '1.9.0';
+  const VERSION = '1.10.0';
   const TOOLS = root.LexioTools || (typeof require === 'function' ? require('./tools.js') : null);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -230,7 +230,8 @@
     return t.replace(esc(hl), `<span class="hl">${esc(hl)}</span>`);
   }
   function titleBlock(s, i) {
-    const size = s.title.length <= 13 ? 112 : 96;
+    const big = s._ly === 'hero' || s._ly === 'minimal' || s._ly === 'full_bleed' || s._ly === 'immersive';
+    const size = big ? (s.title.length <= 13 ? 132 : 108) : s.title.length <= 13 ? 112 : 96;
     return `${s.label ? `<p class="label rise" style="--i:0">${esc(s.label)}</p>` : ''}
       <h1 class="title rise" style="--i:1;font-size:${size}px">${hlTitle(s.title, s.hl)}</h1>`;
   }
@@ -265,6 +266,409 @@
     const c = '①②③④⑤'.indexOf(String(v).trim()); if (c >= 0 && c < n) return String(c);
     const j = ops.indexOf(String(v == null ? '' : v).trim()); return j >= 0 ? String(j) : '';
   }
+  /* ---------- 1.10.0: 장면 레이아웃·배경·시각 자료 (AI 지시문 v2.0) ---------- */
+  const LAYOUTS = ['full_bleed', 'split', 'hero', 'comparison', 'grid', 'timeline', 'process', 'diagram', 'editorial', 'data', 'immersive', 'minimal'];
+  const BGS = ['light', 'soft', 'dark'];
+  const MOODS = { clean: ['#FFFFFF', '#1B1F27'], warm: ['#FFF8F0', '#2A1E16'], cool: ['#F3F7FC', '#14202E'], night: ['#FFFFFF', '#141A22', 1], ocean: ['#F2F8FB', '#0D2233', 1], forest: ['#F4F8F3', '#11261C', 1] };
+  const VKINDS = ['photo', 'illustration', 'diagram', 'infographic', 'chart', 'map', 'icon', 'timeline', 'comparison', 'process', '3d'];
+  const LY_TYPES = { hook: 1, concept: 1, visual: 1 };
+  const STACKED = { comparison: 1, grid: 1, timeline: 1, process: 1 };
+  let LOOK = null;
+  function lum(hex) {
+    const n = parseInt(String(hex).slice(1), 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  // 수업 전체 분위기(mood): 밝은 바탕색과 어두운 바탕색. 템플릿이 있으면 템플릿 바탕을 그대로 두고, 어두운 장만 템플릿 글자색(진하면)으로 칠해요
+  function lookOf(L) {
+    const raw = (L && (L.look || (L.meta && L.meta.look))) || {};
+    const mood = MOODS[raw.mood] ? raw.mood : 'clean', m = MOODS[mood];
+    const ink = THEME && HEX.test(THEME.ink || '') ? THEME.ink : '';
+    return { mood, light: m[0], dark: ink && lum(ink) < 0.2 ? ink : m[1], darkDefault: !!m[2] && !THEME };
+  }
+  // 장마다 레이아웃(_ly)·바탕(_bg)·사진 바탕(_bleed)을 정해요. 모르는 값은 버려요
+  function prepSlide(s) {
+    if (!s || s.type === 'tool') return s;
+    const o = Object.assign({}, s);
+    let ly = LY_TYPES[s.type] && LAYOUTS.indexOf(s.layout) >= 0 ? s.layout : '';
+    let bg = BGS.indexOf(s.bg) >= 0 ? s.bg : '';
+    if (ly === 'full_bleed' || ly === 'immersive') {
+      if (hasImg(s.photo)) { o._bleed = 1; bg = 'dark'; } else { ly = 'hero'; if (!bg) bg = 'dark'; }
+    }
+    if (!bg) bg = LOOK && LOOK.darkDefault ? 'dark' : 'light';
+    o._ly = ly; o._bg = bg;
+    return o;
+  }
+  function slideCls(s) {
+    if (!s || s.type === 'tool') return '';
+    return (s._ly ? ' ly-' + s._ly + (STACKED[s._ly] ? ' ly-st' : '') : '') + (s._bg === 'dark' ? ' dk' : s._bg === 'soft' ? ' sf' : '') + (s._bleed ? ' has-bleed' : '');
+  }
+
+  /* 선 아이콘 (24칸, 둥근 선) — AI는 이름만 골라요 */
+  const PIC = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+    cloud: '<path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 7 18z"/>',
+    rain: '<path d="M7 14h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 5.1 4.5 4.5 0 0 0 7 14zM8 17l-1 3M12 17l-1 3M16 17l-1 3"/>',
+    snow: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/>',
+    water: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+    fire: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2 3 0-3-1-5.5.5-8z"/>',
+    leaf: '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15zM5 19l8-8"/>',
+    plant: '<path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 10c0-3 2.5-5 6-5 0 3-2.5 5-6 5zM7 21h10"/>',
+    tree: '<path d="M12 3l6 9h-3l4 6H5l4-6H6zM12 18v3"/>',
+    mountain: '<path d="M3 20L9.5 9l4 6.5L16 12l5 8z"/>',
+    volcano: '<path d="M3 20l6-10h6l6 10zM12 7V3M9.5 7.5L8 5.5M14.5 7.5L16 5.5"/>',
+    earth: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.7 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.7-3.8-9S9.5 5.5 12 3z"/>',
+    map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    house: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6"/>',
+    school: '<path d="M4 21V10l8-5 8 5v11M2 21h20M10 21v-5h4v5M12 5V2l3 1.2L12 4.4"/>',
+    factory: '<path d="M3 21V11l5 3v-3l5 3v-3l5 3V4h3v17zM3 21h18M7 17h2M12 17h2M17 17h2"/>',
+    city: '<path d="M3 21V8h6v13M9 21V3h8v18M17 21v-9h4v9M2 21h20M12 7h2M12 11h2M12 15h2M5 12h2M5 16h2"/>',
+    car: '<path d="M3 17v-3.5l2-5A2 2 0 0 1 6.9 7h10.2a2 2 0 0 1 1.9 1.5l2 5V17zM3 13.5h18"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',
+    bus: '<rect x="5" y="3" width="14" height="15" rx="2"/><path d="M5 11h14M7 18v3M17 18v3M8 14.5h.01M16 14.5h.01"/>',
+    ship: '<path d="M3 15l1.5 5h15L21 15zM6 15V9h12v6M12 9V4l5 3h-5"/>',
+    plane: '<path d="M2 13l8-2 4-8h2l-2 8 6 1 2-2h1l-1 4 1 4h-1l-2-2-6 1 2 8h-2l-4-8-8-2z"/>',
+    people: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c3 .3 5.5 2.6 5.5 5.8"/>',
+    person: '<circle cx="12" cy="7" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
+    talk: '<path d="M4 5h16v11H9l-5 4z"/>',
+    heart: '<path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.2 12 20 12 20z"/>',
+    money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6.5 12h.01M17.5 12h.01"/>',
+    cart: '<path d="M3 4h2.5l2.2 11h10.6l2-8H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
+    scale: '<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>',
+    crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+    book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H12v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H12v16h6.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+    pencil: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+    question: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/>',
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    chart: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',
+    cycle: '<path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    flask: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7 15h10"/>',
+    magnet: '<path d="M6 3v9a6 6 0 0 0 12 0V3h-4v9a2 2 0 0 1-4 0V3zM6 7h4M14 7h4"/>',
+    battery: '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M6 10v4M9 10v4"/>',
+    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+    paint: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1-.8-1.5-.8-2.5s.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+    ball: '<circle cx="12" cy="12" r="9"/><path d="M12 3c-2 3-2 15 0 18M3.5 9h17M3.5 15h17"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+    computer: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V5M10 16h4M3 12v3M21 12v3"/><circle cx="12" cy="4" r="1"/><circle cx="9.5" cy="12.5" r="1"/><circle cx="14.5" cy="12.5" r="1"/>',
+    flag: '<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>',
+    vote: '<path d="M4 14h16v7H4zM8 14V4h8v10M10 9l1.5 1.5L14 7"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    thermometer: '<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0zM12 9v8"/>',
+    wind: '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
+    fish: '<path d="M2 8l3 4-3 4M5 12c2.5-3.5 6-6 10-6 3 0 5.5 2.5 7 6-1.5 3.5-4 6-7 6-4 0-7.5-2.5-10-6z"/><circle cx="17" cy="11" r="1"/>',
+    animal: '<circle cx="8" cy="6.5" r="1.8"/><circle cx="16" cy="6.5" r="1.8"/><circle cx="4.8" cy="11.5" r="1.8"/><circle cx="19.2" cy="11.5" r="1.8"/><path d="M12 12c-3 0-5.5 3.5-5.5 6 0 1.5 1.2 2.5 2.7 2.5 1.2 0 1.8-.7 2.8-.7s1.6.7 2.8.7c1.5 0 2.7-1 2.7-2.5 0-2.5-2.5-6-5.5-6z"/>',
+    food: '<path d="M3 11h18a9 9 0 0 1-18 0zM9 7c0-1.5 1-2 1-3.5M14 7c0-1.5 1-2 1-3.5"/>',
+    cell: '<ellipse cx="12" cy="12" rx="9" ry="7"/><circle cx="13" cy="11" r="2.5"/><path d="M7 13h.01M9 8h.01M16 15h.01"/>',
+    ruler: '<path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/>',
+    shapes: '<circle cx="7" cy="7" r="4"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M17 3l4 7h-8zM3 21l4-7 4 7z"/>',
+    dot: '<circle cx="12" cy="12" r="4"/>'
+  };
+  const PIC_ALIAS = { globe: 'earth', world: 'earth', drop: 'water', idea: 'bulb', sprout: 'plant', recycle: 'cycle', law: 'scale', idea2: 'bulb', speech: 'talk', home: 'house', building: 'city', time: 'clock', money2: 'money', coin: 'money', trophy: 'star', light: 'bulb', electricity: 'bolt', energy: 'bolt' };
+  const picName = (n) => { n = String(n || '').toLowerCase().trim(); return PIC[n] ? n : PIC[PIC_ALIAS[n]] ? PIC_ALIAS[n] : 'dot'; };
+  const pic = (n, cls) => `<svg class="${cls || 'vx-ic'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PIC[picName(n)]}</svg>`;
+  const txt = (v, n) => esc(String(v == null ? '' : v).slice(0, n || 60));
+  const arr = (a, lo, hi) => (Array.isArray(a) ? a : []).filter((x) => x != null && x !== '').slice(0, hi);
+  const PALETTE = ['#FF9F00', '#03B26C', '#8B5CF6', '#F04452', '#00A3BF', '#3182F6'];
+  const pal = (point, k) => (k === 0 ? point : PALETTE.filter((c) => c.toLowerCase() !== String(point).toLowerCase())[(k - 1) % 5]);
+  const num = (v) => { const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, '')); return isFinite(n) ? n : null; };
+  const fmt = (n) => (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString('ko-KR') : String(Math.round(n * 100) / 100));
+
+  /* 지도: 세계지도(geo-data)에서 나라를 찾아 그 둘레만 잘라 보여 줘요 */
+  function geoBox(d) {
+    let x = 0, y = 0, a = [Infinity, Infinity, -Infinity, -Infinity];
+    const re = /([Mml])\s*(-?[\d.]+)\s+(-?[\d.]+)/g; let m;
+    while ((m = re.exec(d))) { const p = +m[2], q = +m[3]; if (m[1] === 'l') { x += p; y += q; } else { x = p; y = q; } a[0] = Math.min(a[0], x); a[1] = Math.min(a[1], y); a[2] = Math.max(a[2], x); a[3] = Math.max(a[3], y); }
+    return a;
+  }
+  function drawMap(v, L) {
+    const G = root.LexioGeo, point = L.meta.point;
+    const names = arr(v.places, 1, 8).map((p) => String(p).trim());
+    if (!G || !G.countries) return '';
+    const norm = (t) => String(t).replace(/\s/g, '');
+    let hits = names.map((n) => G.countries.find((c) => norm(c.ko) === norm(n)) || G.countries.find((c) => norm(c.ko).indexOf(norm(n)) >= 0 && norm(n).length >= 2)).filter(Boolean);
+    if (!hits.length && v.area) hits = G.countries.filter((c) => c.c === String(v.area).trim());
+    const miss = names.filter((n) => !hits.some((c) => norm(c.ko) === norm(n) || norm(c.ko).indexOf(norm(n)) >= 0));
+    if (!hits.length) return '';
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    hits.forEach((c) => { c._b = c._b || geoBox(c.d); box[0] = Math.min(box[0], c._b[0]); box[1] = Math.min(box[1], c._b[1]); box[2] = Math.max(box[2], c._b[2]); box[3] = Math.max(box[3], c._b[3]); });
+    let w = box[2] - box[0], h = box[3] - box[1];
+    const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2;
+    w = Math.max(260, w * 1.35); h = Math.max(w * 0.62, h * 1.35);
+    if (w < h * 1.2) w = h * 1.2;
+    const vb = [cx - w / 2, cy - h / 2, w, h];
+    const ids = {}; hits.forEach((c) => { ids[c.id] = 1; });
+    const shapes = G.countries.filter((c) => { c._b = c._b || geoBox(c.d); return c._b[2] >= vb[0] && c._b[0] <= vb[0] + w && c._b[3] >= vb[1] && c._b[1] <= vb[1] + h; })
+      .map((c) => `<path d="${c.d}" class="${ids[c.id] ? 'vx-hit' : 'vx-land'}"/>`).join('');
+    const fz = w * 0.042;
+    const marks = (names.length ? hits : []).slice(0, 8).map((c) => `<circle cx="${c.x}" cy="${c.y}" r="${(w * 0.012).toFixed(1)}" class="vx-dot"/><text x="${c.x}" y="${(c.y - w * 0.03).toFixed(1)}" font-size="${fz.toFixed(1)}" class="vx-mlab" text-anchor="middle">${esc(c.ko)}</text>`).join('');
+    return `<div class="vx-map"><svg viewBox="${vb.map((n) => n.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(hits.map((c) => c.ko).join(', '))} 지도"><rect class="vx-sea" x="${vb[0]}" y="${vb[1]}" width="${w}" height="${h}"/>${shapes}${marks}</svg></div>${miss.length ? `<p class="vx-cap">${esc(miss.join(' · '))}</p>` : ''}`;
+  }
+
+  /* 3차원 입체: 정육면체·직육면체·삼각기둥은 겨냥도로, 원뿔·원기둥·구·사각뿔은 기존 그림으로 */
+  function solid(kind, point) {
+    const fill = tint(point, 0.16), side = tint(point, 0.3);
+    const ln = 'stroke="' + INK + '" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"';
+    const da = 'stroke="' + INK + '" stroke-width="4" stroke-dasharray="10 10" stroke-linecap="round" fill="none"';
+    const box = (w, h, d) => { const x0 = 100 - (w + d * 0.6) / 2, y0 = 100 - (h - d * 0.5) / 2; const A = [x0, y0], B = [x0 + w, y0], C = [x0 + w, y0 + h], D = [x0, y0 + h], dx = d * 0.6, dy = -d * 0.5;
+      const p = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), s = (q) => [q[0] + dx, q[1] + dy];
+      return `<path d="M${p(A)} L${p(B)} L${p(C)} L${p(D)} Z" fill="${fill}" ${ln}/><path d="M${p(A)} L${p(s(A))} L${p(s(B))} L${p(B)} Z" fill="${side}" ${ln}/><path d="M${p(B)} L${p(s(B))} L${p(s(C))} L${p(C)} Z" fill="${side}" ${ln}/><path d="M${p(D)} L${p(s(D))} L${p(s(C))} M${p(s(D))} L${p(s(A))}" ${da}/>`; };
+    let body = '';
+    if (kind === 'cube') body = box(96, 96, 80);
+    else if (kind === 'cuboid') body = box(128, 80, 70);
+    else if (kind === 'prism') body = `<path d="M40 150 L120 150 L80 84 Z" fill="${fill}" ${ln}/><path d="M80 84 L130 50 L170 116 L120 150 Z" fill="${side}" ${ln}/><path d="M40 150 L90 116 L170 116 M90 116 L130 50" ${da}/>`;
+    else return shape(kind === 'cone' ? 'cone' : kind === 'cylinder' ? 'cylinder' : kind === 'sphere' ? 'sphere' : 'pyramid4', point);
+    return `<svg viewBox="0 0 200 200" role="img" aria-label="${esc(SOLID_NAME[kind] || '')}">${body}</svg>`;
+  }
+  const SOLID_NAME = { cube: '정육면체', cuboid: '직육면체', prism: '삼각기둥', cone: '원뿔', cylinder: '원기둥', sphere: '구', pyramid: '사각뿔' };
+
+  // 시각 자료 한 개를 그려요. 그릴 수 없으면 '' (그러면 원래 그림·사진 자리로 돌아가요)
+  function drawVisual(s, L) {
+    let v = s.visual; if (typeof v === 'string') v = { kind: v };
+    if (!v || typeof v !== 'object') return '';
+    const kind = String(v.kind || '').toLowerCase(), point = L.meta.point;
+    if (VKINDS.indexOf(kind) < 0 || kind === 'photo') return '';
+    let inner = '';
+    if (kind === 'icon') {
+      const items = arr(v.items, 1, 6).map((it) => (typeof it === 'string' ? { icon: it, label: '' } : it)).filter((it) => it && typeof it === 'object');
+      if (!items.length) return '';
+      const n = items.length, cols = n <= 3 ? n : n === 4 ? 2 : 3;
+      inner = `<div class="vx-grid" style="--c:${cols};--r:${Math.ceil(n / cols)}">${items.map((it, k) => `<div class="vx-tile rise" style="--i:${k + 2}"><span class="vx-icb">${pic(it.icon)}</span>${it.label ? `<span class="vx-c">${txt(it.label, 24)}</span>` : ''}</div>`).join('')}</div>`;
+    } else if (kind === 'illustration') {
+      inner = `<div class="vx-ill"><span class="vx-big">${pic(v.icon)}</span>${v.caption ? `<p class="vx-c">${txt(v.caption, 40)}</p>` : ''}</div>`;
+    } else if (kind === 'diagram') {
+      const nodes = arr(v.nodes, 2, 6).map((x) => (typeof x === 'object' ? x.text || x.label : x));
+      if (nodes.length < 2) return '';
+      const form = ['radial', 'cycle', 'tree'].indexOf(v.form) >= 0 ? v.form : 'radial', n = nodes.length, center = v.center ? String(v.center) : '';
+      let pos = [];
+      if (form === 'tree') pos = nodes.map((_, k) => [((k + 0.5) / n) * 100, 74]);
+      else if (n === 2) pos = [[18, 50], [82, 50]];
+      else pos = nodes.map((_, k) => { const a = (-90 + (360 / n) * k) * Math.PI / 180; return [50 + 34 * Math.cos(a), 50 + 38 * Math.sin(a)]; });
+      const c0 = form === 'tree' ? [50, 18] : [50, 50];
+      let lines = '';
+      if (form === 'cycle') lines = pos.map((p, k) => { const q = pos[(k + 1) % n]; const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; return `<path d="M${p[0].toFixed(1)} ${p[1].toFixed(1)} Q${(mx + (mx - 50) * 0.35).toFixed(1)} ${(my + (my - 50) * 0.35).toFixed(1)} ${q[0].toFixed(1)} ${q[1].toFixed(1)}"/>`; }).join('');
+      else if (center || form === 'tree') lines = pos.map((p) => form === 'tree' ? `<path d="M${c0[0]} ${c0[1]} V46 H${p[0].toFixed(1)} V${p[1]}"/>` : `<path d="M50 50 L${p[0].toFixed(1)} ${p[1].toFixed(1)}"/>`).join('');
+      const wid = form === 'tree' ? Math.min(30, 92 / n) : n > 4 ? 24 : 26;
+      inner = `<div class="vx-dia f-${form}"><svg class="vx-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
+        ${center ? `<div class="vx-node vx-center" style="left:${c0[0]}%;top:${c0[1]}%"><span class="vx-c">${txt(center, 20)}</span></div>` : ''}
+        ${nodes.map((t, k) => `<div class="vx-node rise" style="--i:${k + 2};left:${pos[k][0].toFixed(1)}%;top:${pos[k][1].toFixed(1)}%;width:${wid}%">${form === 'cycle' ? `<b class="vx-k">${k + 1}</b>` : ''}<span class="vx-c">${txt(t, 24)}</span></div>`).join('')}</div>`;
+    } else if (kind === 'infographic') {
+      const facts = arr(v.facts, 1, 4).filter((f) => f && typeof f === 'object' && f.value != null);
+      if (!facts.length) return '';
+      const n = facts.length, cols = n === 4 ? 2 : n;
+      inner = `<div class="vx-facts" style="--c:${cols}">${facts.map((f, k) => `<div class="vx-fact rise" style="--i:${k + 2}">${f.icon ? pic(f.icon, 'vx-ic sm') : ''}<p class="vx-n">${txt(f.value, 12)}${f.unit ? `<small>${txt(f.unit, 8)}</small>` : ''}</p>${f.label ? `<p class="vx-c">${txt(f.label, 30)}</p>` : ''}</div>`).join('')}</div>`;
+    } else if (kind === 'chart') {
+      const labels = arr(v.labels, 2, 8), vals = labels.map((_, k) => num((v.values || [])[k]));
+      if (labels.length < 2 || vals.some((x) => x == null)) return '';
+      const type = ['bar', 'line', 'pie'].indexOf(v.chart) >= 0 ? v.chart : 'bar', unit = v.unit ? txt(v.unit, 8) : '';
+      const max = Math.max(...vals.map(Math.abs), 1e-9);
+      if (type === 'bar') {
+        inner = `<div class="vx-bars" style="--n:${labels.length}">${labels.map((l, k) => `<div class="vx-bar"><i style="height:${Math.max(2, (Math.max(0, vals[k]) / max) * 100).toFixed(1)}%"><span class="vx-v">${fmt(vals[k])}${unit}</span></i><span class="vx-c">${txt(l, 14)}</span></div>`).join('')}</div>`;
+      } else if (type === 'line') {
+        const lo = Math.min(0, ...vals), hi = Math.max(...vals), rng = hi - lo || 1, n = labels.length;
+        const P = vals.map((x, k) => [((k + 0.5) / n) * 100, 92 - ((x - lo) / rng) * 78]);
+        inner = `<div class="vx-line"><div class="vx-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 92H100" class="vx-axis"/><path d="M${P.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L')}" class="vx-pl"/></svg>
+          ${P.map((p, k) => `<span class="vx-pt" style="left:${p[0].toFixed(1)}%;top:${p[1].toFixed(1)}%"><b class="vx-v">${fmt(vals[k])}${unit}</b></span>`).join('')}</div>
+          <div class="vx-xl" style="--n:${n}">${labels.map((l) => `<span class="vx-c">${txt(l, 10)}</span>`).join('')}</div></div>`;
+      } else {
+        const tot = vals.reduce((a, b) => a + Math.max(0, b), 0) || 1; let acc = 0;
+        const segs = vals.map((x, k) => { const f = Math.max(0, x) / tot * 100, o = `<circle r="15.915" cx="21" cy="21" fill="none" stroke="${pal(point, k)}" stroke-width="7" stroke-dasharray="${f.toFixed(2)} ${(100 - f).toFixed(2)}" stroke-dashoffset="${(25 - acc).toFixed(2)}"/>`; acc += f; return o; }).join('');
+        inner = `<div class="vx-pie"><svg viewBox="0 0 42 42" aria-hidden="true">${segs}</svg><ul class="vx-leg">${labels.map((l, k) => `<li><i style="background:${pal(point, k)}"></i><span class="vx-c">${txt(l, 14)}</span><b class="vx-v">${fmt(vals[k])}${unit}</b></li>`).join('')}</ul></div>`;
+      }
+    } else if (kind === 'map') {
+      inner = drawMap(v, L);
+      if (!inner) inner = `<div class="vx-ill"><span class="vx-big">${pic('earth')}</span>${arr(v.places, 1, 6).length ? `<p class="vx-c">${esc(arr(v.places, 1, 6).join(' · '))}</p>` : ''}</div>`;
+    } else if (kind === 'timeline') {
+      const ev = arr(v.events, 2, 6).filter((e) => e && typeof e === 'object');
+      if (ev.length < 2) return '';
+      inner = `<div class="vx-tl" style="--n:${ev.length}">${ev.map((e, k) => `<div class="vx-ev rise" style="--i:${k + 2}"><p class="vx-when">${txt(e.when, 14)}</p><i></i><p class="vx-c">${txt(e.text, 40)}</p></div>`).join('')}</div>`;
+    } else if (kind === 'comparison') {
+      const side = (o) => (o && typeof o === 'object' ? `<div class="vx-side rise"><p class="vx-h">${txt(o.title, 16)}</p><ul>${arr(o.items, 1, 4).map((x) => `<li class="vx-c">${txt(x, 40)}</li>`).join('')}</ul></div>` : '');
+      if (!v.left || !v.right) return '';
+      inner = `<div class="vx-cmp">${side(v.left)}${side(v.right)}</div>`;
+    } else if (kind === 'process') {
+      const st = arr(v.steps, 2, 6).map((x) => (typeof x === 'object' ? x.text || x.label : x));
+      if (st.length < 2) return '';
+      const n = st.length, cols = n <= 3 ? n : n === 4 ? 2 : 3;
+      inner = `<ol class="vx-steps" style="--c:${cols}">${st.map((t, k) => `<li class="rise" style="--i:${k + 2}"><b class="vx-k">${k + 1}</b><span class="vx-c">${txt(t, 40)}</span></li>`).join('')}</ol>`;
+    } else if (kind === '3d') {
+      const sh = String(v.shape || '').toLowerCase();
+      if (!SOLID_NAME[sh]) return '';
+      inner = `<div class="vx-ill vx-3d">${solid(sh, point)}<p class="vx-c">${esc(SOLID_NAME[sh])}</p></div>`;
+    }
+    if (!inner) return '';
+    return `<figure class="vis v-${kind} grow" data-cap="${esc(s.title || '')}">${inner}</figure>`;
+  }
+  /* 1.10.0: 장면 레이아웃 12종·바탕(light·soft·dark)·사진 바탕·시각 자료 CSS */
+  function lookCss(point) {
+    const K = LOOK || { light: '#FFFFFF', dark: '#1B1F27' };
+    const base = THEME ? (THEME.bg || '#FFFFFF') : K.light;
+    const pt = tint(point, 0.62);
+    return `
+:root{--dkbg:${K.dark};--sfbg:${tint(point, 0.07)};--pt:${pt};--sbg:${base}}
+${THEME ? '' : `html,body,#stage{background:${base}}`}
+.slide{--sbg:${base}}
+.split.solo{grid-template-columns:minmax(0,1fr)}
+.split.solo>figure{justify-self:center;width:100%;max-width:1440px}
+#stage.tall .split.solo{grid-template-rows:minmax(0,1fr)}
+/* 시각 자료 */
+.vis{margin:0;height:100%;max-height:640px;width:100%;min-width:0;min-height:0;container-type:size;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.vx-c{margin:0;font-size:clamp(24px,5cqmin,46px);line-height:1.32;text-align:center;color:var(--ink);text-wrap:balance;overflow-wrap:break-word}
+.vx-ic{width:100%;height:100%;display:block}
+.vx-ic.sm{flex:none;width:clamp(44px,11cqmin,88px);height:clamp(44px,11cqmin,88px);color:var(--point)}
+.vx-grid{width:100%;height:100%;display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));grid-template-rows:repeat(var(--r),minmax(0,1fr));gap:clamp(14px,3cqmin,28px)}
+.vx-tile{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,2cqmin,18px);padding:clamp(12px,3cqmin,28px);background:var(--face);border-radius:32px;overflow:hidden}
+.vx-icb{flex:none;display:flex;width:clamp(56px,min(17cqmin,calc(40cqh / var(--r))),150px);aspect-ratio:1;color:var(--point)}
+.vx-ill{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,3cqmin,28px)}
+.vx-big{flex:none;display:flex;width:min(62cqmin,440px);aspect-ratio:1;padding:min(11cqmin,80px);border-radius:50%;background:var(--soft);color:var(--point)}
+.vx-3d svg{flex:none;width:min(66cqmin,460px);height:min(66cqmin,460px)}
+.vx-dia{position:relative;width:100%;height:100%}
+.vx-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.vx-lines path{fill:none;stroke:var(--soft2);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.vx-node{position:absolute;translate:-50% -50%;display:flex;align-items:center;justify-content:center;gap:12px;min-height:clamp(60px,14cqmin,120px);padding:clamp(10px,2.2cqmin,22px) clamp(12px,2.4cqmin,24px);border-radius:28px;background:var(--face);box-shadow:0 0 0 6px var(--sbg)}
+.vx-node .vx-c{font-size:clamp(22px,4.4cqmin,40px)}
+.vx-center{z-index:1;width:30%;background:var(--point)}
+.vx-center .vx-c{color:#fff;font-family:'Do Hyeon'}
+.vx-k{flex:none;width:clamp(36px,7cqmin,56px);height:clamp(36px,7cqmin,56px);border-radius:50%;background:var(--point);color:#fff;font-family:'Do Hyeon';font-weight:400;font-size:clamp(22px,4.2cqmin,34px);line-height:1;display:flex;align-items:center;justify-content:center}
+.vx-facts{width:100%;display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:clamp(14px,3cqmin,28px)}
+.vx-fact{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.6cqmin,14px);padding:clamp(18px,4.4cqmin,44px) clamp(12px,2.4cqmin,24px);background:var(--face);border-radius:32px;text-align:center;overflow:hidden}
+.vx-n{margin:0;font-family:'Do Hyeon';font-size:clamp(44px,min(14cqmin,calc(30cqi / var(--c))),124px);line-height:1.05;color:var(--point);white-space:nowrap}
+.vx-n small{font-size:.44em;margin-left:.12em;color:var(--ink)}
+.vx-bars{width:100%;height:100%;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:clamp(10px,3cqi,36px);padding-top:clamp(40px,9cqmin,72px)}
+.vx-bar{min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;row-gap:12px}
+.vx-bar i{position:relative;align-self:end;justify-self:center;width:min(100%,120px);border-radius:16px 16px 6px 6px;background:var(--point)}
+.vx-bar:nth-child(2n) i{opacity:.72}
+.vx-v{font-family:'Do Hyeon';font-style:normal;font-size:clamp(22px,4.6cqmin,40px);line-height:1.1;color:var(--ink);white-space:nowrap}
+.vx-bar .vx-v{position:absolute;left:50%;bottom:calc(100% + 8px);translate:-50% 0}
+.vx-bar .vx-c{font-size:clamp(20px,4cqmin,34px);border-top:3px solid var(--line);padding-top:10px}
+.vx-line{width:100%;height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;row-gap:14px;padding-top:clamp(40px,9cqmin,72px)}
+.vx-plot{position:relative;min-height:0}
+.vx-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.vx-axis{stroke:var(--line);stroke-width:3;vector-effect:non-scaling-stroke}
+.vx-pl{fill:none;stroke:var(--point);stroke-width:6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.vx-pt{position:absolute;width:22px;height:22px;translate:-50% -50%;border-radius:50%;background:var(--point);box-shadow:0 0 0 5px var(--sbg)}
+.vx-pt .vx-v{position:absolute;left:50%;bottom:calc(100% + 10px);translate:-50% 0;padding:0 8px;border-radius:10px;background:var(--sbg)}
+.vx-xl{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.vx-xl .vx-c{font-size:clamp(20px,4cqmin,34px)}
+.vx-pie{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,4cqi,48px);align-items:center}
+.vx-pie svg{width:100%;max-height:100%;aspect-ratio:1;min-height:0}
+.vx-leg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(8px,2.2cqmin,20px);min-width:0}
+.vx-leg li{display:flex;align-items:center;gap:14px}
+.vx-leg i{flex:none;width:28px;height:28px;border-radius:8px}
+.vx-leg .vx-c{text-align:left;flex:1;min-width:0}
+@container (max-aspect-ratio: 1/1){.vx-pie{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;justify-items:center}}
+.vx-map{flex:1;min-height:0;width:100%;display:flex}
+.vx-map svg{width:100%;height:100%}
+.vx-sea{fill:none}
+.vx-land{fill:#DCE1E7;stroke:var(--sbg);stroke-width:.6}
+.vx-hit{fill:var(--point);stroke:var(--sbg);stroke-width:.6}
+.vx-dot{fill:#fff;stroke:var(--ink);stroke-width:1.4}
+.vx-mlab{font-family:'Do Hyeon';fill:var(--ink);paint-order:stroke;stroke:var(--sbg);stroke-width:3px;stroke-linejoin:round}
+.vx-cap{margin:12px 0 0;font-size:clamp(22px,4cqmin,34px);color:var(--sub);text-align:center}
+.vx-tl{position:relative;width:100%;height:100%;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:clamp(8px,2cqi,24px)}
+.vx-tl::before{content:"";position:absolute;left:2%;right:2%;top:50%;height:6px;translate:0 -50%;border-radius:3px;background:var(--soft2)}
+.vx-ev{position:relative;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);justify-items:center;row-gap:clamp(10px,2.4cqmin,22px);text-align:center}
+.vx-when{align-self:end;margin:0;font-family:'Do Hyeon';font-size:clamp(26px,5.4cqmin,48px);line-height:1.1;color:var(--point)}
+.vx-ev i{width:clamp(22px,4.4cqmin,34px);height:clamp(22px,4.4cqmin,34px);border-radius:50%;background:var(--point);box-shadow:0 0 0 6px var(--sbg)}
+.vx-ev .vx-c{align-self:start;font-size:clamp(20px,4.2cqmin,38px)}
+@container (max-aspect-ratio: 9/10){
+.vx-tl{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--n),minmax(0,1fr));row-gap:0}
+.vx-tl::before{left:30%;right:auto;top:3%;bottom:3%;width:6px;height:auto;translate:-50% 0}
+.vx-ev{grid-template-rows:none;grid-template-columns:minmax(0,1fr) auto minmax(0,2fr);align-items:center;column-gap:20px}
+.vx-when{align-self:center;justify-self:end;text-align:right}.vx-ev .vx-c{align-self:center;justify-self:start;text-align:left}}
+.vx-cmp{width:100%;height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(14px,3cqi,32px)}
+.vx-side{min-width:0;min-height:0;display:flex;flex-direction:column;gap:clamp(10px,2.4cqmin,22px);padding:clamp(18px,4cqmin,40px);border-radius:32px;background:var(--face);overflow:hidden}
+.vx-side+.vx-side{background:var(--soft)}
+.vx-h{margin:0;font-family:'Do Hyeon';font-size:clamp(30px,7cqmin,60px);line-height:1.15;color:var(--point);text-align:center}
+.vx-side ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(8px,2cqmin,18px)}
+.vx-side li.vx-c{text-align:left;padding-left:1.1em;position:relative}
+.vx-side li.vx-c::before{content:"";position:absolute;left:.2em;top:.56em;width:.42em;height:.42em;border-radius:50%;background:var(--point)}
+.vx-steps{list-style:none;margin:0;padding:0;width:100%;display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:clamp(14px,3cqmin,28px)}
+.vx-steps li{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,2cqmin,18px);padding:clamp(16px,3.6cqmin,36px) clamp(12px,2.4cqmin,24px);border-radius:28px;background:var(--face)}
+/* 레이아웃 */
+.slide.ly-hero>.label,.slide.ly-hero>.title,.slide.ly-minimal>.label,.slide.ly-minimal>.title{align-self:center;text-align:center;max-width:1600px}
+.ly-hero .split{display:flex;flex-direction:column;align-items:center;gap:32px}
+.ly-hero .split>figure{order:-1;flex:1 1 0;min-height:0;height:auto;width:100%;max-width:1240px}
+.ly-hero .split>figure.art.pick-photo{min-height:0}
+.ly-hero .col,.ly-minimal .col{align-items:center;text-align:center;max-width:1440px;width:100%}
+.ly-hero .points,.ly-minimal .points{align-self:stretch;text-align:left}
+.slide.ly-minimal{justify-content:center}
+.ly-minimal .split{flex:0 1 auto;display:flex;flex-direction:column;align-items:center;gap:40px}
+.ly-minimal .split>figure{order:-1;height:340px;max-height:340px;width:100%;max-width:900px}
+.ly-minimal .fig-auto,.ly-st .fig-auto{display:none}
+.ly-editorial .split{grid-template-columns:minmax(0,1.3fr) minmax(0,.75fr)}
+.ly-editorial .split>figure{order:1}
+.ly-editorial .col{order:0}
+.ly-editorial>.title{max-width:1500px}
+.ly-diagram .split,.ly-data .split{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.ly-diagram .split>figure,.ly-data .split>figure{order:-1;max-height:720px}
+.ly-diagram .split.solo,.ly-data .split.solo{grid-template-columns:minmax(0,1fr)}
+.ly-st .split{display:flex;flex-direction:column;align-items:stretch;gap:32px}
+.ly-st .split>figure{order:-1;flex:1 1 0;min-height:0;height:auto;max-height:none;width:100%}
+.ly-st .col{flex:0 1 auto;min-height:0}
+.ly-st .split:not(:has(>figure:not(.fig-auto))) .col{flex:1 1 auto;justify-content:center}
+.ly-grid .points{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:24px}
+.ly-grid .points li,.ly-comparison .points li,.ly-process .points li{flex-direction:column;gap:16px;padding:28px 32px;border-radius:28px;background:var(--face)}
+.ly-comparison .points{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.ly-timeline .points,.ly-process .points{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:28px;position:relative}
+.ly-timeline .points li{flex-direction:column;gap:20px;position:relative}
+.ly-timeline .points::before{content:"";position:absolute;left:36px;right:36px;top:36px;height:6px;translate:0 -50%;border-radius:3px;background:var(--soft2)}
+.ly-st .points li.step{--phl:0px;--pht:96px}
+.ly-grid .points li.step,.ly-comparison .points li.step,.ly-process .points li.step{--pht:112px}
+#stage.tall .ly-st .points{display:flex;flex-direction:column;gap:20px}
+#stage.tall .ly-st .points li{flex-direction:row}
+#stage.tall .ly-st .points li.step{--phl:100px;--pht:0px}
+#stage.tall .ly-timeline .points::before{display:none}
+#stage.tall .ly-editorial .split,#stage.tall .ly-diagram .split,#stage.tall .ly-data .split{grid-template-columns:minmax(0,1fr)}
+#stage.tall .ly-editorial .split>figure{order:-1}
+/* 진한 바탕 */
+.slide.dk{background:var(--dkbg);color:#F4F6F8;--ink:#F4F6F8;--sub:#B9C2CE;--line:rgba(255,255,255,.22);--face:rgba(255,255,255,.08);--soft:rgba(255,255,255,.1);--soft2:rgba(255,255,255,.3);--sbg:var(--dkbg)}
+.slide.slide.dk>.label{color:var(--pt);background:none;padding:0;border-radius:0}
+.slide.dk>.label::before{background:var(--pt)}
+.slide.dk .hl,.slide.dk .qtext b,.slide.dk .score b,.slide.dk .vx-n,.slide.dk .vx-h,.slide.dk .vx-when,.slide.dk .vx-icb,.slide.dk .vx-big,.slide.dk .vx-ic.sm{color:var(--pt)}
+.slide.dk .hl{background-image:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.16))}
+.slide.dk .points li,.slide.dk .conclusion,.slide.dk .reveal-box,.slide.dk .tcard,.slide.dk .case{background:rgba(255,255,255,.08);box-shadow:none;color:#F4F6F8}
+.slide.dk .ly-timeline .points li,.ly-timeline.dk .points li{background:none}
+.slide.dk .mc-btn,.slide.dk .ox-btn,.slide.dk .sort-item,.slide.dk .pill-btn,.slide.dk .case-art figcaption{color:#191F28}
+.slide.dk .mc-btn .n{color:#6B7684}
+.slide.dk .ox-btn svg{stroke:#191F28}
+.slide.dk .vx-land{fill:rgba(255,255,255,.2)}
+.slide.dk .vx-dot{fill:var(--dkbg);stroke:#fff}
+.slide.dk .credit{color:#B9C2CE}
+#stage.on-dk::before{border-color:rgba(255,255,255,.3)}
+#stage.on-dk .top,#stage.on-dk .top button{color:#C9D1DB}
+/* 연한 바탕 */
+.slide.sf{background:var(--sfbg);--face:#FFFFFF;--soft:#FFFFFF;--sbg:var(--sfbg)}
+.slide.sf .points li,.slide.sf .conclusion,.slide.sf .reveal-box{background:#FFFFFF}
+.slide.sf .ly-timeline .points li,.ly-timeline.sf .points li{background:none}
+/* 사진이 화면을 가득 채우는 장 */
+.slide.has-bleed{z-index:0;background:#141A22;color:#fff;--ink:#fff;--sub:rgba(255,255,255,.86);--sbg:#141A22}
+.slide.has-bleed::before,.slide.has-bleed::after{display:none}
+.bleed{position:absolute;inset:0;margin:0;z-index:-1;overflow:hidden}
+.bleed>img{width:100%;height:100%;object-fit:cover;display:block}
+.bleed::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,rgba(10,14,20,.88) 0%,rgba(10,14,20,.62) 48%,rgba(10,14,20,.22) 100%)}
+.ly-immersive .bleed::after{background:linear-gradient(90deg,rgba(10,14,20,.9) 0%,rgba(10,14,20,.74) 46%,rgba(10,14,20,.18) 78%)}
+.slide.ly-full_bleed{justify-content:flex-end;padding-bottom:150px}
+.slide.ly-immersive{justify-content:center}
+.slide.has-bleed .split{flex:0 1 auto;display:block}
+.slide.has-bleed>.title,.slide.has-bleed .col{max-width:1320px}
+.slide.ly-immersive>.title,.slide.ly-immersive>.label,.slide.ly-immersive .col{max-width:980px}
+.slide.slide.has-bleed>.label{align-self:flex-start;background:var(--point);color:#fff;padding:10px 26px;border-radius:999px}
+.slide.has-bleed .hl{color:#fff;background:var(--point);background-size:auto;padding:0 .12em;border-radius:12px;-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:none}
+.slide.has-bleed .points li,.slide.has-bleed .conclusion,.slide.has-bleed .reveal-box{background:rgba(10,14,20,.55);box-shadow:none;color:#fff}
+#stage.tall .ly-immersive .bleed::after{background:rgba(10,14,20,.7)}
+#stage.tall .slide.ly-full_bleed{padding-bottom:180px}
+`;
+  }
   const SLIDE = {
     tool(s, L) {
       return `${s.title ? titleBlock(s) : ''}${TOOLS ? TOOLS.render(s, L) : ''}`;
@@ -293,9 +697,9 @@
       </div>${ph && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}`;
     },
     hook(s, L) {
-      const has = hasImg(s.photo), sc = !has && CUR_CONE && scene(s.scene, L.meta.point);
-      const fig = has || sc ? `<figure class="art grow zoomable"${phAttr(s._k)} data-cap="${esc(s.title)}">${has ? art(s.photo, s.scene, L.meta.point, s.title) : sc}</figure>`
-        : `<figure class="art grow pick-photo"${phAttr(s._k, null, qOf(s))} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}</figure>`;
+      const has = hasImg(s.photo), sc = !has && CUR_CONE && scene(s.scene, L.meta.point), vis = s._bleed ? '' : drawVisual(s, L); // 1.10.0: 시각 자료가 있으면 그것을 그려요
+      const fig = s._bleed ? '' : vis || (has || sc ? `<figure class="art grow zoomable"${phAttr(s._k)} data-cap="${esc(s.title)}">${has ? art(s.photo, s.scene, L.meta.point, s.title) : sc}</figure>`
+        : `<figure class="art grow pick-photo fig-auto"${phAttr(s._k, null, qOf(s))} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}</figure>`);
       return `${titleBlock(s)}
         <div class="split">
           <div class="col">
@@ -303,7 +707,7 @@
             ${reveal(s.reveal, 3)}
           </div>
           ${fig}
-        ${s.photo && okImg(s.photo.src) && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}
+        ${!s._bleed && !vis && s.photo && okImg(s.photo.src) && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}
         </div>`;
     },
     sort(s, L) {
@@ -336,14 +740,30 @@
       // 1.9.0: 정리할 내용·결론은 눌러야 하나씩 보여요(학생이 먼저 생각할 시간)
       const st = s.steps === false ? '' : ' step';
       const pts = s.points.map((p, k) => `<li class="rise${st}" style="--i:${k + 2}"><span class="num">${k + 1}</span><span>${esc(p)}</span></li>`).join('');
+      const vis = s._bleed ? '' : drawVisual(s, L), ph = !vis && s.photo && okImg(s.photo.src), cg = !vis && !ph && coneFace(L);
+      const fig = s._bleed ? '' : vis || `<figure class="art grow${ph ? ' zoomable' : cg ? '' : ' fig-auto'}"${phAttr(s._k)} data-cap="${esc(s.title)}">${ph ? art(s.photo, '', L.meta.point, s.title) : cg ? coneGenHeight(L.meta.point) : keyMap(s, L.meta.point)}</figure>`;
       return `${titleBlock(s)}
         <div class="split">
-          <figure class="art grow${s.photo && okImg(s.photo.src) ? ' zoomable' : ''}"${phAttr(s._k)} data-cap="${esc(s.title)}">${s.photo && okImg(s.photo.src) ? art(s.photo, '', L.meta.point, s.title) : coneFace(L) ? coneGenHeight(L.meta.point) : keyMap(s, L.meta.point)}</figure>
+          ${fig}
           <div class="col">
             <ol class="points">${pts}</ol>
             ${s.conclusion ? `<p class="conclusion rise${st}" style="--i:6">${esc(s.conclusion)}</p>` : ''}
           </div>
-        </div>${s.photo && okImg(s.photo.src) && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}`;
+        </div>${!s._bleed && ph && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}`;
+    },
+    /* 1.10.0: 시각 자료 장 — 그림(도식·차트·지도·아이콘·연표·비교·과정·입체·사진) 하나가 주인공, 글은 짧게 */
+    visual(s, L) {
+      const vis = s._bleed ? '' : drawVisual(s, L), has = !vis && hasImg(s.photo);
+      const fig = s._bleed ? '' : vis || (has ? `<figure class="art grow zoomable"${phAttr(s._k)} data-cap="${esc(s.title)}">${art(s.photo, '', L.meta.point, s.title)}</figure>`
+        : `<figure class="art grow pick-photo fig-auto"${phAttr(s._k, null, qOf(s))} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}</figure>`);
+      const st = s.steps === true ? ' step' : '';
+      const pts = arr(s.points, 1, 4).map((p, k) => `<li class="rise${st}" style="--i:${k + 3}"><span class="num">${k + 1}</span><span>${esc(p)}</span></li>`).join('');
+      const text = `${s.body ? `<p class="body rise" style="--i:2">${esc(s.body)}</p>` : ''}${pts ? `<ol class="points">${pts}</ol>` : ''}${s.conclusion ? `<p class="conclusion rise${st}" style="--i:7">${esc(s.conclusion)}</p>` : ''}`;
+      return `${titleBlock(s)}
+        <div class="split${text ? '' : ' solo'}">
+          ${fig}
+          ${text ? `<div class="col">${text}</div>` : ''}
+        </div>${has && s.photo.credit ? `<p class="credit">${esc(s.photo.credit)}</p>` : ''}`;
     },
     revolve(s, L) {
       const rows = s.reveal.rows.map((r) => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('');
@@ -651,7 +1071,7 @@ body.editing .slide .hl{background-size:100% 34%}
 .step{position:relative;cursor:pointer}
 .step:not(.shown)>:not(.num){visibility:hidden}
 .conclusion.step:not(.shown){color:transparent}
-.step:not(.shown)::after{content:"눌러서 볼까요?" / "";position:absolute;top:0;bottom:0;left:var(--phl,0px);right:0;display:flex;align-items:center;padding:0 32px;border:4px dashed var(--soft2);border-radius:24px;color:var(--sub);font-family:'Do Hyeon';font-size:36px;pointer-events:none}
+.step:not(.shown)::after{content:"눌러서 볼까요?" / "";position:absolute;top:var(--pht,0px);bottom:0;left:var(--phl,0px);right:0;display:flex;align-items:center;padding:0 32px;border:4px dashed var(--soft2);border-radius:24px;color:var(--sub);font-family:'Do Hyeon';font-size:36px;pointer-events:none}
 .points li.step,.tcard.step{--phl:100px}
 .slide.in .step.shown{animation:stepIn .5s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes stepIn{0%{opacity:0;transform:translateY(18px) scale(.97)}100%{opacity:1;transform:none}}
@@ -774,9 +1194,10 @@ body.editing .ph-swap{display:flex}
     const FIT = [
       ['.cover-title', 72], ['.title', 60], ['.qtext', 48], ['.vt-q', 32], ['.key', 32], ['.body', 32], ['.points li', 30],
       ['.conclusion', 32], ['.tq', 30], ['.case-q', 26], ['.case figcaption', 24], ['.reveal-box p', 28], ['.sort-item.txt', 26], ['.vt-name', 26],
-      ['.bin-name', 32], ['.sub', 26], ['.mc-btn', 32], ['.label', 24], ['.tw .card', 24], ['.todo li', 30], ['.cover-text .sub', 26]
+      ['.bin-name', 32], ['.sub', 26], ['.mc-btn', 32], ['.label', 24], ['.tw .card', 24], ['.todo li', 30], ['.cover-text .sub', 26],
+      ['.vx-n', 36], ['.vx-h', 24], ['.vx-when', 20], ['.vx-c', 18], ['.vx-v', 16]
     ];
-    const BOXES = '.vt-list,.vt-name,.sort,.sort-tray,.bins,.bin,.sort-item,.split,.col,.cover,.cover-text,.quiz,.q.on,.mc-btn,.cases,.case,.points,.reveal-box,.tw,.tw-foot,.mc,.ox,.think,.tcard';
+    const BOXES = '.vt-list,.vt-name,.sort,.sort-tray,.bins,.bin,.sort-item,.split,.col,.cover,.cover-text,.quiz,.q.on,.mc-btn,.cases,.case,.points,.reveal-box,.tw,.tw-foot,.mc,.ox,.think,.tcard,.vx-fact,.vx-tile,.vx-side,.vx-steps li,.vx-node,.vis';
     function overflows(sl) {
       const sr = sl.getBoundingClientRect(); if (!sr.width) return false;
       const lim = { t: sr.top + 96 * S, b: sr.bottom - 104 * S, l: sr.left + 48 * S, r: sr.right - 48 * S };
@@ -784,7 +1205,7 @@ body.editing .ph-swap{display:flex}
       for (let i = 0; i < els.length; i++) {
         const el = els[i];
         if (el.closest('svg') && el.tagName.toLowerCase() !== 'svg') continue;
-        if (el.closest('.credit,.lightbox,.hint,[data-ed],#edBox')) continue;
+        if (el.closest('.credit,.lightbox,.hint,[data-ed],#edBox,.bleed,.cover-bg') || el.matches('.cover.photo-led')) continue; // 1.10.0: 화면을 가득 채운 사진은 넘침이 아니에요
         const b = el.getBoundingClientRect(); if (!b.width || !b.height) continue;
         if (b.bottom > lim.b + 1 || b.top < lim.t - 1 || b.left < lim.l - 1 || b.right > lim.r + 1) return true;
       }
@@ -835,7 +1256,7 @@ body.editing .ph-swap{display:flex}
       // 1.9.0: 앞으로 넘어올 때는 정리·답을 다시 숨겨요(뒤로 올 때는 그대로)
       if (n > cur && !document.body.classList.contains('editing')) $$('.step', slides[n]).forEach((x) => x.classList.remove('shown')), $$('.reveal', slides[n]).forEach((x) => x.classList.remove('open'));
       slides.forEach((s, i) => { s.classList.toggle('on', i === n); s.classList.remove('in'); });
-      cur = n; store.set(KEY, n);
+      cur = n; store.set(KEY, n); stage.classList.toggle('on-dk', slides[n].classList.contains('dk') || slides[n].classList.contains('has-bleed')); // 1.10.0: 진한 장에서는 위쪽 글씨를 밝게
       const s = slides[n]; if (window.__lexioPos) window.__lexioPos(s); fitSlide(s, true); reserveX(); void s.offsetWidth; s.classList.add('in'); if (window.__lexioInk) window.__lexioInk(s); // 1.9.2: 보이는 장에서 다시 재요(숨은 장은 잴 수 없어요)
       pageNo.textContent = (n + 1) + ' / ' + slides.length; moreDot();
       $$('.toc button').forEach((b, i) => b.classList.toggle('cur', i === n));
@@ -1579,9 +2000,12 @@ ${layoutCss(t, ink, acc)}`;
     if (!CUR_CONE) L = Object.assign({}, L, { slides: L.slides.filter((x) => x.type !== 'parts3d' && x.type !== 'revolve') });
     const point = (THEME && THEME.point) || L.meta.point || '#3182F6';
     L = Object.assign({}, L, { meta: Object.assign({}, L.meta, { point }) });
+    LOOK = lookOf(L); // 1.10.0: 수업 분위기, 장마다 레이아웃·바탕
+    L = Object.assign({}, L, { slides: L.slides.map(prepSlide) });
     const hasTool = L.slides.some((s) => s.type === 'tool');
     const short = L.meta.tryOnly ? '' : `${L.meta.grade}학년 ${L.meta.subject} · ${L.meta.lessonTitle}`;
-    const slides = L.slides.map((s, i) => `<section class="slide" data-type="${s.type}" data-k="${i}" aria-label="${i + 1}번 화면">${(SLIDE[s.type] || (() => ''))(s, L)}</section>`).join('\n');
+    const bleed = (s) => s._bleed ? `<figure class="bleed"${phAttr(s._k)}><img src="${esc(s.photo.src)}" alt=""></figure>${s.photo.credit ? `<p class="credit on-photo">${esc(s.photo.credit)}</p>` : ''}` : '';
+    const slides = L.slides.map((s, i) => `<section class="slide${slideCls(s)}" data-type="${s.type}" data-k="${i}" aria-label="${i + 1}번 화면">${bleed(s)}${(SLIDE[s.type] || (() => ''))(s, L)}</section>`).join('\n');
     const toc = L.slides.map((s, i) => `<li><button><b>${i + 1}</b>${esc(s.title || s.label)}</button></li>`).join('');
     return withFont(`<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -1590,7 +2014,7 @@ ${layoutCss(t, ink, acc)}`;
 <title>${esc(L.meta.lessonTitle)} · 렉시오 365</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
-<style>${deckCss(point)}${hasTool && TOOLS ? TOOLS.css() : ''}${tplCss(THEME)}</style></head>
+<style>${deckCss(point)}${hasTool && TOOLS ? TOOLS.css() : ''}${tplCss(THEME)}${lookCss(point)}</style></head>
 <body>
 <div id="stage">
   <div class="top">${short ? `<button id="homeBtn" aria-label="첫 화면으로">${esc(short)}</button>` : '<span></span>'}<div class="right"><span class="left-time" id="tTop"></span><span id="pageNo"></span></div></div>
@@ -1768,13 +2192,13 @@ ${acts}
     const r = [];
     const add = (group, item, ok, note) => r.push({ group, item, ok: !!ok, note: note || '' });
     const titles = L.slides.map((s) => s.title || (s.type === 'quiz' ? (s.questions || [])[0] && s.questions[0].q : ''));
-    const notQ = L.slides.filter((s) => s.type !== 'quiz' && !(s.type === 'tool' && !s.title) && !(s.title || '').trim().endsWith('?'));
-    add('교육', '모든 큰 제목이 질문형이에요', !notQ.length, notQ.length ? notQ.length + '장 고치기' : L.slides.length + '장 모두');
+    const noT = L.slides.filter((s) => s.type !== 'quiz' && !(s.type === 'tool' && !s.title) && !(s.title || '').trim()); // 1.10.0: 제목은 질문이 아니어도 돼요(내용이 정해요)
+    add('교육', '모든 화면에 제목이 있어요', !noT.length, noT.length ? noT.length + '장 고치기' : L.slides.length + '장 모두');
     const quiz = L.slides.find((s) => s.type === 'quiz'); const qn = quiz ? quiz.questions.length : 0;
     add('교육', '확인 퀴즈가 4~5문제예요', qn >= 4 && qn <= 5, qn + '문제 (OX ' + (quiz ? quiz.questions.filter((q) => q.kind === 'ox').length : 0) + ', 객관식 ' + (quiz ? quiz.questions.filter((q) => q.kind === 'mc').length : 0) + ')');
     add('교육', '활동지 학습 문제가 질문형이에요', (L.worksheet.problem || '').trim().endsWith('?'), '');
     const tools = L.slides.filter((s) => ['sort', 'parts3d', 'revolve', 'quiz', 'tool'].includes(s.type)).length;
-    add('디자인', '직접 해 보는 도구가 2개 이상이에요', tools >= 2, tools + '개 + 타이머·발표자 뽑기');
+    add('디자인', '직접 해 보는 활동이 있어요', tools >= 1, tools + '개 + 타이머·발표자 뽑기');
     add('디자인', '표지에 큰 그림이 있어요', L.slides[0] && L.slides[0].type === 'cover', coneFace(L) ? '웃는 원뿔 친구' : '웃는 말풍선 친구');
     add('디자인', '포인트 색을 하나만 써요', /^#[0-9A-Fa-f]{6}$/.test(L.meta.point || ''), L.meta.point);
     const long = L.slides.filter((s) => (s.points || s.tasks || []).length > 3);

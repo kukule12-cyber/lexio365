@@ -26,7 +26,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.9.3';
+const APP_VERSION = '1.10.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1153,7 +1153,7 @@ $('#toPlan').addEventListener('click', () => makePlan());
 $('#rePlan').addEventListener('click', () => makePlan($('#planFix').value.trim() || '다시 짜 주세요'));
 
 const STEP_COLOR = { 도입: '#3CC79D', 전개: '#0E8A6B', 정리: '#0B5F4B' };
-const TYPE_NAME = { cover: '표지', hook: '생각 열기', sort: '끌어서 나누기', parts3d: '돌려 보기', concept: '개념 정리', revolve: '돌려 만들기', quiz: '퀴즈', activity: '활동', cases: '생활 속 사례', think: '생각해 볼까요' };
+const TYPE_NAME = { cover: '표지', hook: '생각 열기', sort: '끌어서 나누기', parts3d: '돌려 보기', concept: '개념 정리', revolve: '돌려 만들기', quiz: '퀴즈', activity: '활동', cases: '생활 속 사례', think: '생각해 볼까요', visual: '시각 자료' };
 function renderPlan() {
   const L = planDraft, m = L.meta, p = L.plan, b = bookById(reqBook);
   $('#manualNote').hidden = !m.manual;

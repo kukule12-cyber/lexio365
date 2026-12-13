@@ -5,7 +5,7 @@
 <div><button id="run">run all</button> <span id="st"></span></div>
 <div id="box"></div>
 <pre id="out"></pre>
-<script src="sample-lesson.js?v=chk17"></script><script src="geo-data.js?v=chk17"></script><script src="tools-more.js?v=chk17"></script><script src="tools-plus.js?v=chk17"></script><script src="tools.js?v=chk17"></script><script src="render.js?v=chk17"></script>
+<script src="sample-lesson.js?v=chk18"></script><script src="geo-data.js?v=chk18"></script><script src="tools-more.js?v=chk18"></script><script src="tools-plus.js?v=chk18"></script><script src="tools.js?v=chk18"></script><script src="render.js?v=chk18"></script>
 <script>
 const TL = window.LexioTools, clone = (o) => JSON.parse(JSON.stringify(o));
 const SIZES = { board: [1920, 1080], pc: [1440, 900], tablet: [1024, 768], phone: [390, 844], tabp: [768, 1024], wide: [2520, 1080] };
@@ -39,8 +39,73 @@ function moralDeck() {
       { caption: '자율주행 버스', q: '자율주행 버스가 지켜야 할 약속은 무엇일까요?', answer: '승객과 보행자의 안전을 먼저 생각하고 교통 법규를 지켜요.', photo: P('#bcd6e6', '#2f5f80', '사진: Nathan Dumlao / Unsplash') }] },
   ];
 }
+/* 1.10.0: 장면 레이아웃 12종 × 바탕 × 시각 자료 종류 (긴 글 포함) */
+function lookDeck() {
+  const ph = { src: fakePhoto('#2B6CB0', '#9AE6B4'), credit: '사진: 시험용 그림 / 렉시오 점검' };
+  const V = {
+    icon: { kind: 'icon', items: [{ icon: 'water', label: '물을 아껴요' }, { icon: 'bolt', label: '전기를 아껴요' }, { icon: 'trash', label: '분리배출해요' }, { icon: 'bus', label: '대중교통을 타요' }, { icon: 'tree', label: '나무를 심어요' }, { icon: 'cart', label: '필요한 것만 사요' }] },
+    illustration: { kind: 'illustration', icon: 'volcano', caption: '땅속 마그마가 솟아올라요' },
+    diagram: { kind: 'diagram', form: 'radial', center: '지속 가능한 발전', nodes: ['환경 보호', '경제 성장', '사회 통합', '세대 간 형평'] },
+    cycle: { kind: 'diagram', form: 'cycle', nodes: ['증발', '응결', '강수', '지표수 흐름'] },
+    tree: { kind: 'diagram', form: 'tree', center: '정부 기관', nodes: ['국회', '정부', '법원'] },
+    infographic: { kind: 'infographic', facts: [{ value: '1,234,567', unit: '명', label: '서울을 찾은 외국인 관광객', icon: 'plane' }, { value: '71', unit: '%', label: '지구 표면 중 바다', icon: 'water' }, { value: '30', unit: '년', label: '빨라진 고령화 속도', icon: 'people' }] },
+    bar: { kind: 'chart', chart: 'bar', labels: ['1970년', '1990년', '2010년', '2020년'], values: [4.5, 6.2, 12.1, 15.7], unit: '%' },
+    line: { kind: 'chart', chart: 'line', labels: ['1960', '1980', '2000', '2020'], values: [2.5, 4.4, 6.1, 7.8], unit: '억' },
+    pie: { kind: 'chart', chart: 'pie', labels: ['아시아', '아프리카', '유럽', '아메리카', '오세아니아'], values: [59, 18, 9, 13, 1], unit: '%' },
+    map: { kind: 'map', places: ['대한민국', '일본', '중국', '몽골'] },
+    mapArea: { kind: 'map', area: '유럽' },
+    timeline: { kind: 'timeline', events: [{ when: '1945년', text: '광복을 맞이했어요' }, { when: '1948년', text: '대한민국 정부가 세워졌어요' }, { when: '1950년', text: '6·25 전쟁이 일어났어요' }, { when: '1953년', text: '정전 협정을 맺었어요' }, { when: '1960년', text: '4·19 혁명이 일어났어요' }] },
+    comparison: { kind: 'comparison', left: { title: '민주 정치', items: ['국민이 대표를 뽑아요', '여러 의견을 존중해요', '법에 따라 다스려요'] }, right: { title: '독재 정치', items: ['한 사람이 권력을 가져요', '반대 의견을 막아요'] } },
+    process: { kind: 'process', steps: ['문제를 확인해요', '해결 방법을 찾아요', '방법을 골라 실천해요', '결과를 평가해요'] },
+    solid: { kind: '3d', shape: 'cuboid' },
+  };
+  const pts = ['환경을 지키며 발전하는 것이 중요해요.', '미래 세대의 필요도 생각해야 해요.', '모두가 함께 노력해야 해요.'];
+  const out = [{ type: 'cover', label: '6학년 사회 · 2. 통일 한국의 미래와 지구촌의 평화', title: '지속 가능한 미래를 위해 무엇을 할까요?', hl: '무엇을', sub: '장면 점검' }];
+  const add = (o) => out.push(Object.assign({ label: '점검', title: '어떻게 보일까요?' }, o));
+  // 레이아웃 × 종류
+  add({ type: 'visual', layout: 'diagram', title: '지속 가능한 발전은 무엇으로 이루어질까요?', hl: '무엇', visual: V.diagram, body: '네 가지가 서로 균형을 이루어야 해요.' });
+  add({ type: 'visual', layout: 'diagram', bg: 'dark', title: '물은 어떻게 돌고 돌까요?', visual: V.cycle });
+  add({ type: 'visual', layout: 'split', bg: 'soft', title: '국가 기관은 어떻게 나뉠까요?', visual: V.tree, points: ['국회는 법을 만들어요.', '정부는 법에 따라 나라 살림을 해요.', '법원은 재판을 해요.'] });
+  add({ type: 'visual', layout: 'data', title: '숫자로 보는 세계', visual: V.infographic, body: '숫자를 보면 변화의 크기를 알 수 있어요.' });
+  add({ type: 'visual', layout: 'data', bg: 'dark', title: '노인 인구는 얼마나 늘었을까요?', hl: '얼마나', visual: V.bar, conclusion: '노인 인구 비율이 빠르게 늘고 있어요.' });
+  add({ type: 'visual', layout: 'data', title: '세계 인구는 어떻게 변했을까요?', visual: V.line });
+  add({ type: 'visual', layout: 'hero', title: '세계 인구는 어디에 많이 살까요?', hl: '어디', visual: V.pie, body: '아시아에 세계 인구의 절반이 넘게 살아요.' });
+  add({ type: 'visual', layout: 'split', title: '우리나라 둘레에는 어떤 나라가 있을까요?', visual: V.map, points: ['중국과 몽골은 대륙에 있어요.', '일본은 바다 건너에 있어요.'] });
+  add({ type: 'visual', layout: 'minimal', bg: 'dark', title: '유럽은 어디에 있을까요?', visual: V.mapArea });
+  add({ type: 'visual', layout: 'timeline', title: '광복 뒤 우리나라에는 무슨 일이 있었을까요?', hl: '무슨 일', visual: V.timeline });
+  add({ type: 'visual', layout: 'comparison', title: '민주 정치와 독재 정치는 무엇이 다를까요?', visual: V.comparison });
+  add({ type: 'visual', layout: 'process', bg: 'soft', title: '문제는 어떤 순서로 해결할까요?', visual: V.process });
+  add({ type: 'visual', layout: 'grid', title: '생활 속에서 무엇을 실천할까요?', visual: V.icon });
+  add({ type: 'visual', layout: 'editorial', title: '화산은 어떻게 만들어질까요?', visual: V.illustration, body: '땅속 깊은 곳의 마그마가 약한 틈을 뚫고 땅 위로 나오면서 화산이 만들어져요. 화산재와 용암이 쌓이며 산이 높아져요.' });
+  add({ type: 'visual', layout: 'split', bg: 'dark', title: '직육면체는 어떻게 생겼을까요?', visual: V.solid, points: ['면이 6개예요.', '모서리가 12개예요.', '꼭짓점이 8개예요.'] });
+  add({ type: 'visual', layout: 'full_bleed', title: '이 풍경은 무엇을 말해 줄까요?', hl: '무엇', photo: ph, body: '사진 속 숲과 바다를 살펴봐요.' });
+  add({ type: 'visual', layout: 'immersive', title: '여러분이라면 어떻게 할까요?', photo: ph, points: ['쓰레기를 줄여요.', '물건을 오래 써요.'] });
+  add({ type: 'visual', layout: 'grid', title: '사진만 있는 장', photo: ph });
+  // 기존 장 종류에 레이아웃
+  add({ type: 'hook', layout: 'hero', title: '이 사진에서 무엇이 보일까요?', hl: '무엇', body: '사진을 보고 떠오르는 것을 말해 봐요.', reveal: { button: '생각할 거리', text: '사람들이 무엇을 하고 있는지 봐요.' }, photo: ph });
+  add({ type: 'hook', layout: 'full_bleed', title: '왜 사람들이 이곳에 모였을까요?', hl: '왜', body: '사진 속 사람들의 표정을 살펴봐요.', reveal: { button: '생각할 거리', text: '축제일까요, 시위일까요?' }, photo: ph });
+  add({ type: 'hook', layout: 'immersive', title: '여기는 어디일까요?', body: '단서를 찾아봐요.', photo: ph });
+  add({ type: 'hook', layout: 'minimal', bg: 'dark', title: '평화란 무엇일까요?', hl: '평화', body: '한 낱말로 말해 봐요.' });
+  add({ type: 'hook', layout: 'split', bg: 'soft', title: '지도를 보고 무엇을 알 수 있을까요?', visual: V.map, body: '우리나라와 가까운 나라를 찾아봐요.' });
+  add({ type: 'concept', layout: 'grid', title: '지속 가능한 발전을 위해 무엇이 필요할까요?', points: pts, conclusion: '모두가 함께 노력해요.' });
+  add({ type: 'concept', layout: 'timeline', title: '어떤 순서로 일어났을까요?', points: ['1945년 광복', '1948년 정부 수립', '1950년 6·25 전쟁'], conclusion: '광복 뒤 큰 일이 이어졌어요.' });
+  add({ type: 'concept', layout: 'process', bg: 'dark', title: '어떻게 해결할까요?', points: ['문제를 찾아요.', '방법을 골라요.', '실천해요.'] });
+  add({ type: 'concept', layout: 'comparison', title: '무엇이 다를까요?', points: ['남한은 시장 경제예요.', '북한은 계획 경제예요.', '말과 글이 조금씩 달라졌어요.'] });
+  add({ type: 'concept', layout: 'editorial', bg: 'soft', title: '세계 시민은 어떤 사람일까요?', points: pts, visual: V.icon });
+  add({ type: 'concept', layout: 'data', title: '무엇을 알 수 있을까요?', points: pts.slice(0, 2), visual: V.bar });
+  add({ type: 'concept', layout: 'hero', bg: 'dark', title: '오늘 배운 것은 무엇일까요?', points: pts, conclusion: '함께 지켜요.' });
+  // 다른 장 종류도 진한 바탕
+  add({ type: 'quiz', bg: 'dark', label: '확인 퀴즈', questions: [{ kind: 'mc', q: '지속 가능한 발전에 알맞은 것은?', options: ['자원을 마구 써요', '미래 세대를 생각해요', '쓰레기를 버려요', '숲을 없애요'], a: 1, explain: '미래 세대를 생각해야 해요.' }, { kind: 'ox', q: '물을 아끼는 것은 환경을 지키는 일이에요.', a: true, explain: '맞아요.' }] });
+  add({ type: 'sort', bg: 'dark', title: '어느 쪽일까요?', bins: ['환경 보호', '환경 오염'], items: [{ text: '분리배출', bin: 0 }, { text: '쓰레기 버리기', bin: 1 }, { text: '나무 심기', bin: 0 }, { text: '매연', bin: 1 }], hint: '카드를 옮겨 봐요.' });
+  return out;
+}
+const TPLS = { earth: { bg: '#EFEFEF', surface: '#FFFFFF', ink: '#214832', band: '#214832', bandText: '#FFFFFF', point: '#35A967', accent: '#FD8E6A', frame: true, frameColor: '#214832', sparkles: true, titleStyle: 'band', radius: 36 },
+  card: { bg: '#FFFFFF', surface: '#EEF8F2', ink: '#1F2D26', point: '#03B26C', accent: '#F59E0B', titleStyle: 'plain', radius: 40, font: 'jua', layout: 'card', deco: 'blob' },
+  center: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#3182F6', accent: '#3182F6', titleStyle: 'plain', radius: 32, layout: 'center', deco: 'dots' },
+  side: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#FF6B00', accent: '#191F28', titleStyle: 'plain', radius: 16, font: 'blackhan', layout: 'side', deco: 'corner' } };
 function lesson() {
   const L = clone(window.LEXIO_SAMPLE); L.meta.theme = null; L.meta.tryOnly = true;
+  if (qs.get('deck') === 'look') { L.meta.subject = '사회'; L.meta.lessonTitle = '지속 가능한 미래'; L.slides = (window._look = window._look || lookDeck()); if (TPLS[qs.get('tpl')]) L.meta.theme = TPLS[qs.get('tpl')]; if (qs.get('mood')) L.look = { mood: qs.get('mood') }; return L; }
   if (qs.get('deck') === 'moral') { L.meta.subject = '도덕'; L.meta.unit = '6. 인공지능 시대의 도덕'; L.meta.lessonTitle = '도덕적인 인공지능 로봇'; L.slides = (window._moral = window._moral || moralDeck()); return L; }
   const extra = [ // 사회 수업 모양 (원뿔이 안 나오는지)
     { type: 'cover', label: '6학년 사회 · 1. 세계의 여러 나라', title: '세계 여러 나라는 어떻게 다를까요?', hl: '어떻게', sub: '1차시' },
@@ -96,6 +161,7 @@ function check(i) {
     for (const g of shapes) {
       if (t.contains(g) || !vis(g.closest('svg') || g, win)) continue;
       const svg = g.closest('svg'); if (svg && t.contains(svg)) continue;
+      if (svg && svg.matches('.vx-lines,.vx-plot svg')) continue; // 1.10.0: 도식 연결선·꺾은선은 칸·숫자 밑에 깔려요
       const rg = g.getBoundingClientRect(); if (rg.width < 2 && rg.height < 2) continue;
       if (svg) { const rs = svg.getBoundingClientRect(); if (rg.width * rg.height > 0.85 * rs.width * rs.height) continue; } // 배경 판
       if (g.tagName === 'CANVAS' || g.tagName === 'IMG') { /* 전체 */ }
@@ -133,7 +199,7 @@ function check(i) {
   centreCheck(sl, win, S).forEach((p) => out.push(p));
   return [...new Set(out)];
 }
-const CENTRE_SEL = 'button,.num,.chip-btn,.pill-btn,.dc-card,.die b,.pk-big,.tm-num,.t-num,.sb-score,.mc-btn,.ox-btn,.rh-count,.jg-c,.sf-b,.el-n,.li-n,.bt-c,.wh-out,.vt-m,.vt-p,.ch-tab,.sol-btn,.stp-b,.qtype,.sort-item.txt';
+const CENTRE_SEL = 'button,.num,.chip-btn,.pill-btn,.dc-card,.die b,.pk-big,.tm-num,.t-num,.sb-score,.mc-btn,.ox-btn,.rh-count,.jg-c,.sf-b,.el-n,.li-n,.bt-c,.wh-out,.vt-m,.vt-p,.ch-tab,.sol-btn,.stp-b,.qtype,.sort-item.txt,.vx-k';
 function shapeOf(el, win) {
   const face = el.closest('.tm-face,.t-face'); if (face) { const c = face.querySelector('svg circle'); return c ? c.getBoundingClientRect() : face.getBoundingClientRect(); }
   for (let e = el, k = 0; e && k < 3; e = e.parentElement, k++) {
@@ -173,7 +239,7 @@ async function runAll() {
     for (let i = 0; i < n; i++) {
       document.getElementById('st').textContent = sz + ' ' + (i + 1) + '/' + n;
       show(i); await wait(qs.get('slow') ? 600 : 250);
-      const s = L.slides[i], key = (s.type === 'tool' ? s.tool : s.type);
+      const s = L.slides[i], vk = s.visual ? (s.visual.kind || s.visual) + (s.visual.form || s.visual.chart || '') : '', key = (s.type === 'tool' ? s.tool : s.type) + (s.layout || s.bg || vk ? ':' + (s.layout || '') + ':' + vk + ':' + (s.bg || '') + ':' + i : '');
       check(i).forEach((p) => { (res[key] = res[key] || {})[p] = (res[key][p] || []).concat(sz); });
     }
   }

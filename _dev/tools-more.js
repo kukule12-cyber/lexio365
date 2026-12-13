@@ -618,11 +618,11 @@
 .el-n{font-family:'Do Hyeon';font-weight:400;font-size:56px;min-height:64px}.el.open .el-bar{visibility:visible}.el-c.win{background:var(--soft);border-color:var(--point)}
 .el-rules .chip-btn{font-size:32px}
 /* 시장 */
-.mk-row{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:28px;align-items:center}
-.mk-side,.mk-mid{background:var(--face);border-radius:32px;padding:24px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
-.mk-side .sub,.mk-mid .sub{margin:0}.mk-n{margin:0;font-size:40px;letter-spacing:4px;color:var(--point);min-height:100px;line-height:1.2;word-break:break-all}
+.mk-row{flex:0 0 auto;display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:28px;align-items:center}
+.mk-side,.mk-mid{background:var(--face);border-radius:32px;padding:20px 24px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.mk-side .sub,.mk-mid .sub{margin:0}.mk-n{margin:0;font-size:40px;letter-spacing:4px;color:var(--point);min-height:52px;line-height:1.2;word-break:break-all}
 .mk-price{margin:0;font-family:'Do Hyeon';font-size:92px;line-height:1}.mk-arrow{margin:0;min-height:60px}
-.mk-g{width:100%;height:190px}
+.mk-g{width:100%;flex:1 1 150px;min-height:110px;max-height:190px}
 /* 독도 */
 .dk-split{flex:1}.dk-view{display:flex}.dk-svg{width:100%;height:100%}
 .dk-sea{fill:#E7F1FB}.dk-land{fill:#F3EEE3;stroke:#B9AE9A;stroke-width:2;stroke-linejoin:round}

@@ -183,7 +183,7 @@
 .tw .big-btn:has(svg){display:inline-flex;align-items:center;gap:12px}
 /* 건반 */
 .pn-top{display:flex;align-items:center;gap:28px;min-height:96px}
-.pn-now{display:flex;align-items:baseline;gap:20px;flex:none;width:430px}.pn-sub{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pn-now{display:flex;align-items:center;gap:16px;flex:none;width:460px}.pn-sub{flex:1;min-width:0;font-size:28px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pn-big{font-family:'Do Hyeon';font-weight:400;font-size:84px;line-height:1;color:var(--point);min-width:120px}
 .pn-song{flex:1;min-width:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .pn-song i{font-style:normal;font-family:'Do Hyeon';font-size:36px;min-width:64px;height:64px;padding:0 10px;border-radius:18px;display:grid;place-items:center;background:var(--face);color:var(--sub);box-shadow:inset 0 -4px 0 rgba(25,31,40,.08)}
@@ -345,7 +345,7 @@
 .ln-say{text-align:center}
 /* 세로로 든 화면 */
 #stage.tall .mt{flex-direction:column!important}#stage.tall .mt-art{flex:0 0 380px}
-#stage.tall .jg-main,#stage.tall .dy-main{flex-direction:column}#stage.tall .jg-side{flex:none}#stage.tall .dy-meter{flex:0 0 360px}
+#stage.tall .jg-main,#stage.tall .dy-main{flex-direction:column}#stage.tall .jg-side{flex:none}#stage.tall .jg-art{flex:1 1 0;min-height:0}#stage.tall .dy-meter{flex:0 0 380px;min-height:0;overflow:hidden}#stage.tall .dy-cards{flex:1 1 0;min-height:0}
 #stage.tall .is-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 #stage.tall .mp-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#stage.tall .mp-orbit{grid-column:1/3}
 #stage.tall .sf-ans{grid-template-columns:repeat(4,minmax(0,1fr))}

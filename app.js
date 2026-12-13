@@ -1,8 +1,10 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.11.2
+ * 버전: 1.12.0
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
+ * 1.12.0: 지도서 PDF를 빠르게 열어요. 합본처럼 쪽이 많은 PDF는 쪽을 찾느라 조각을 수백 번 차례로 받았는데,
+ *         새 쪽 나무를 붙여서 그 차시 둘레만 받아요(원래 파일은 그대로, 안 되면 예전 방식으로).
  * 1.11.2: 이 기기에 모아 둔 지도서 조각으로 열 때 PDF 크기를 못 찾던 문제를 고쳤어요.
  * 1.11.1: 넓은 화면에서 크게 보기가 한 단계씩 자연스럽게 커져요, 지금 있는 곳(맨 끝 위치 표시)은 누르는 버튼이 아니에요, 전체 화면의 '더 보기' 버튼 글씨가 잘 보여요.
  * 1.11.0: 렉시오 중심을 '지도서 보기'로: 교과서 표지 → 단원 → 차시를 고르면 드라이브 '6학년 지도서' 합본 PDF에서 그 차시 쪽이 바로 보여요.
@@ -31,7 +33,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.11.2';
+const APP_VERSION = '1.12.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2139,7 +2141,14 @@ function swReloadNow() { if (dirty) return; try { sessionStorage.setItem('lexio-
  *      받은 조각은 이 기기(IndexedDB)에 모아 두어 다음에는 바로 열려요. 큰 파일(340MB)도 통째로 받지 않아요.
  * 글: 서버(guideText)가 '텍스트_지도서' 폴더의 글에서 그 쪽만 보내요. */
 const GP = window.GUIDE_PAGES || {};
-const GD_PIECE = GD_TEST ? 65536 : 2 * 1048576;
+const GD_Q = (k) => (location.search.match(new RegExp('[?&]' + k + '=([^&]*)')) || [])[1];
+/* 점검용(guidetest=1에서만): &gdpiece=조각 크기, &gdlat=조각 하나 받는 데 걸리는 시간(ms, 서버 흉내), &gdold=1 예전 방식, &gdf=2 교차 참조 스트림 시험 PDF */
+const GD_PIECE = GD_TEST ? (+GD_Q('gdpiece') || 8192) : 2 * 1048576;
+const GD_LAT = GD_TEST ? (+GD_Q('gdlat') || 60) : 0;
+const GD_MEASURE = GD_TEST && !!GD_Q('gdlat');
+const GD_OLD = GD_TEST && GD_Q('gdold') === '1';
+const gdStat = { calls: 0, bytes: 0, t0: 0, first: 0, notes: [] };
+function gdNote(m) { gdStat.notes.push(m); if (GD_TEST) { const el = document.getElementById('gdErrLog'); if (el) el.textContent += 'note: ' + m + '\n'; } try { console.warn('[lexio] ' + m); } catch (e) {} }
 const GD_ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
 const gd = { sem: thisSem(), book: null, unit: null, key: null, mode: store.get('lexio-gd-mode', 'pdf') === 'text' ? 'text' : 'pdf', zoom: GD_ZOOMS.indexOf(store.get('lexio-gd-zoom', 1)) >= 0 ? store.get('lexio-gd-zoom', 1) : 1, from: 0, to: 0, gen: 0 };
 const gdBooks = (sm) => BOOKS.filter((b) => !b.extra && b.subj !== '국어' && GP[b.id] && (b.sem === 0 || b.sem === sm));
@@ -2158,7 +2167,7 @@ function gdItems(u) {
 const gdItem = (u, key) => gdItems(u).find((x) => x.key === String(key));
 /* 이 교과서의 드라이브 지도서 PDF (합본을 먼저) */
 function gdFile(bookId) {
-  if (GD_TEST) return { fileId: 'test', title: '시험용 PDF' };
+  if (GD_TEST) return GD_Q('gdf') === '2' ? { fileId: 'test2', title: '시험용 PDF 2' } : { fileId: 'test', title: '시험용 PDF' };
   const list = (liveGuides || []).filter((g) => g.book === bookId && g.fileId);
   list.sort((a, b) => (/합본/.test(b.title) - /합본/.test(a.title)) || ((b.units && b.units[0] && b.units[0].start ? 1 : 0) - (a.units && a.units[0] && a.units[0].start ? 1 : 0)) || (b.sizeMB || 0) - (a.sizeMB || 0));
   return list[0] || null;
@@ -2180,6 +2189,7 @@ function gdIdb() {
   return gdDb;
 }
 async function gdCacheGet(k) {
+  if (GD_MEASURE) return null;
   const db = await gdIdb(); if (!db) return null;
   return new Promise((res) => {
     try {
@@ -2190,6 +2200,7 @@ async function gdCacheGet(k) {
   });
 }
 async function gdCachePut(v) {
+  if (GD_MEASURE) return;
   const db = await gdIdb(); if (!db) return;
   try {
     const tx = db.transaction('p', 'readwrite'), st = tx.objectStore('p');
@@ -2210,11 +2221,13 @@ const gdFree = () => { const n = gdWaitQ.shift(); if (n) n(); else gdBusy--; };
 let gdTestBytes = null;
 async function gdFetch(fileId, start, end) {
   if (GD_TEST) {
-    if (!gdTestBytes) gdTestBytes = fetch('dev/test-guide.pdf', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('시험용 PDF를 찾지 못했어요'); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
-    const all = await gdTestBytes; await wait(60);
+    if (!gdTestBytes) gdTestBytes = fetch(fileId === 'test2' ? 'dev/test-guide2.pdf' : 'dev/test-guide.pdf', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('시험용 PDF를 찾지 못했어요'); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
+    const all = await gdTestBytes; await wait(GD_LAT);
+    gdStat.calls++; gdStat.bytes += Math.min(end, all.length) - start;
     return { size: all.length, bytes: all.slice(start, Math.min(end, all.length)) };
   }
   const d = await api.call('guidePdf', { fileId, start, end });
+  gdStat.calls++;
   return { size: +d.size, bytes: b64bytes(d.data || '') };
 }
 const gdPieces = {}; // 'fileId:번호' → Promise<Uint8Array>
@@ -2252,6 +2265,193 @@ async function gdRange(fileId, size, begin, end) {
   });
   return out;
 }
+/* --- 1.12.0 빠르게 열기: 쪽 나무 새로 달기 ---
+ * PDF.js는 문서를 열 때 마지막 쪽을 찾아가고, 쪽을 찾을 때 앞 쪽들을 하나씩 읽어요.
+ * 합본처럼 쪽이 한 줄로 수백 개 달린 큰 PDF는 그때마다 조각을 수백 번 차례로 받게 돼요.
+ * 그래서 원래 파일 뒤에 '고쳐 쓴 부분'(새 목차·새 쪽 나무)을 붙인 것처럼 보이게 해요.
+ * 새 나무는 두 갈래씩 나뉘어 있어서 어느 쪽이든 그 쪽 둘레만 읽으면 돼요. 원래 파일은 그대로예요. */
+const gdLat = (s) => { let r = ''; for (let i = 0; i < s.length; i += 8192) r += String.fromCharCode.apply(null, s.subarray(i, i + 8192)); return r; };
+const gdWS = (c) => c === 32 || c === 10 || c === 13 || c === 9 || c === 12 || c === 0;
+const gdDelim = (c) => c === 40 || c === 41 || c === 60 || c === 62 || c === 91 || c === 93 || c === 123 || c === 125 || c === 47 || c === 37;
+class GdLex {
+  constructor(s, i) { this.s = s; this.i = i || 0; }
+  ws() { const s = this.s; for (;;) { const c = s.charCodeAt(this.i); if (gdWS(c)) this.i++; else if (c === 37) { while (this.i < s.length && s[this.i] !== '\n' && s[this.i] !== '\r') this.i++; } else break; } if (this.i >= s.length) throw new Error('eof'); }
+  word() { const s = this.s, a = this.i; while (this.i < s.length) { const c = s.charCodeAt(this.i); if (gdWS(c) || gdDelim(c)) break; this.i++; } if (this.i >= s.length) throw new Error('eof'); return s.slice(a, this.i); }
+  val() {
+    this.ws(); const s = this.s, c = s[this.i];
+    if (c === '<' && s[this.i + 1] === '<') {
+      this.i += 2; const m = {};
+      for (;;) { this.ws(); if (s[this.i] === '>' && s[this.i + 1] === '>') { this.i += 2; return { t: 'd', m }; } const k = this.val(); if (k.t !== 'n') throw new Error('dict key'); m[k.v] = this.val(); }
+    }
+    if (c === '<') { const e = s.indexOf('>', this.i); if (e < 0) throw new Error('eof'); const raw = s.slice(this.i, e + 1); this.i = e + 1; return { t: 'raw', raw }; }
+    if (c === '(') {
+      const a = this.i; let depth = 0;
+      for (; this.i < s.length; this.i++) { const ch = s[this.i]; if (ch === '\\') { this.i++; continue; } if (ch === '(') depth++; else if (ch === ')' && --depth === 0) { this.i++; return { t: 'raw', raw: s.slice(a, this.i) }; } }
+      throw new Error('eof');
+    }
+    if (c === '[') { this.i++; const v = []; for (;;) { this.ws(); if (s[this.i] === ']') { this.i++; return { t: 'a', v }; } v.push(this.val()); } }
+    if (c === '/') { this.i++; return { t: 'n', v: this.word() }; }
+    const w = this.word();
+    if (!w) throw new Error('bad token at ' + this.i);
+    if (/^[+-]?\d+$/.test(w)) { // 정수 두 개 + R 은 참조
+      const save = this.i;
+      try { this.ws(); const g = this.word(); if (/^\d+$/.test(g)) { this.ws(); if (s[this.i] === 'R' && (this.i + 1 >= s.length || gdWS(s.charCodeAt(this.i + 1)) || gdDelim(s.charCodeAt(this.i + 1)))) { this.i++; return { t: 'r', n: +w, g: +g }; } } } catch (e) { if (e.message === 'eof' && this.i >= s.length) throw e; }
+      this.i = save; return { t: '#', v: +w, raw: w };
+    }
+    if (/^[+-]?[\d.]+$/.test(w)) return { t: '#', v: +w, raw: w };
+    return { t: 'raw', raw: w };
+  }
+}
+const gdSer = (o) => o.t === 'd' ? '<<' + Object.keys(o.m).map((k) => '/' + k + ' ' + gdSer(o.m[k])).join(' ') + '>>'
+  : o.t === 'a' ? '[' + o.v.map(gdSer).join(' ') + ']' : o.t === 'n' ? '/' + o.v : o.t === 'r' ? o.n + ' ' + o.g + ' R' : o.t === '#' ? o.raw : o.raw;
+async function gdInflate(u) {
+  if (typeof DecompressionStream === 'undefined') throw new Error('no inflate');
+  return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+}
+function gdUnpredict(u, parms) {
+  const pr = parms && parms.m.Predictor ? parms.m.Predictor.v : 1;
+  if (pr < 10) { if (pr > 1) throw new Error('predictor ' + pr); return u; }
+  const cols = (parms.m.Columns ? parms.m.Columns.v : 1) * (parms.m.Colors ? parms.m.Colors.v : 1) * ((parms.m.BitsPerComponent ? parms.m.BitsPerComponent.v : 8) / 8);
+  const rows = Math.floor(u.length / (cols + 1)), out = new Uint8Array(rows * cols);
+  for (let r = 0; r < rows; r++) {
+    const t = u[r * (cols + 1)], src = r * (cols + 1) + 1, dst = r * cols;
+    for (let i = 0; i < cols; i++) {
+      const x = u[src + i], a = i > 0 ? out[dst + i - 1] : 0, b = r > 0 ? out[dst - cols + i] : 0, c = r > 0 && i > 0 ? out[dst - cols + i - 1] : 0;
+      let v;
+      if (t === 0) v = x; else if (t === 1) v = x + a; else if (t === 2) v = x + b; else if (t === 3) v = x + ((a + b) >> 1);
+      else { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); }
+      out[dst + i] = v & 255;
+    }
+  }
+  return out;
+}
+/* 원래 PDF를 읽어 새 꼬리(고쳐 쓴 부분)를 만들어요. 안 되면 오류를 내고, 그때는 원래대로 열어요. */
+async function gdMakeTail(fileId, size) {
+  const rd = (a, b) => gdRange(fileId, size, Math.max(0, a), Math.min(size, b));
+  const end = gdLat(await rd(size - 2048, size));
+  const sx = end.lastIndexOf('startxref'); if (sx < 0) throw new Error('startxref 없음');
+  const start = +((end.slice(sx + 9).match(/\d+/) || [])[0]); if (!(start > 0 && start < size)) throw new Error('startxref 값 오류');
+  const xr = new Map(); let trailer = null; const seen = new Set();
+  const readAt = async (off, need) => { // off에서 객체 하나 읽기(필요하면 더 넓게)
+    for (let len = 4096; ; len *= 4) {
+      const s = gdLat(await rd(off, off + len));
+      try { const L = new GdLex(s, 0); return need(L, s, len); }
+      catch (e) { if (e.message !== 'eof' || off + len >= size || len > 64 * 1048576) throw e; }
+    }
+  };
+  const objAt = (off) => readAt(off, (L, s) => {
+    L.ws(); const n = +L.word(); L.ws(); L.word(); L.ws(); if (L.word() !== 'obj') throw new Error('obj 아님 @' + off);
+    const v = L.val(); L.ws(); const body = { n, v };
+    if (v.t === 'd' && s.startsWith('stream', L.i)) { let i = L.i + 6; if (s[i] === '\r') i++; if (s[i] === '\n') i++; body.data = off + i; }
+    return body;
+  });
+  const streamBytes = async (o) => {
+    let len = o.v.m.Length; if (len && len.t === 'r') len = (await getObj(len.n)).v; if (!len || len.t !== '#') throw new Error('Length 없음');
+    let u = await rd(o.data, o.data + len.v);
+    const f = o.v.m.Filter, fn = f ? (f.t === 'a' ? f.v.map((x) => x.v) : [f.v]) : [];
+    if (fn.length > 1 || (fn[0] && fn[0] !== 'FlateDecode')) throw new Error('filter ' + fn.join());
+    if (fn[0]) u = gdUnpredict(await gdInflate(u), o.v.m.DecodeParms && o.v.m.DecodeParms.t === 'd' ? o.v.m.DecodeParms : null);
+    return u;
+  };
+  const readXrefStream = async (o) => {
+    const m = o.v.m, W = m.W.v.map((x) => x.v), u = await streamBytes(o), rl = W[0] + W[1] + W[2];
+    const idx = m.Index ? m.Index.v.map((x) => x.v) : [0, m.Size.v];
+    let p = 0;
+    const num = (w) => { let v = 0; for (let k = 0; k < w; k++) v = v * 256 + u[p++]; return v; };
+    for (let j = 0; j < idx.length; j += 2) for (let n = idx[j]; n < idx[j] + idx[j + 1]; n++) {
+      if (p + rl > u.length) break;
+      const t = W[0] ? num(W[0]) : 1, a = num(W[1]), b = num(W[2]);
+      if (!xr.has(n) && t !== 0) xr.set(n, t === 1 ? { off: a } : { stm: a, i: b });
+    }
+  };
+  const queue = [start];
+  while (queue.length) {
+    const off = queue.shift(); if (seen.has(off) || seen.size > 50) continue; seen.add(off);
+    const head = gdLat(await rd(off, off + 64));
+    let dict;
+    if (/^\s*xref/.test(head)) {
+      const r = await readAt(off, (L, s) => {
+        L.ws(); L.word(); const ents = [];
+        for (;;) {
+          L.ws(); if (s.startsWith('trailer', L.i)) { L.i += 7; return { ents, d: L.val() }; }
+          const first = +L.word(); L.ws(); const cnt = +L.word();
+          for (let k = 0; k < cnt; k++) { L.ws(); const o = +L.word(); L.ws(); L.word(); L.ws(); const ty = L.word(); ents.push([first + k, o, ty]); }
+        }
+      });
+      r.ents.forEach(([n, o, ty]) => { if (ty === 'n' && !xr.has(n)) xr.set(n, { off: o }); });
+      dict = r.d;
+      if (dict.m.XRefStm) { const xo = await objAt(dict.m.XRefStm.v); await readXrefStream(xo); }
+    } else {
+      const o = await objAt(off); if (!o.v.m || !o.v.m.Type || o.v.m.Type.v !== 'XRef') throw new Error('xref 아님');
+      await readXrefStream(o); dict = o.v;
+    }
+    if (!trailer) trailer = dict;
+    if (dict.m.Prev) queue.push(dict.m.Prev.v);
+  }
+  if (!trailer) throw new Error('trailer 없음');
+  if (trailer.m.Encrypt) throw new Error('암호 걸린 PDF');
+  const stmCache = {};
+  async function getObj(n) {
+    const e = xr.get(n); if (!e) throw new Error('객체 없음 ' + n);
+    if (e.off != null) return objAt(e.off);
+    if (!stmCache[e.stm]) stmCache[e.stm] = (async () => {
+      const so = await getObj(e.stm), s = gdLat(await streamBytes(so)), L = new GdLex(s, 0), N = so.v.m.N.v, first = so.v.m.First.v, offs = [];
+      for (let k = 0; k < N; k++) { L.ws(); const on = +L.word(); L.ws(); offs.push([on, +L.word()]); }
+      return { s, first, offs };
+    })();
+    const st = await stmCache[e.stm], it = st.offs[e.i]; if (!it || it[0] !== n) throw new Error('객체 스트림 순서 ' + n);
+    return { n, v: new GdLex(st.s + ' ', st.first + it[1]).val() };
+  }
+  const deref = async (v) => (v && v.t === 'r' ? (await getObj(v.n)).v : v);
+  const catRef = trailer.m.Root; if (!catRef || catRef.t !== 'r') throw new Error('Root 없음');
+  const cat = await deref(catRef); if (!cat || cat.t !== 'd' || !cat.m.Pages) throw new Error('목차 없음');
+  /* 원래 쪽 나무를 따라가 쪽 참조를 순서대로 모아요(쪽 자체는 읽지 않아요) */
+  const leaves = [];
+  const INH = ['Resources', 'MediaBox', 'CropBox', 'Rotate'];
+  const walk = async (ref, depth, up) => {
+    if (depth > 30) throw new Error('나무가 너무 깊어요');
+    const node = await deref(ref); if (!node || node.t !== 'd') throw new Error('쪽 나무 오류');
+    const inh = Object.assign({}, up); INH.forEach((k) => { if (node.m[k]) inh[k] = node.m[k]; });
+    const sig = INH.filter((k) => inh[k]).map((k) => '/' + k + ' ' + gdSer(inh[k])).join(' ');
+    let kids = await deref(node.m.Kids); kids = kids && kids.t === 'a' ? kids.v : [];
+    const cnt = node.m.Count ? (await deref(node.m.Count)).v : kids.length;
+    if (kids.every((k) => k.t === 'r') && cnt === kids.length) { kids.forEach((k) => leaves.push({ ref: k, sig })); return; }
+    const subs = await Promise.all(kids.map((k) => deref(k)));
+    for (let j = 0; j < kids.length; j++) {
+      const d = subs[j]; if (!d || d.t !== 'd') continue;
+      const ty = d.m.Type && d.m.Type.v;
+      if (ty === 'Page' || !d.m.Kids) leaves.push({ ref: kids[j], sig }); else await walk(kids[j], depth + 1, inh);
+    }
+  };
+  await walk(cat.m.Pages, 0, {});
+  if (!leaves.length) throw new Error('쪽이 없어요');
+  /* 새 꼬리: 두 갈래 쪽 나무 + 새 목차 + 교차 참조 표 + trailer */
+  let next = trailer.m.Size ? trailer.m.Size.v : 0; xr.forEach((_, k) => { if (k + 1 > next) next = k + 1; });
+  const first = next, objs = [];
+  const node = (lo, hi) => {
+    const me = next++, slot = objs.length; objs.push(null);
+    let kids, sig = '';
+    // 원래 부모에게서 물려받던 것(Resources 등)은 맨 아래 묶음에 다시 달아 줘요(다른 보기 프로그램도 같게)
+    if (hi - lo === 1 || (hi - lo === 2 && leaves[lo].sig === leaves[lo + 1].sig)) { kids = leaves.slice(lo, hi).map((l) => gdSer(l.ref)); sig = leaves[lo].sig; }
+    else { const mid = hi - lo === 2 ? lo + 1 : (lo + hi) >> 1; kids = [node(lo, mid), node(mid, hi)].map((k) => k + ' 0 R'); }
+    objs[slot] = [me, `<</Type /Pages /Count ${hi - lo} /Kids [${kids.join(' ')}]${sig ? ' ' + sig : ''}>>`];
+    return me;
+  };
+  const rootN = node(0, leaves.length), catN = next++;
+  const cm = Object.assign({}, cat.m, { Pages: { t: 'r', n: rootN, g: 0 } });
+  objs.push([catN, gdSer({ t: 'd', m: cm })]);
+  objs.sort((a, b) => a[0] - b[0]);
+  let txt = '\n', offs = [];
+  objs.forEach(([n, body]) => { offs.push(size + txt.length); txt += `${n} 0 obj\n${body}\nendobj\n`; });
+  const xo = size + txt.length;
+  txt += `xref\n${first} ${objs.length}\n` + offs.map((o) => String(o).padStart(10, '0') + ' 00000 n\r\n').join('');
+  const tm = { Size: { t: '#', raw: String(next) }, Root: { t: 'r', n: catN, g: 0 }, Prev: { t: '#', raw: String(start) } };
+  if (trailer.m.Info) tm.Info = trailer.m.Info;
+  if (trailer.m.ID) tm.ID = trailer.m.ID;
+  txt += `trailer\n${gdSer({ t: 'd', m: tm })}\nstartxref\n${xo}\n%%EOF\n`;
+  const tail = new Uint8Array(txt.length); for (let i = 0; i < txt.length; i++) tail[i] = txt.charCodeAt(i) & 255;
+  return { tail, pages: leaves.length };
+}
 const gdDocs = {};
 function gdDoc(fileId) {
   if (!gdDocs[fileId]) {
@@ -2261,11 +2461,23 @@ function gdDoc(fileId) {
       const size = gdSizes[fileId] || 0;
       if (!size) throw new Error('지도서 PDF 크기를 알지 못했어요');
       if (!GD_TEST) { gdSizes[fileId] = size; store.set('lexio-gd-sizes', gdSizes); }
-      class Range extends lib.PDFDataRangeTransport {
-        requestDataRange(b, e) { gdRange(fileId, size, b, e).then((buf) => this.onDataRange(b, buf)).catch((err) => { gdFail(err); }); }
-      }
       const init = first.length >= size ? first : first.subarray(0, Math.min(first.length, size));
-      return lib.getDocument({ range: new Range(size, init), length: size, disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536 }).promise;
+      const open = (tail) => {
+        const vsize = size + (tail ? tail.length : 0);
+        const vrange = async (b, e) => {
+          if (!tail || e <= size) return gdRange(fileId, size, b, e);
+          const out = new Uint8Array(e - b); if (b < size) out.set(await gdRange(fileId, size, b, size), 0);
+          const tb = Math.max(b, size); out.set(tail.subarray(tb - size, e - size), tb - b); return out;
+        };
+        class Range extends lib.PDFDataRangeTransport {
+          requestDataRange(b, e) { vrange(b, e).then((buf) => this.onDataRange(b, buf)).catch((err) => { gdFail(err); }); }
+        }
+        return lib.getDocument({ range: new Range(vsize, init), length: vsize, disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536 }).promise;
+      };
+      let tail = null;
+      if (!GD_OLD) { try { tail = (await gdMakeTail(fileId, size)).tail; } catch (e) { gdNote('빠르게 열기를 못 해서 원래대로 열어요: ' + e.message); } }
+      if (!tail) return open(null);
+      try { return await open(tail); } catch (e) { gdNote('새 쪽 나무로 못 열어서 원래대로 열어요: ' + e.message); return open(null); }
     })();
     gdDocs[fileId].catch(() => { delete gdDocs[fileId]; });
   }
@@ -2407,6 +2619,7 @@ async function gdShowPdf(f, gen) {
   if (gdIO) gdIO.disconnect();
   gdIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) gdDraw(e.target, gen); }), { rootMargin: '900px 0px' }) : null;
   gdMsg('지도서 PDF를 여는 중이에요… 처음 여는 교과서는 조금 걸려요.');
+  if (!gdStat.t0) gdStat.t0 = performance.now();
   let doc;
   try { doc = await gdDoc(f.fileId); } catch (e) { if (gen === gd.gen) gdFail(e); return; }
   if (gen !== gd.gen) return;
@@ -2442,6 +2655,10 @@ async function gdDrawOne(el, gen) {
   await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
   if (gen !== gd.gen) return;
   $('canvas', box).replaceWith(cv); box.classList.add('ok'); gdRendered.set(el, w);
+  if (!gdStat.first && gdStat.t0) {
+    gdStat.first = performance.now() - gdStat.t0;
+    if (GD_MEASURE) gdMsg(`시험 재기: ${GD_OLD ? '예전 방식' : '새 방식'} · 조각 ${gdStat.calls}번 받음 · 첫 쪽까지 ${(gdStat.first / 1000).toFixed(1)}초${gdStat.notes.length ? ' · ' + esc(gdStat.notes.join(' / ')) : ''}`);
+  }
 }
 function gdMore(dir) {
   const grid = $('#gdGrid'); if (!grid) return;

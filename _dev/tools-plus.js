@@ -339,7 +339,6 @@
 .mp-v{min-width:110px;font-size:44px}
 .mp-jump .chip-btn{font-size:32px}
 /* 렌즈 */
-.ln-svg{overflow:visible}
 .ln-sl{display:flex;align-items:center;gap:20px}.ln-sl input{flex:1}
 .ln-say{text-align:center}
 /* 세로로 든 화면 */
@@ -1105,7 +1104,7 @@
       };
       const sun = () => {
         const g = base(), LX = 560, F = 960, xs = 640 + sl.value * 9.1, H = 130, lens = kind === 'lens';
-        svgEl('rect', { x: -1200, y: -400, width: 4000, height: 1360, fill: '#FFF9EC' }, g);
+        svg.style.background = '#FFF9EC';
         svgEl('circle', { cx: 40, cy: 60, r: 60, fill: '#FFC83D' }, g);
         const half = lens ? Math.abs(H * (1 - (xs - LX) / (F - LX))) : H, spot = Math.max(5, half);
         for (let i = -3; i <= 3; i++) {
@@ -1114,7 +1113,7 @@
           svgEl('line', { x1: LX, y1: AX + h, x2: xs, y2: y2, stroke: '#FFB020', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0.9 }, g);
         }
         lensShape(g, LX, 170);
-        if (lens) { svgEl('line', { x1: F, y1: AX - 210, x2: F, y2: AX + 210, stroke: '#B0B8C1', 'stroke-width': 3, 'stroke-dasharray': '6 10', 'stroke-linecap': 'round' }, g); svgEl('text', { x: F, y: 52, 'text-anchor': 'middle', style: "font-family:'Do Hyeon';font-size:30px;fill:#6B7684" }, g, '빛이 모이는 곳'); }
+        if (lens) { svgEl('line', { x1: F, y1: AX - 210, x2: F, y2: AX + 210, stroke: '#B0B8C1', 'stroke-width': 3, 'stroke-dasharray': '6 10', 'stroke-linecap': 'round' }, g); svgEl('text', { x: F + 40, y: AX + 262, 'text-anchor': 'middle', style: "font-family:'Do Hyeon';font-size:30px;fill:#6B7684" }, g, '빛이 모이는 곳'); }
         /* 종이 */
         svgEl('path', { d: `M${xs} ${AX - 230} l26 14 v440 l-26 -14Z`, fill: '#FFFFFF', stroke: '#C9CED6', 'stroke-width': 3, 'stroke-linejoin': 'round' }, g);
         const hot = H / spot, glow = Math.min(1, 0.25 + hot / 10);
@@ -1131,13 +1130,13 @@
       };
       const obj = () => {
         const g = base(), LX = 800, f = 250, u0 = 60 + sl.value * 6.4, ox = LX - u0, h = 100, lens = kind === 'lens';
-        svgEl('rect', { x: -1200, y: -400, width: 4000, height: 1360, fill: '#F7FBFF' }, g);
+        svg.style.background = '#F7FBFF';
         svgEl('line', { x1: 20, y1: AX, x2: 1580, y2: AX, stroke: '#B0B8C1', 'stroke-width': 3 }, g);
         lensShape(g, LX, 220);
         const arrow = (x, top, col, dash, op) => { const gg = svgEl('g', { opacity: op == null ? 1 : op }, g); svgEl('line', { x1: x, y1: AX, x2: x, y2: top, stroke: col, 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-dasharray': dash || '' }, gg); const dir = top < AX ? 1 : -1; svgEl('path', { d: `M${x - 22} ${top + 30 * dir} L${x} ${top} L${x + 22} ${top + 30 * dir}`, fill: 'none', stroke: col, 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, gg); };
         if (lens) [LX - f, LX + f].forEach((x) => { svgEl('circle', { cx: x, cy: AX, r: 9, fill: '#6B7684' }, g); svgEl('text', { x, y: AX + 46, 'text-anchor': 'middle', style: "font-family:'Do Hyeon';font-size:30px;fill:#6B7684" }, g, '초점'); });
         arrow(ox, AX - h, '#03B26C');
-        svgEl('text', { x: ox, y: AX + 46, 'text-anchor': 'middle', style: "font-family:'Do Hyeon';font-size:30px;fill:#03B26C" }, g, '물체');
+        svgEl('text', { x: ox, y: AX + (lens && Math.abs(ox - (LX - f)) < 80 ? 86 : 46), 'text-anchor': 'middle', style: "font-family:'Do Hyeon';font-size:30px;fill:#03B26C" }, g, '물체');
         if (!lens) { say(sayE, '평면 유리로 보면 물체가 크기 그대로 보여요'); return; }
         const ray = (x1, y1, x2, y2, dash, op) => svgEl('line', { x1, y1, x2, y2, stroke: '#FF9F43', 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-dasharray': dash || '', opacity: op == null ? 0.95 : op }, g);
         const top = AX - h;
@@ -1148,9 +1147,9 @@
           ray(ox, top, LX, top); ray(LX, top, 1500, top + (1500 - LX) * h / f); ray(LX, top, ix, it, '8 12', 0.6);
           ray(ox, top, LX, AX); const sl2 = (AX - top) / (LX - ox); ray(LX, AX, 1500, AX + (1500 - LX) * sl2); ray(LX, AX, ix, it, '8 12', 0.6);
           if (ix > 30) arrow(ix, it, '#3182F6', '14 12', 0.75);
-          svgEl('text', { x: Math.max(80, ix), y: Math.max(40, it - 20), 'text-anchor': 'middle', style: "font-family:'Do Hyeon';font-size:30px;fill:#3182F6" }, g, '보이는 모습');
+          if (ix > 30) svgEl('text', { x: ix, y: Math.max(40, it - 20), 'text-anchor': 'middle', style: "font-family:'Do Hyeon';font-size:30px;fill:#3182F6" }, g, '보이는 모습');
           svgEl('path', { d: 'M1500 250 c 30 -24 60 -24 80 0 c -20 24 -50 24 -80 0Z', fill: '#fff', stroke: '#191F28', 'stroke-width': 4 }, g); svgEl('circle', { cx: 1540, cy: 250, r: 10, fill: '#191F28' }, g);
-          say(sayE, '초점보다 가까우면 크고 바로 선 모습으로 보여요. 돋보기가 이렇게 쓰여요 (' + (-m).toFixed(1) + '배)', 'good');
+          say(sayE, ix > 30 ? '초점보다 가까우면 크고 바로 선 모습으로 보여요. 돋보기가 이렇게 쓰여요 (' + (-m).toFixed(1) + '배)' : '초점에 아주 가까워서 보이는 모습이 너무 커졌어요. 물체를 렌즈 쪽으로 옮겨 보세요', ix > 30 ? 'good' : '');
         } else { /* 실상: 거꾸로 */
           const ix = LX + v, ih = h * m, show = ix < 1560 && ih < 240;
           ray(ox, top, LX, top); ray(LX, top, Math.min(1580, ix), top + Math.min(1580 - LX, v) * h / f);
@@ -1161,9 +1160,9 @@
       };
       const draw = () => (mode === 'sun' ? sun() : obj());
       sl.addEventListener('input', draw);
-      segOn($('.ln-mode', tw), (v) => { mode = v; sl.value = v === 'sun' ? 30 : 25; $('.ln-a', tw).textContent = v === 'sun' ? '종이 가까이' : '물체 가까이'; $('.ln-b', tw).textContent = '멀리'; draw(); });
+      segOn($('.ln-mode', tw), (v) => { mode = v; sl.value = v === 'sun' ? 30 : 10; $('.ln-a', tw).textContent = v === 'sun' ? '종이 가까이' : '물체 가까이'; $('.ln-b', tw).textContent = '멀리'; draw(); });
       segOn($('.ln-kind', tw), (v) => { kind = v; draw(); });
-      if (mode === 'object') sl.value = 25;
+      if (mode === 'object') sl.value = 10;
       $('.ln-a', tw).textContent = mode === 'sun' ? '종이 가까이' : '물체 가까이';
       draw();
     });

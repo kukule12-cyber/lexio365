@@ -318,7 +318,7 @@
 .wb-w.on{background:var(--soft);box-shadow:inset 0 0 0 4px var(--point)}.wb-w.on i{background:var(--point)}.wb-w.on{color:var(--point)}
 .wb-bg .chip-btn{font-size:30px}
 .wb-board{flex:1;min-height:0;position:relative;border-radius:28px;background:#fff;box-shadow:inset 0 0 0 3px var(--line),0 18px 36px -24px rgba(25,31,40,.45);overflow:hidden;touch-action:none}
-.wb-board[data-bg=grid]{background:#fff linear-gradient(90deg,transparent 47px,#E5E8EB 47px,#E5E8EB 48px) 0 0/48px 48px,linear-gradient(transparent 47px,#E5E8EB 47px,#E5E8EB 48px) 0 0/48px 48px;background-color:#fff}
+.wb-board[data-bg=grid]{background:linear-gradient(90deg,transparent 47px,#E5E8EB 47px,#E5E8EB 48px) 0 0/48px 48px,#fff linear-gradient(transparent 47px,#E5E8EB 47px,#E5E8EB 48px) 0 0/48px 48px}
 .wb-board[data-bg=lines]{background:#fff repeating-linear-gradient(transparent 0 95px,#D5DAE0 95px 97px)}
 .wb-board[data-bg=staff]{background:#fff repeating-linear-gradient(transparent 0 40px,#9AA4B0 40px 43px,transparent 43px 64px,#9AA4B0 64px 67px,transparent 67px 88px,#9AA4B0 88px 91px,transparent 91px 112px,#9AA4B0 112px 115px,transparent 115px 136px,#9AA4B0 136px 139px,transparent 139px 220px)}
 .wb-cv{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}

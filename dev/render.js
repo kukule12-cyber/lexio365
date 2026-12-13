@@ -909,22 +909,45 @@ body.editing .ph-swap{display:flex}
       for (const c of el.children) { if (!TEXTY.test(c.tagName) || c.children.length) return false; }
       return /\S/.test(el.textContent || '');
     }
-    function inkOne(el) {
-      if (!inkOk(el)) { if (el.style.translate) el.style.translate = ''; return; }
+    /* 글자에 자기 테두리·배경이 있으면(버튼 등) 칸째 움직이면 소용없으니, 칸은 두고 안쪽 여백으로 글자만 옮겨요.
+       테두리·배경이 없으면(원 안의 숫자 등) 글자 칸을 translate로 옮겨요. */
+    function ownBox(cs) {
+      const bg = cs.backgroundColor;
+      return (bg && bg !== 'transparent' && !/,\s*0\)$/.test(bg)) || cs.backgroundImage !== 'none' || parseFloat(cs.borderTopWidth) > 0 || parseFloat(cs.borderLeftWidth) > 0 || (cs.boxShadow && cs.boxShadow !== 'none');
+    }
+    function inkReset(el) { // 전에 넣은 값을 지워 원래 모습으로
+      if (el.dataset.inkPad != null) { const o = el.dataset.inkPad.split('|'); el.style.paddingTop = o[0]; el.style.paddingBottom = o[1]; el.style.paddingLeft = o[2]; el.style.paddingRight = o[3]; delete el.dataset.inkPad; }
+      if (el.dataset.inkTr != null) { if (!el.hasAttribute('data-ed')) el.style.translate = ''; delete el.dataset.inkTr; } // 직접 옮긴 자리(data-ed)는 건드리지 않아요
+    }
+    function inkMeasure(el) { // 읽기만 해요 (화면을 바꾸지 않음)
+      if (!inkOk(el)) return null;
       const cs = getComputedStyle(el), fz = parseFloat(cs.fontSize) || 16, t = el.textContent.trim().replace(/\s+/g, ' ');
       const lines = t.length > 14 && el.getClientRects().length > 1;
       inkCv.font = `${cs.fontStyle} ${cs.fontWeight} ${fz}px ${cs.fontFamily}`;
       const m = inkCv.measureText(lines ? t.slice(0, 14) : t);
-      if (!m.fontBoundingBoxAscent && m.fontBoundingBoxAscent !== 0) return; // 이 브라우저는 재지 못해요
+      if (!m.fontBoundingBoxAscent && m.fontBoundingBoxAscent !== 0) return null; // 이 브라우저는 재지 못해요
       let dy = ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) - (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent)) / 2;
       let dx = 0;
       if (!lines && el.matches(INK_XY)) dx = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight + m.width) / 2;
       dy = Math.max(-0.12, Math.min(0.12, dy / fz)); dx = Math.max(-0.08, Math.min(0.08, dx / fz));
-      const v = Math.abs(dy) < 0.004 && Math.abs(dx) < 0.004 ? '' : `${dx.toFixed(3)}em ${dy.toFixed(3)}em`;
-      if (el.style.translate !== v) el.style.translate = v;
-      el.dataset.inkFor = t;
+      if (Math.abs(dy) < 0.004) dy = 0; if (Math.abs(dx) < 0.004) dx = 0;
+      return { t, fz, dy, dx, own: ownBox(cs) && cs.display !== 'inline', pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0, pl: parseFloat(cs.paddingLeft) || 0, pr: parseFloat(cs.paddingRight) || 0, bs: cs.boxSizing, h: cs.height };
     }
-    function inkFit(root) { $$(INK, root || document).forEach(inkOne); }
+    function inkApply(el, r) {
+      if (!r) return;
+      el.dataset.inkFor = r.t;
+      if (!r.dy && !r.dx) return;
+      if (!r.own) { if (el.hasAttribute('data-ed') || el.style.translate) return; el.style.translate = `${r.dx.toFixed(3)}em ${r.dy.toFixed(3)}em`; el.dataset.inkTr = ''; return; }
+      // 안쪽 여백을 한쪽에 더하고 반대쪽에서 빼요. 반대쪽이 모자라면 한쪽에만 두 배로 더해요(칸 높이가 정해진 버튼은 그대로).
+      const sh = (a, b, d) => { const v = d * r.fz; if (!v) return [a, b]; if (v > 0) return b >= v ? [a + v, b - v] : [a + 2 * v, b]; return a >= -v ? [a + v, b - v] : [a, b - 2 * v]; };
+      const [pt, pb] = sh(r.pt, r.pb, r.dy), [pl, pr] = sh(r.pl, r.pr, r.dx);
+      el.dataset.inkPad = [el.style.paddingTop, el.style.paddingBottom, el.style.paddingLeft, el.style.paddingRight].join('|');
+      el.style.paddingTop = pt.toFixed(2) + 'px'; el.style.paddingBottom = pb.toFixed(2) + 'px'; el.style.paddingLeft = pl.toFixed(2) + 'px'; el.style.paddingRight = pr.toFixed(2) + 'px';
+    }
+    function inkOne(el) { inkReset(el); inkApply(el, inkMeasure(el)); }
+    function inkFit(root) { // 지우기 → 모두 재기 → 모두 넣기 (화면 계산을 한 번만 하려고)
+      const els = $$(INK, root || document); els.forEach(inkReset); const rs = els.map(inkMeasure); els.forEach((el, i) => inkApply(el, rs[i]));
+    }
     let inkT = 0;
     const inkMo = new MutationObserver((ms) => {
       if (inkT) return;
@@ -937,6 +960,7 @@ body.editing .ph-swap{display:flex}
     inkMo.observe(document.body, { subtree: true, childList: true, characterData: true });
     inkFit();
     if (document.fonts) { document.fonts.ready.then(() => inkFit()); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => inkFit()); }
+    let inkRz = 0; addEventListener('resize', () => { clearTimeout(inkRz); inkRz = setTimeout(() => inkFit(), 200); });
     window.__lexioInk = inkFit;
     window.__deck = { confetti, flash, toast, store, reduce, scale: () => S, refit: (keep) => refit(keep), ink: inkFit };
 

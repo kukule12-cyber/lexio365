@@ -89,7 +89,7 @@ function check(i) {
   const SH = ['circle', 'ellipse', 'path', 'polygon', 'rect', 'image', 'line', 'polyline', 'text', 'canvas', 'img'];
   const shapes = Array.from(sl.querySelectorAll('svg *, canvas, img')).filter((el) => SH.includes(el.tagName.toLowerCase()));
   texts.forEach((t) => {
-    if (t.closest('.big-timer,.tm') || t.tagName === 'FIGCAPTION' || t.closest('.hint') || t.closest('.sa2-slot,.mm-n,.li-n')) return; // 흐름선 위 칸, 생각 그물 연결선, 그림 위 번호표는 일부러 겹쳐요 // 시계 안 숫자, 사진 위 이름표는 일부러 겹쳐요
+    if (t.closest('.big-timer,.tm') || t.tagName === 'FIGCAPTION' || t.closest('.hint') || t.closest('.sa2-slot,.mm-n,.li-n,.wb-hint')) return; // 판서 안내 글은 빈 판 위에 일부러 두고, 쓰기 시작하면 사라져요 // 흐름선 위 칸, 생각 그물 연결선, 그림 위 번호표는 일부러 겹쳐요 // 시계 안 숫자, 사진 위 이름표는 일부러 겹쳐요
     const rt = t.getBoundingClientRect(), at = rt.width * rt.height; let hit = null;
     for (const g of shapes) {
       if (t.contains(g) || !vis(g.closest('svg') || g, win)) continue;

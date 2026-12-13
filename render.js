@@ -453,7 +453,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .cover-photo{margin:0;max-height:640px;border-radius:40px;overflow:hidden}
 .cover-photo img{width:100%;height:100%;object-fit:cover}
 .cover.photo-led{position:absolute;inset:0;display:block;overflow:hidden;z-index:0}
-.cover-bg{position:absolute;inset:0;margin:0;overflow:hidden}
+.cover-bg,.photo-led>.cover-bg[data-ph]{position:absolute;inset:0;margin:0;overflow:hidden}
 .cover-bg>img{width:100%;height:100%;object-fit:cover;display:block}
 .cover-bg::after{content:"";position:absolute;inset:0;background:rgba(12,16,22,.46);pointer-events:none}
 .photo-led .cover-text{position:absolute;left:96px;right:96px;bottom:150px;max-height:calc(100% - 300px);max-width:1560px;gap:28px;z-index:1}

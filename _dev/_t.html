@@ -61,7 +61,7 @@ function mount(name) {
   frame = document.createElement('iframe'); frame.width = w; frame.height = h; box.appendChild(frame);
   const k = Math.min(1, (window.innerWidth - 20) / w); frame.style.transform = `scale(${k})`; box.style.width = w * k + 'px'; box.style.height = h * k + 'px'; box.style.setProperty('--k', k);
   if (qs.get('framex') !== '0') { const fx = document.createElement('div'); fx.className = 'full'; fx.innerHTML = '<button class="x" aria-label="닫기">×</button>'; box.appendChild(fx); }
-  const d = frame.contentDocument; d.open(); d.write(LexioRender.renderSlides(lesson()).replace('<head>','<head><script>window.__errs=[];window.onerror=function(m,s,l,c){__errs.push(String(m)+" @"+l+":"+c)};window.addEventListener("unhandledrejection",function(e){__errs.push("rej "+e.reason)});</script>')); d.close();
+  const d = frame.contentDocument; d.open(); d.write(LexioRender.renderSlides(lesson()).replace('<head>','<head><script>window.__errs=[];window.onerror=function(m,s,l,c){__errs.push(String(m)+" @"+l+":"+c)};window.addEventListener("unhandledrejection",function(e){__errs.push("rej "+e.reason)});<\/script>')); d.close();
   const st = d.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}'; d.head.appendChild(st);
   return new Promise((r) => setTimeout(r, 900));
 }

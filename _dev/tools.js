@@ -849,7 +849,9 @@
         svg.innerHTML = order.map(({ i }) => {
           const poly = P[i], n0 = nrm3(cross(sub(poly[1], poly[0]), sub(poly[2], poly[0]))), up = n0[2] < 0, ed = net.edges && net.edges[i];
           const lam = lamOf(up ? n0.map((x) => -x) : n0);
-          const fill = litC(up ? (net.curved ? (net.role[i] === 'base' ? BASE : SIDE) : COLS[i % COLS.length]) : BACK, lam);
+          const col = net.curved ? (net.role[i] === 'base' ? BASE : SIDE) : COLS[i % COLS.length];
+          /* 1.8.0: 접으면 바깥으로 오는 뒷면도 같은 색(조금 차분하게)으로 칠해 입체가 회색으로 보이지 않게 해요 */
+          const fill = litC(up ? col : col.map((x, k) => Math.round(x * 0.82 + BACK[k] * 0.18)), lam);
           if (!ed) return `<path d="M${poly.map(P2).join('L')}Z" fill="${fill}" stroke="#1E2733" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`;
           let e = ''; ed.forEach((on, j) => { if (on) e += 'M' + P2(poly[j]) + 'L' + P2(poly[(j + 1) % poly.length]); });
           return `<path d="M${poly.map(P2).join('L')}Z" fill="${fill}" stroke="${fill}" stroke-width="2" stroke-linejoin="round"/>` + (e ? `<path d="${e}" fill="none" stroke="#1E2733" stroke-width="4.5" stroke-linecap="round"/>` : '');

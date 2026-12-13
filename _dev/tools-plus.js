@@ -339,6 +339,7 @@
 .mp-v{min-width:110px;font-size:44px}
 .mp-jump .chip-btn{font-size:32px}
 /* 렌즈 */
+.ln-svg{overflow:visible}
 .ln-sl{display:flex;align-items:center;gap:20px}.ln-sl input{flex:1}
 .ln-say{text-align:center}
 /* 세로로 든 화면 */
@@ -1104,7 +1105,7 @@
       };
       const sun = () => {
         const g = base(), LX = 560, F = 960, xs = 640 + sl.value * 9.1, H = 130, lens = kind === 'lens';
-        svgEl('rect', { x: 0, y: 0, width: 1600, height: 560, fill: '#FFF9EC' }, g);
+        svgEl('rect', { x: -1200, y: -400, width: 4000, height: 1360, fill: '#FFF9EC' }, g);
         svgEl('circle', { cx: 40, cy: 60, r: 60, fill: '#FFC83D' }, g);
         const half = lens ? Math.abs(H * (1 - (xs - LX) / (F - LX))) : H, spot = Math.max(5, half);
         for (let i = -3; i <= 3; i++) {
@@ -1130,7 +1131,7 @@
       };
       const obj = () => {
         const g = base(), LX = 800, f = 250, u0 = 60 + sl.value * 6.4, ox = LX - u0, h = 100, lens = kind === 'lens';
-        svgEl('rect', { x: 0, y: 0, width: 1600, height: 560, fill: '#F7FBFF' }, g);
+        svgEl('rect', { x: -1200, y: -400, width: 4000, height: 1360, fill: '#F7FBFF' }, g);
         svgEl('line', { x1: 20, y1: AX, x2: 1580, y2: AX, stroke: '#B0B8C1', 'stroke-width': 3 }, g);
         lensShape(g, LX, 220);
         const arrow = (x, top, col, dash, op) => { const gg = svgEl('g', { opacity: op == null ? 1 : op }, g); svgEl('line', { x1: x, y1: AX, x2: x, y2: top, stroke: col, 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-dasharray': dash || '' }, gg); const dir = top < AX ? 1 : -1; svgEl('path', { d: `M${x - 22} ${top + 30 * dir} L${x} ${top} L${x + 22} ${top + 30 * dir}`, fill: 'none', stroke: col, 'stroke-width': 10, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, gg); };

@@ -627,6 +627,8 @@ ${THEME ? '' : `html,body,#stage{background:${base}}`}
 #stage.tall .ly-st .points{display:flex;flex-direction:column;gap:20px}
 #stage.tall .ly-st .points li{flex-direction:row}
 #stage.tall .ly-st .points li.step{--phl:100px;--pht:0px}
+#stage.tall .ly-grid .points li.step,#stage.tall .ly-comparison .points li.step,#stage.tall .ly-process .points li.step{--phl:120px}
+#stage.tall .ly-st .split:not(:has(>figure:not(.fig-auto))) .col{justify-content:flex-start}
 #stage.tall .ly-timeline .points::before{display:none}
 #stage.tall .ly-editorial .split,#stage.tall .ly-diagram .split,#stage.tall .ly-data .split{grid-template-columns:minmax(0,1fr)}
 #stage.tall .ly-editorial .split>figure{order:-1}

@@ -277,7 +277,9 @@
 /* 악기 */
 .is-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:16px}
 .is-card{min-height:0;border:0;border-radius:28px;background:linear-gradient(#FFFFFF,#F7F8FA);box-shadow:inset 0 0 0 2px var(--line),0 8px 0 #E1E5EA,0 18px 30px -22px rgba(25,31,40,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;cursor:pointer;transition:transform .08s,box-shadow .12s}
-.is-card svg{flex:1 1 0;min-height:92px;width:100%;max-height:170px}
+.is-card{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr 1fr;column-gap:12px;row-gap:2px;align-items:center;justify-items:start;text-align:left;padding:10px 18px 10px 12px}
+.is-card svg{grid-row:1/3;height:100%;max-height:132px;min-height:72px;width:auto;aspect-ratio:1}
+.is-card b{align-self:end}.is-card .is-tag{align-self:start}
 .is-card b{font-family:'Do Hyeon';font-weight:400;font-size:40px;line-height:1.1}
 .is-tag{font-size:20px;color:var(--sub)}
 .is-tag.korean{color:#B4552B}

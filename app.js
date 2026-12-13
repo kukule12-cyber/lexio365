@@ -1,8 +1,9 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.11.0
+ * 버전: 1.11.1
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
+ * 1.11.1: 넓은 화면에서 크게 보기가 한 단계씩 자연스럽게 커져요, 지금 있는 곳(맨 끝 위치 표시)은 누르는 버튼이 아니에요, 전체 화면의 '더 보기' 버튼 글씨가 잘 보여요.
  * 1.11.0: 렉시오 중심을 '지도서 보기'로: 교과서 표지 → 단원 → 차시를 고르면 드라이브 '6학년 지도서' 합본 PDF에서 그 차시 쪽이 바로 보여요.
  *         PDF로 보기·글로 보기 선택, 크게·작게, 앞뒤 차시, 전체 화면. 쪽 번호는 guide-pages.js(선생님 시트 + 지도서 글로 맞춤).
  *         PDF는 서버(1.7.0 guidePdf)가 2MB씩 잘라 보내고 이 기기에 모아 둬요. 슬라이드 만들기는 지우지 않고 설정의 스위치로 숨겼어요.
@@ -29,7 +30,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.11.1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -112,6 +113,14 @@ delete settings.token; // 1.2.x의 '접속 토큰'은 로그인으로 바뀌었�
 /* 배포할 때 index.html의 LEXIO_CONFIG.api에 서버 주소를 넣어 두면 선생님들이 따로 넣지 않아도 돼요 */
 /* 1.11.0 점검용: 주소에 ?guidetest=1 이 있으면 서버 없이 시험용 PDF(dev/test-guide.pdf)로 지도서 화면을 보여 줘요(저장 안 함) */
 const GD_TEST = /[?&]guidetest=1(&|$)/.test(location.search);
+if (GD_TEST) { // 점검 때만: 오류를 화면 밖 숨은 칸에 적어 두어 점검 도구가 읽을 수 있게
+  const gdErr = (m) => { let el = document.getElementById('gdErrLog'); if (!el) { el = document.createElement('pre'); el.id = 'gdErrLog'; el.setAttribute('aria-label', '점검 오류'); el.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden'; document.body.appendChild(el); } el.textContent += m + '\n'; };
+  window.addEventListener('error', (e) => gdErr('error: ' + (e.message || (e.target && (e.target.src || e.target.href)) || '?')), true);
+  window.addEventListener('unhandledrejection', (e) => gdErr('promise: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)));
+  const ce = console.error.bind(console), cw = console.warn.bind(console);
+  console.error = (...a) => { gdErr('console.error: ' + a.map(String).join(' ')); ce(...a); };
+  console.warn = (...a) => { gdErr('console.warn: ' + a.map(String).join(' ')); cw(...a); };
+}
 if (!GD_TEST && !settings.url && window.LEXIO_CONFIG && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.LEXIO_CONFIG.api || '')) settings.url = window.LEXIO_CONFIG.api;
 if (GD_TEST) settings.url = '';
 
@@ -2279,10 +2288,11 @@ function gdPaint(push) {
   if (gd.key != null && !it) gd.key = null;
   if (gd.unit != null && !u) gd.unit = null;
   if (gd.book && !b) gd.book = null;
-  const crumbs = [`<button class="crumb" data-gd="home">지도서</button>`];
-  if (b) crumbs.push(`<button class="crumb" data-gd="book">${esc(b.name)}</button>`);
-  if (u) crumbs.push(`<button class="crumb" data-gd="unit">${u.no}단원</button>`);
-  if (it) crumbs.push(`<span class="crumb now">${esc(it.label)}</span>`);
+  const cr = (act, t, last) => last ? `<span class="crumb now">${t}</span>` : `<button class="crumb" data-gd="${act}">${t}</button>`;
+  const crumbs = [cr('home', '지도서', !b)];
+  if (b) crumbs.push(cr('book', esc(b.name), !u));
+  if (u) crumbs.push(cr('unit', u.no + '단원', !it));
+  if (it) crumbs.push(cr('', esc(it.label), true));
   $('#gdCrumb').innerHTML = crumbs.join(`<span class="crumb-s">${icon('next')}</span>`);
   $('#gdCrumb').hidden = !b;
   $('#gdSem').hidden = !!b;
@@ -2374,8 +2384,9 @@ const gdRendered = new Map(); // 쪽 상자 → 그린 폭
 function gdLayout() {
   const v = $('#gdView'); if (!v) return { w: 600, cols: 1 };
   const avail = Math.max(240, v.clientWidth), gap = 16;
-  const cols = avail >= 900 && gd.zoom <= 1 ? 2 : 1;
-  const w = Math.floor(((avail - gap * (cols - 1)) / cols) * gd.zoom);
+  const wide = avail >= 900, cols = wide && gd.zoom <= 1 ? 2 : 1;
+  const base = wide ? (avail - gap) / 2 : avail; // 넓은 화면: 두 쪽 너비를 기준으로 키워서 크게 보기가 한 단계씩 자연스럽게 커지게
+  const w = Math.floor(base * gd.zoom);
   v.style.setProperty('--gp-w', w + 'px'); v.style.setProperty('--gp-cols', cols);
   return { w, cols };
 }

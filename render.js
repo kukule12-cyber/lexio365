@@ -844,7 +844,7 @@ body.editing .ph-swap{display:flex}
         else { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => toast('키보드의 F11을 눌러 전체 화면으로 볼 수 있어요')); }
       } catch (e) { toast('키보드의 F11을 눌러 전체 화면으로 볼 수 있어요'); }
     };
-    function toast(t) { const n = $('#toast'); n.textContent = t; n.classList.add('open'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('open'), 2600); }
+    function toast(t) { const n = $('#toast'), p = n.querySelector('p'); (p || n).textContent = t; n.classList.add('open'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('open'), 2600); }
 
     /* 모달 */
     function openModal(id) { closeAll(); $('#' + id).classList.add('open'); }
@@ -1008,14 +1008,30 @@ body.editing .ph-swap{display:flex}
       return ((await r.json()).icons || []).map((id) => { const [pf, nm] = String(id).split(':'); if (!pf || !nm) return null; const u = 'https://api.iconify.design/' + pf + '/' + nm + '.svg?height=96&color=' + col;
         return { thumb: u, full: u, src: 'Iconify', icon: true, credit: '아이콘: Iconify (' + pf + ')' }; }).filter(Boolean);
     }
-    async function psRun() {
-      const q = psQ.value.trim(), kind = psKind, my = ++psSeq; if (!q) { psQ.focus(); return; }
-      psGrid.innerHTML = '<p class="ps-wait">찾고 있어요…</p>'; psNote.textContent = NOTE0;
+    /* 1.9.0: 긴 발문 대신 짧은 낱말로도 찾아 봐요 (조사·물음 끝말 빼기) */
+    const STOPW = /^(여러|우리|함께|무엇|어떻게|어떤|왜|오늘|생각|공부|알아보기|살펴보기|친구들|사진|속)$/;
+    function shortQs(q) {
+      const w = String(q).split(/\s+/).filter((x) => !/(까요|볼까|해요|봐요|나요|세요|하기)\??$/.test(x))
+        .map((x) => x.replace(/[?!.,]/g, '').replace(/(에서|으로|의|을|를|이|가|은|는|와|과|에|로|도)$/, '')).filter((x) => x.length > 1 && !STOPW.test(x));
+      const u = w.filter((x, i) => w.indexOf(x) === i), c = [];
+      if (u.length > 1) c.push(u.slice(-2).join(' '), u.slice(0, 2).join(' '));
+      u.slice().reverse().forEach((x) => c.push(x));
+      return c.filter((x, i) => x && x !== q && c.indexOf(x) === i).slice(0, 4);
+    }
+    async function gather(q, kind) {
       let en = '', out = [];
       if (window.__lexioSearch) { try { const r = await window.__lexioSearch(q, kind); if (r) { en = r.en || ''; out = out.concat(r.items || []); } } catch (e) {} }
       const asc = /^[\x00-\x7f]+$/.test(q), qe = en || (asc ? q : '');
       const jobs = kind === 'icon' ? [qe ? srcIcon(qe) : Promise.resolve([])] : [srcWiki(q, kind)].concat(qe && qe !== q ? [srcWiki(qe, kind)] : []).concat([srcOpenverse(qe || q, kind)]);
       (await Promise.allSettled(jobs)).forEach((r) => { if (r.status === 'fulfilled') out = out.concat(r.value || []); });
+      return { en, out };
+    }
+    async function psRun() {
+      let q = psQ.value.trim(); const kind = psKind, my = ++psSeq; if (!q) { psQ.focus(); return; }
+      psGrid.innerHTML = '<p class="ps-wait">찾고 있어요…</p>'; psNote.textContent = NOTE0;
+      let { en, out } = await gather(q, kind);
+      if (!out.length && my === psSeq) for (const c of shortQs(q)) { const r = await gather(c, kind); if (my !== psSeq) return; if (r.out.length) { q = c; psQ.value = c; en = r.en; out = r.out; break; } }
+      const asc = /^[\x00-\x7f]+$/.test(q), qe = en || (asc ? q : '');
       if (my !== psSeq) return;
       const seen = {}; out = out.filter((x) => x && x.thumb && !seen[x.thumb] && (seen[x.thumb] = 1)).slice(0, 60);
       psGrid.innerHTML = '';

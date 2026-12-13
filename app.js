@@ -1,8 +1,11 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.9.0
+ * 버전: 1.11.0
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
+ * 1.11.0: 렉시오 중심을 '지도서 보기'로: 교과서 표지 → 단원 → 차시를 고르면 드라이브 '6학년 지도서' 합본 PDF에서 그 차시 쪽이 바로 보여요.
+ *         PDF로 보기·글로 보기 선택, 크게·작게, 앞뒤 차시, 전체 화면. 쪽 번호는 guide-pages.js(선생님 시트 + 지도서 글로 맞춤).
+ *         PDF는 서버(1.7.0 guidePdf)가 2MB씩 잘라 보내고 이 기기에 모아 둬요. 슬라이드 만들기는 지우지 않고 설정의 스위치로 숨겼어요.
  * 1.3.0: 스콜라 365와 같은 회원가입·로그인, 오른쪽 위 내 정보.
  * 1.3.1: 캐릭터 칸을 템플릿 칸과 같은 사각형으로.
  * 1.3.2: 올린 템플릿 표지 썸네일·크게 보기, 도구함 화면, 수업안 추천 도구 바꾸기, 꼬릿말 가운데.
@@ -26,7 +29,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.10.1';
+const APP_VERSION = '1.11.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -58,6 +61,7 @@ const P = {
   print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  minus: '<path d="M5 12h14"/>',
   up: '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
   dn: '<path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/>',
   drop: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/>',
@@ -106,7 +110,10 @@ const store = {
 const settings = Object.assign({ url: '', classSize: 18 }, store.get('lexio-settings', {}));
 delete settings.token; // 1.2.x의 '접속 토큰'은 로그인으로 바뀌었어요
 /* 배포할 때 index.html의 LEXIO_CONFIG.api에 서버 주소를 넣어 두면 선생님들이 따로 넣지 않아도 돼요 */
-if (!settings.url && window.LEXIO_CONFIG && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.LEXIO_CONFIG.api || '')) settings.url = window.LEXIO_CONFIG.api;
+/* 1.11.0 점검용: 주소에 ?guidetest=1 이 있으면 서버 없이 시험용 PDF(dev/test-guide.pdf)로 지도서 화면을 보여 줘요(저장 안 함) */
+const GD_TEST = /[?&]guidetest=1(&|$)/.test(location.search);
+if (!GD_TEST && !settings.url && window.LEXIO_CONFIG && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(window.LEXIO_CONFIG.api || '')) settings.url = window.LEXIO_CONFIG.api;
+if (GD_TEST) settings.url = '';
 
 /* ---------- 교과서 (표지 사진: covers/*.jpg) ---------- */
 const SUBJECT_COLOR = { 국어: '#FF6B00', 수학: '#3182F6', 사회: '#03B26C', 과학: '#7C5CFF', 도덕: '#E5484D', 영어: '#0EA5E9', 음악: '#D946EF', 미술: '#F59E0B', 체육: '#16A34A', 실과: '#0D9488' };
@@ -349,6 +356,9 @@ const bookOfItem = (it) => it.book || (it.sample ? 'math-2' : '');
 let view = 'home';
 let dirty = false; // 만들기 중 입력이 있으면 true
 function show(name, opt = {}) {
+  /* 1.11.0: 슬라이드 만들기를 끄면(기본) 만들기·수업함·피드백 화면은 열지 않아요 */
+  if (!slidesOn() && (name === 'make' || name === 'library' || name === 'feedback')) name = 'home';
+  if (document.body.classList.contains('gd-full') && name !== 'guide') document.body.classList.remove('gd-full');
   view = name;
   document.body.classList.toggle('pg-home', name === 'home');
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'v-' + name));
@@ -357,6 +367,7 @@ function show(name, opt = {}) {
   if (name === 'library') renderLibrary();
   if (name === 'feedback') renderFeedback(opt.lessonId);
   if (name === 'tools') renderToolsView();
+  if (name === 'guide') gdEnter(opt);
   if (name === 'make' && opt.reset) resetMake(opt.book, opt.unit);
   window.scrollTo({ top: 0, behavior: opt.instant ? 'auto' : 'smooth' });
   updateBadge();
@@ -654,7 +665,8 @@ function lessonRow(item, mode) {
 }
 function renderHome() {
   tick(); paintWx(); loadWx();
-  $('#homeBooks').innerHTML = semBooks(thisSem(), false).map((b) => bookTile(b)).join('');
+  $('#homeBooks').innerHTML = gdBooks(thisSem()).map((b) => gdCoverBtn(b)).join(''); // 1.11.0: 표지를 누르면 그 교과서 지도서
+  renderHomeGuide();
   const ls = getLessons().slice().reverse();
   $('#homeRecent').innerHTML = ls.length ? ls.slice(0, 3).map((it) => lessonRow(it)).join('') : '<p class="empty">아직 만든 수업이 없어요</p>';
   const waitFb = ls.filter((it) => !fbOf(it.id).length);
@@ -1990,9 +2002,21 @@ function renderFbList() {
 const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, '');
 function searchIndex() {
   const out = [];
-  [['home', '처음', 'home'], ['make', '새 수업 만들기', 'plus'], ['library', '수업함', 'folder'], ['feedback', '피드백', 'star']].forEach(([go, t, ic]) =>
+  const on = slidesOn();
+  [['home', '처음', 'home'], ['guide', '지도서 보기', 'book'], ['tools', '도구함', 'tool']].concat(on ? [['make', '새 수업 만들기', 'plus'], ['library', '수업함', 'folder'], ['feedback', '피드백', 'star']] : []).forEach(([go, t, ic]) =>
     out.push({ g: '메뉴', ic, t, k: t + ' 화면', go: () => askLeave(() => show(go, { reset: go === 'make' && view !== 'make' })) }));
-  out.push({ g: '메뉴', ic: 'gear', t: '설정', k: '설정 서버 주소 학생 수 지도서 글 준비 내 계정 이름 비밀번호 로그아웃 가입 코드', go: openSettings });
+  out.push({ g: '메뉴', ic: 'gear', t: '설정', k: '설정 서버 주소 학생 수 지도서 글 준비 내 계정 이름 비밀번호 로그아웃 가입 코드 슬라이드 만들기 켜기', go: openSettings });
+  /* 1.11.0: 교과서·단원·차시를 찾으면 그 지도서가 열려요 */
+  BOOKS.forEach((b) => {
+    if (!GP[b.id] || b.extra || b.subj === '국어') return;
+    out.push({ g: '지도서', img: b.id, t: b.name + ' 지도서', s: b.sem ? `${b.sem}학기` : '1년', k: [b.name, b.subj, '지도서', b.sem ? b.sem + '학기' : ''].join(' '), go: () => askLeave(() => gdGo({ book: b.id })) });
+    gdUnits(b.id).forEach((u) => {
+      out.push({ g: '단원', img: b.id, t: `${u.no}. ${u.n}`, s: `${b.name} · ${u.a}~${u.b}쪽`, k: [u.n, b.name, b.subj].join(' '), go: () => askLeave(() => gdGo({ book: b.id, unit: u.no })) });
+      gdItems(u).forEach((it) => { if (it.key === 'i' || it.key === 'all') return;
+        out.push({ g: '차시', img: b.id, ic: 'book', t: (it.label ? it.label + ' · ' : '') + it.title, s: `${b.name} · ${u.no}단원 · ${it.from}~${it.to}쪽`, k: [it.title, u.n, b.name, b.subj, it.label].join(' '), go: () => askLeave(() => gdGo({ book: b.id, unit: u.no, key: it.key })) }); });
+    });
+  });
+  if (!on) return out;
   allTemplates().forEach((t) => out.push({ g: '템플릿', ic: 'image', t: t.name, k: '템플릿 ' + t.name, go: () => { pickTpl = t.id; store.set('lexio-tpl-pick', t.id); askLeave(() => show('make', { reset: view !== 'make' })); } }));
   BOOKS.forEach((b) => {
     if (!bookOn(b.id)) return;
@@ -2092,6 +2116,415 @@ function opening() {
 
 let opRunning = false, swPending = false;
 function swReloadNow() { if (dirty) return; try { sessionStorage.setItem('lexio-swreload', '1'); } catch (e) {} location.reload(); }
+
+/* ---------- 1.11.0 지도서 보기: 과목(교과서 표지) → 단원 → 차시 → 그 차시 지도서 쪽 ----------
+ * 쪽 번호: guide-pages.js (선생님 시트 6학년_단원차시_목록의 'PDF N쪽'을 지도서 글과 맞춰 본 값. 합본 PDF 쪽)
+ * PDF: 서버(guidePdf)가 드라이브 합본 PDF에서 필요한 부분만 2MB씩 잘라 보내고, 앱은 PDF.js로 그 쪽만 그려요.
+ *      받은 조각은 이 기기(IndexedDB)에 모아 두어 다음에는 바로 열려요. 큰 파일(340MB)도 통째로 받지 않아요.
+ * 글: 서버(guideText)가 '텍스트_지도서' 폴더의 글에서 그 쪽만 보내요. */
+const GP = window.GUIDE_PAGES || {};
+const GD_PIECE = GD_TEST ? 65536 : 2 * 1048576;
+const GD_ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
+const gd = { sem: thisSem(), book: null, unit: null, key: null, mode: store.get('lexio-gd-mode', 'pdf') === 'text' ? 'text' : 'pdf', zoom: GD_ZOOMS.indexOf(store.get('lexio-gd-zoom', 1)) >= 0 ? store.get('lexio-gd-zoom', 1) : 1, from: 0, to: 0, gen: 0 };
+const gdBooks = (sm) => BOOKS.filter((b) => !b.extra && b.subj !== '국어' && GP[b.id] && (b.sem === 0 || b.sem === sm));
+const gdUnits = (bookId) => Object.keys(GP[bookId] || {}).map((k) => Object.assign({ no: +k }, GP[bookId][k])).sort((a, b) => a.no - b.no);
+const gdUnit = (bookId, no) => gdUnits(bookId).find((u) => u.no === +no);
+const gdLabel = (l) => (!l ? '' : /^[\d~]+$/.test(l) ? l + '차시' : l);
+/* 한 단원의 볼거리: 단원 안내 + 차시들 (쪽을 못 찾은 차시는 단원 전체) */
+function gdItems(u) {
+  if (!u) return [];
+  const out = [];
+  if (u.i) out.push({ key: 'i', no: '안내', label: '단원 안내', title: '단원 안내', from: u.i[0], to: u.i[1] });
+  (u.ls || []).forEach((l, k) => out.push({ key: String(k), no: l[0] || '•', label: gdLabel(l[0]), title: l[1], from: l[2] || u.a, to: l[3] || u.b, whole: !l[2] }));
+  if (!out.length) out.push({ key: 'all', no: '전체', label: '단원 전체', title: u.n, from: u.a, to: u.b });
+  return out;
+}
+const gdItem = (u, key) => gdItems(u).find((x) => x.key === String(key));
+/* 이 교과서의 드라이브 지도서 PDF (합본을 먼저) */
+function gdFile(bookId) {
+  if (GD_TEST) return { fileId: 'test', title: '시험용 PDF' };
+  const list = (liveGuides || []).filter((g) => g.book === bookId && g.fileId);
+  list.sort((a, b) => (/합본/.test(b.title) - /합본/.test(a.title)) || ((b.units && b.units[0] && b.units[0].start ? 1 : 0) - (a.units && a.units[0] && a.units[0].start ? 1 : 0)) || (b.sizeMB || 0) - (a.sizeMB || 0));
+  return list[0] || null;
+}
+
+/* --- 받은 조각 모아 두기 (IndexedDB, 가장 오래 안 본 것부터 지워요) --- */
+const GD_CACHE_MAX = 160; // 2MB × 160 ≈ 320MB
+let gdDb = null;
+function gdIdb() {
+  if (gdDb) return gdDb;
+  gdDb = new Promise((res) => {
+    try {
+      const rq = indexedDB.open('lexio-guide', 1);
+      rq.onupgradeneeded = () => { const s = rq.result.createObjectStore('p', { keyPath: 'k' }); s.createIndex('t', 't'); };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return gdDb;
+}
+async function gdCacheGet(k) {
+  const db = await gdIdb(); if (!db) return null;
+  return new Promise((res) => {
+    try {
+      const tx = db.transaction('p', 'readwrite'), st = tx.objectStore('p'), rq = st.get(k);
+      rq.onsuccess = () => { const v = rq.result; if (v) { v.t = Date.now(); st.put(v); } res(v ? v : null); };
+      rq.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+async function gdCachePut(v) {
+  const db = await gdIdb(); if (!db) return;
+  try {
+    const tx = db.transaction('p', 'readwrite'), st = tx.objectStore('p');
+    v.t = Date.now(); st.put(v);
+    const cn = st.count();
+    cn.onsuccess = () => {
+      let extra = cn.result - GD_CACHE_MAX; if (extra <= 0) return;
+      st.index('t').openCursor().onsuccess = (e) => { const c = e.target.result; if (!c || extra-- <= 0) return; c.delete(); c.continue(); };
+    };
+  } catch (e) {}
+}
+const b64bytes = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+
+/* --- 조각 받기: 한꺼번에 4개까지 --- */
+let gdBusy = 0; const gdWaitQ = [];
+const gdSlot = () => (gdBusy < 4 ? (gdBusy++, Promise.resolve()) : new Promise((r) => gdWaitQ.push(r)));
+const gdFree = () => { const n = gdWaitQ.shift(); if (n) n(); else gdBusy--; };
+let gdTestBytes = null;
+async function gdFetch(fileId, start, end) {
+  if (GD_TEST) {
+    if (!gdTestBytes) gdTestBytes = fetch('dev/test-guide.pdf', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('시험용 PDF를 찾지 못했어요'); return r.arrayBuffer(); }).then((b) => new Uint8Array(b));
+    const all = await gdTestBytes; await wait(60);
+    return { size: all.length, bytes: all.slice(start, Math.min(end, all.length)) };
+  }
+  const d = await api.call('guidePdf', { fileId, start, end });
+  return { size: +d.size, bytes: b64bytes(d.data || '') };
+}
+const gdPieces = {}; // 'fileId:번호' → Promise<Uint8Array>
+function gdPiece(fileId, idx, size) {
+  const k = fileId + ':' + idx + ':' + GD_PIECE;
+  if (!gdPieces[k]) {
+    gdPieces[k] = (async () => {
+      const hit = await gdCacheGet(k);
+      if (hit && hit.b && (!size || hit.s === size)) return new Uint8Array(hit.b);
+      await gdSlot();
+      try {
+        let r, tries = 0;
+        for (;;) {
+          try { r = await gdFetch(fileId, idx * GD_PIECE, size ? Math.min(size, (idx + 1) * GD_PIECE) : (idx + 1) * GD_PIECE); break; }
+          catch (e) { if (++tries >= 3 || /로그인|권한|폴더에 있는/.test(e.message || '')) throw e; await wait(800 * tries); }
+        }
+        if (!r.bytes.length) throw new Error('지도서 PDF를 받지 못했어요');
+        gdCachePut({ k, s: r.size, b: r.bytes.buffer.slice(r.bytes.byteOffset, r.bytes.byteOffset + r.bytes.byteLength) });
+        if (!size) gdSizes[fileId] = r.size;
+        return r.bytes;
+      } finally { gdFree(); }
+    })();
+    gdPieces[k].catch(() => { delete gdPieces[k]; });
+  }
+  return gdPieces[k];
+}
+const gdSizes = store.get('lexio-gd-sizes', {});
+async function gdRange(fileId, size, begin, end) {
+  const a = Math.floor(begin / GD_PIECE), b = Math.floor((end - 1) / GD_PIECE), parts = [];
+  for (let i = a; i <= b; i++) parts.push(gdPiece(fileId, i, size));
+  const got = await Promise.all(parts), out = new Uint8Array(end - begin);
+  got.forEach((p, j) => {
+    const base = (a + j) * GD_PIECE, s = Math.max(begin, base), e = Math.min(end, base + p.length);
+    if (e > s) out.set(p.subarray(s - base, e - base), s - begin);
+  });
+  return out;
+}
+const gdDocs = {};
+function gdDoc(fileId) {
+  if (!gdDocs[fileId]) {
+    gdDocs[fileId] = (async () => {
+      const lib = await loadPdfJs();
+      const first = await gdPiece(fileId, 0, gdSizes[fileId] || 0);
+      const size = gdSizes[fileId] || (GD_TEST ? (await gdTestBytes).length : 0);
+      if (!size) throw new Error('지도서 PDF 크기를 알지 못했어요');
+      if (!GD_TEST) { gdSizes[fileId] = size; store.set('lexio-gd-sizes', gdSizes); }
+      class Range extends lib.PDFDataRangeTransport {
+        requestDataRange(b, e) { gdRange(fileId, size, b, e).then((buf) => this.onDataRange(b, buf)).catch((err) => { gdFail(err); }); }
+      }
+      const init = first.length >= size ? first : first.subarray(0, Math.min(first.length, size));
+      return lib.getDocument({ range: new Range(size, init), length: size, disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536 }).promise;
+    })();
+    gdDocs[fileId].catch(() => { delete gdDocs[fileId]; });
+  }
+  return gdDocs[fileId];
+}
+function gdFail(err) { const m = $('#gdMsg'); if (m) { m.hidden = false; m.classList.add('bad'); m.innerHTML = `${icon('info')}<span>${esc((err && err.message) || '지도서를 받지 못했어요')} <button class="lnk" data-gd="retry">다시 해 보기</button></span>`; } }
+
+/* --- 화면 --- */
+function gdEnter(opt = {}) {
+  if (opt.book) { gd.book = opt.book; gd.unit = opt.unit != null ? +opt.unit : null; gd.key = opt.key != null ? String(opt.key) : null; const b = bookById(gd.book); if (b && b.sem) gd.sem = b.sem; }
+  else if (!opt.keep) { gd.book = null; gd.unit = null; gd.key = null; }
+  if (api.live() && !liveGuides && !GD_TEST) loadGuides().then(() => { if (view === 'guide' && gd.key != null) gdPaint(); });
+  gdPaint(opt.push !== false);
+}
+/* 다음 단계로: 브라우저 '뒤로'로 한 단계씩 돌아오게 */
+function gdGo(st, push = true) {
+  gd.book = st.book || null; gd.unit = st.unit != null ? +st.unit : null; gd.key = st.key != null ? String(st.key) : null;
+  if (view !== 'guide') return show('guide', { keep: true, push });
+  gdPaint(push); window.scrollTo({ top: 0, behavior: 'auto' });
+}
+function gdState() { return { book: gd.book, unit: gd.unit, key: gd.key }; }
+function gdPaint(push) {
+  gd.gen++;
+  const st = gdState();
+  if (push) { try { history.pushState({ gd: st }, ''); } catch (e) {} }
+  const b = bookById(gd.book), u = b && gdUnit(gd.book, gd.unit), it = u && gd.key != null ? gdItem(u, gd.key) : null;
+  if (gd.key != null && !it) gd.key = null;
+  if (gd.unit != null && !u) gd.unit = null;
+  if (gd.book && !b) gd.book = null;
+  const crumbs = [`<button class="crumb" data-gd="home">지도서</button>`];
+  if (b) crumbs.push(`<button class="crumb" data-gd="book">${esc(b.name)}</button>`);
+  if (u) crumbs.push(`<button class="crumb" data-gd="unit">${u.no}단원</button>`);
+  if (it) crumbs.push(`<span class="crumb now">${esc(it.label)}</span>`);
+  $('#gdCrumb').innerHTML = crumbs.join(`<span class="crumb-s">${icon('next')}</span>`);
+  $('#gdCrumb').hidden = !b;
+  $('#gdSem').hidden = !!b;
+  $$('#gdSem button').forEach((x) => x.classList.toggle('on', +x.dataset.sem === gd.sem));
+  $('#gdH').textContent = it ? '지도서 보기' : u ? `${u.no}. ${u.n}` : b ? b.name + ' 지도서' : '지도서';
+  const body = $('#gdBody');
+  if (!b) body.innerHTML = gdBooksHtml();
+  else if (!u) body.innerHTML = gdUnitsHtml(b);
+  else if (!it) body.innerHTML = gdItemsHtml(b, u);
+  else { body.innerHTML = gdViewerHtml(b, u, it); gdOpen(b, u, it); }
+  paintIcons(body); iconize(body);
+}
+function gdRecent() { return store.get('lexio-gd-recent', []).filter((r) => { const u = gdUnit(r.book, r.unit); return u && gdItem(u, r.key); }); }
+function gdRecentHtml(n) {
+  const rs = gdRecent().slice(0, n);
+  if (!rs.length) return '';
+  return `<div class="gd-recent">${rs.map((r) => { const b = bookById(r.book), u = gdUnit(r.book, r.unit), it = gdItem(u, r.key);
+    return `<button class="gd-rc" data-gd-open="${esc(r.book)}|${r.unit}|${esc(r.key)}"><img class="cvs" src="${cover(r.book)}" alt=""><span class="gd-t"><b>${esc(it.label ? it.label + ' · ' : '')}${esc(it.title)}</b><small>${esc(b.name)} · ${u.no}단원 · ${it.from}~${it.to}쪽</small></span>${icon('next')}</button>`; }).join('')}</div>`;
+}
+function gdBooksHtml() {
+  const rc = gdRecentHtml(4);
+  return (rc ? `<div class="tile"><div class="h2"><span class="h2-ic">${icon('clock')}</span>최근 본 지도서</div>${rc}</div>` : '')
+    + `<div class="tile"><div class="h2"><span class="h2-ic">${icon('book')}</span>교과서를 골라 주세요</div><div class="books">${gdBooks(gd.sem).map((b) => gdCoverBtn(b)).join('')}</div></div>`;
+}
+function gdCoverBtn(b) { return `<button class="bk" data-gb="${b.id}" aria-label="${esc(b.name)} 지도서 보기"><span class="cv"><img src="${cover(b.id)}" alt="" loading="lazy" decoding="async"></span><b>${esc(b.name)}</b></button>`; }
+function gdUnitsHtml(b) {
+  const us = gdUnits(b.id).filter((u) => !u.s || !b.sem || u.s === b.sem);
+  return `<div class="tile"><div class="gd-hd"><img class="cvs" src="${cover(b.id)}" alt=""><span class="gd-t"><b>${esc(b.name)}</b><small>단원을 골라 주세요 · ${us.length}개 단원</small></span></div>
+    <div class="gd-list">${us.map((u) => `<button class="gd-row" data-gu="${u.no}"><span class="gd-no">${u.no}</span><span class="gd-t"><b>${esc(u.n)}</b><small>${u.s ? u.s + '학기 · ' : ''}${(u.ls || []).length ? (u.ls || []).length + '개 차시 · ' : ''}${u.a}~${u.b}쪽</small></span>${icon('next')}</button>`).join('')}</div></div>`;
+}
+function gdItemsHtml(b, u) {
+  const its = gdItems(u);
+  return `<div class="tile"><div class="gd-hd"><img class="cvs" src="${cover(b.id)}" alt=""><span class="gd-t"><b>${esc(b.name)} · ${u.no}단원</b><small>차시를 고르면 그 차시 지도서가 바로 열려요</small></span></div>
+    <div class="gd-list">${its.map((x) => `<button class="gd-row${x.key === 'i' ? ' intro' : ''}" data-gk="${esc(x.key)}"><span class="gd-no${String(x.no).length > 3 ? ' sm' : ''}">${esc(x.no)}</span><span class="gd-t"><b>${esc(x.title)}</b><small>${x.label && x.key !== 'i' ? esc(x.label) + ' · ' : ''}${x.whole ? '쪽을 못 찾아 단원 전체 · ' : ''}${x.from}~${x.to}쪽</small></span>${icon('next')}</button>`).join('')}</div></div>`;
+}
+function gdViewerHtml(b, u, it) {
+  const z = GD_ZOOMS.indexOf(gd.zoom);
+  return `<div class="gd-bar" id="gdBar">
+      <div class="gd-ttl"><b>${esc(it.label && it.key !== 'i' && it.key !== 'all' ? it.label + ' · ' : '')}${esc(it.title)}</b><small>${esc(b.name)} · ${u.no}. ${esc(u.n)} · ${it.from}~${it.to}쪽</small></div>
+      <div class="gd-ctl">
+        <div class="seg gd-mode" role="group" aria-label="보는 방법"><button data-gm="pdf" class="${gd.mode === 'pdf' ? 'on' : ''}">PDF</button><button data-gm="text" class="${gd.mode === 'text' ? 'on' : ''}">글</button></div>
+        <span class="gd-tb">
+          <button class="btn icon ghost" data-gd="prev" aria-label="앞 차시" title="앞 차시">${icon('back')}</button>
+          <button class="btn icon ghost" data-gd="next" aria-label="다음 차시" title="다음 차시">${icon('next')}</button>
+          <button class="btn icon ghost" data-gd="zout" aria-label="작게 보기" title="작게 보기" ${z <= 0 ? 'disabled' : ''}>${icon('minus')}</button>
+          <button class="btn icon ghost" data-gd="zin" aria-label="크게 보기" title="크게 보기" ${z >= GD_ZOOMS.length - 1 ? 'disabled' : ''}>${icon('plus')}</button>
+          <button class="btn icon ghost" data-gd="full" aria-label="전체 화면" title="전체 화면">${icon('full')}</button>
+        </span>
+      </div>
+    </div>
+    ${it.whole ? `<p class="note gd-note">${icon('info')}<span>이 차시는 쪽 번호를 찾지 못해 단원 전체(${it.from}~${it.to}쪽)를 보여 줘요</span></p>` : ''}
+    <p class="note gd-note" id="gdMsg" hidden></p>
+    <div class="gd-stage" id="gdStage"><div class="gd-fbar"><button class="btn icon" data-gd="zout" aria-label="작게 보기" title="작게 보기" ${z <= 0 ? 'disabled' : ''}>${icon('minus')}</button><button class="btn icon" data-gd="zin" aria-label="크게 보기" title="크게 보기" ${z >= GD_ZOOMS.length - 1 ? 'disabled' : ''}>${icon('plus')}</button><button class="btn icon" data-gd="full" aria-label="전체 화면 닫기" title="닫기">${icon('x')}</button></div><div class="gd-view" id="gdView"></div></div>`;
+}
+function gdNeighbor(dir) {
+  const units = gdUnits(gd.book).filter((u) => { const b = bookById(gd.book); return !u.s || !b.sem || u.s === b.sem; });
+  let ui = units.findIndex((u) => u.no === gd.unit); if (ui < 0) return null;
+  let its = gdItems(units[ui]), ii = its.findIndex((x) => x.key === gd.key) + dir;
+  while (ii < 0 || ii >= its.length) {
+    ui += dir; if (ui < 0 || ui >= units.length) return null;
+    its = gdItems(units[ui]); ii = dir > 0 ? 0 : its.length - 1;
+  }
+  return { book: gd.book, unit: units[ui].no, key: its[ii].key };
+}
+async function gdOpen(b, u, it) {
+  gd.from = it.from; gd.to = it.to;
+  const rs = store.get('lexio-gd-recent', []).filter((r) => !(r.book === b.id && r.unit === u.no && r.key === it.key));
+  rs.unshift({ book: b.id, unit: u.no, key: it.key }); store.set('lexio-gd-recent', rs.slice(0, 8));
+  $('[data-gd="prev"]').disabled = !gdNeighbor(-1); $('[data-gd="next"]').disabled = !gdNeighbor(1);
+  gdShow();
+}
+function gdMsg(html, bad) { const m = $('#gdMsg'); if (!m) return; m.hidden = !html; m.classList.toggle('bad', !!bad); m.innerHTML = html ? `${icon('info')}<span>${html}</span>` : ''; }
+/* 지금 고른 방법(PDF·글)으로 그리기 */
+function gdShow() {
+  const gen = ++gd.gen, v = $('#gdView'); if (!v) return;
+  const b = bookById(gd.book), f = gdFile(gd.book);
+  gdMsg('');
+  v.innerHTML = '';
+  if (!api.live() && !GD_TEST) { gdMsg('지도서는 서버에 연결해야 볼 수 있어요. 설정에서 서버 주소를 확인해 주세요.', true); return; }
+  if (!f) {
+    if (api.live() && !liveGuides) { gdMsg('드라이브 지도서 목록을 읽는 중이에요…'); return; }
+    gdMsg(`드라이브 '6학년 지도서' 폴더에서 ${esc(b.name)} 지도서 PDF를 찾지 못했어요.`, true); return;
+  }
+  if (gd.mode === 'text') return gdShowText(f, gen);
+  gdShowPdf(f, gen);
+}
+let gdIO = null;
+const gdRendered = new Map(); // 쪽 상자 → 그린 폭
+function gdLayout() {
+  const v = $('#gdView'); if (!v) return { w: 600, cols: 1 };
+  const avail = Math.max(240, v.clientWidth), gap = 16;
+  const cols = avail >= 900 && gd.zoom <= 1 ? 2 : 1;
+  const w = Math.floor(((avail - gap * (cols - 1)) / cols) * gd.zoom);
+  v.style.setProperty('--gp-w', w + 'px'); v.style.setProperty('--gp-cols', cols);
+  return { w, cols };
+}
+function gdPageBox(p) { return `<figure class="gd-pg" data-p="${p}"><div class="gd-cv"><span class="spin"></span><canvas></canvas></div><figcaption>${p}쪽</figcaption></figure>`; }
+async function gdShowPdf(f, gen) {
+  const v = $('#gdView');
+  v.innerHTML = `<button class="btn sm keep gd-more" data-gd="before">${icon('up')}앞 쪽 더 보기</button><div class="gd-pages"><div class="gd-grid" id="gdGrid"></div></div><button class="btn sm keep gd-more" data-gd="after">${icon('dn')}뒤 쪽 더 보기</button>`;
+  const grid = $('#gdGrid');
+  for (let p = gd.from; p <= gd.to; p++) grid.insertAdjacentHTML('beforeend', gdPageBox(p));
+  gdLayout(); gdRendered.clear();
+  if (gdIO) gdIO.disconnect();
+  gdIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) gdDraw(e.target, gen); }), { rootMargin: '900px 0px' }) : null;
+  gdMsg('지도서 PDF를 여는 중이에요… 처음 여는 교과서는 조금 걸려요.');
+  let doc;
+  try { doc = await gdDoc(f.fileId); } catch (e) { if (gen === gd.gen) gdFail(e); return; }
+  if (gen !== gd.gen) return;
+  gdMsg('');
+  gd.n = doc.numPages;
+  if (gd.from > doc.numPages) { gdMsg(`이 PDF는 ${doc.numPages}쪽까지 있어요. 쪽 번호가 맞지 않아요.`, true); return; }
+  $$('.gd-pg', grid).forEach((el) => { if (+el.dataset.p > doc.numPages) el.remove(); });
+  gdMoreState();
+  $$('.gd-pg', grid).forEach((el) => (gdIO ? gdIO.observe(el) : gdDraw(el, gen)));
+}
+function gdMoreState() { const a = $('[data-gd="before"]'), z = $('[data-gd="after"]'); if (a) a.hidden = gd.from <= 1; if (z) z.hidden = !!gd.n && gd.to >= gd.n; }
+const gdDrawQ = []; let gdDrawing = 0;
+function gdDraw(el, gen) {
+  if (gdRendered.get(el) === gdLayout().w || el.dataset.q) return;
+  el.dataset.q = '1'; gdDrawQ.push([el, gen]); gdPump();
+}
+async function gdPump() {
+  while (gdDrawing < 2 && gdDrawQ.length) {
+    const [el, gen] = gdDrawQ.shift(); delete el.dataset.q;
+    if (gen !== gd.gen || !el.isConnected) continue;
+    gdDrawing++;
+    gdDrawOne(el, gen).catch(() => {}).finally(() => { gdDrawing--; gdPump(); });
+  }
+}
+async function gdDrawOne(el, gen) {
+  const f = gdFile(gd.book); if (!f) return;
+  const doc = await gdDoc(f.fileId), page = await doc.getPage(+el.dataset.p);
+  if (gen !== gd.gen) return;
+  const { w } = gdLayout(), v1 = page.getViewport({ scale: 1 });
+  const box = $('.gd-cv', el); box.style.aspectRatio = `${v1.width} / ${v1.height}`;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), vp = page.getViewport({ scale: (w * dpr) / v1.width });
+  const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+  await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+  if (gen !== gd.gen) return;
+  $('canvas', box).replaceWith(cv); box.classList.add('ok'); gdRendered.set(el, w);
+}
+function gdMore(dir) {
+  const grid = $('#gdGrid'); if (!grid) return;
+  const gen = gd.gen;
+  if (dir < 0) { const a = Math.max(1, gd.from - 2); const first = grid.firstElementChild; for (let p = gd.from - 1; p >= a; p--) grid.insertAdjacentHTML('afterbegin', gdPageBox(p)); gd.from = a; if (first) first.scrollIntoView({ block: 'start' }); }
+  else { const z = gd.n ? Math.min(gd.n, gd.to + 2) : gd.to + 2; for (let p = gd.to + 1; p <= z; p++) grid.insertAdjacentHTML('beforeend', gdPageBox(p)); gd.to = z; }
+  gdMoreState();
+  $$('.gd-pg', grid).forEach((el) => { if (!gdRendered.has(el)) (gdIO ? gdIO.observe(el) : gdDraw(el, gen)); });
+}
+async function gdShowText(f, gen) {
+  const v = $('#gdView');
+  v.innerHTML = `<div class="gd-txt" id="gdTxt"><p class="empty"><span class="spin"></span> 지도서 글을 읽는 중이에요…</p></div>`;
+  let d;
+  try {
+    d = GD_TEST ? { pages: Array.from({ length: gd.to - gd.from + 1 }, (_, i) => ({ p: gd.from + i, text: `시험용 글이에요 (${gd.from + i}쪽)\n\n실제 지도서 글은 서버의 '텍스트_지도서' 폴더에서 이 쪽만 받아 와요.\n학습 목표, 주요 활동, 지도상의 유의점이 여기에 나와요.` })) }
+      : await api.call('guideText', { fileId: f.fileId, from: gd.from, to: gd.to });
+  } catch (e) { if (gen === gd.gen) { $('#gdTxt').innerHTML = ''; gdMsg(esc(e.message || '지도서 글을 읽지 못했어요'), true); } return; }
+  if (gen !== gd.gen) return;
+  const ps = (d && d.pages) || null;
+  if (!ps) { $('#gdTxt').innerHTML = ''; gdMsg('이 교과서는 글로 된 지도서가 아직 없어요. PDF로 봐 주세요.', true); return; }
+  $('#gdTxt').innerHTML = ps.length ? ps.map((x) => `<article class="gd-tp"><div class="gd-pl">${x.p}쪽</div><div class="gd-tt">${esc(String(x.text || '').trim()) || '<span class="muted">이 쪽에는 글이 없어요(그림이나 표만 있는 쪽일 수 있어요)</span>'}</div></article>`).join('') : '<p class="empty">이 쪽의 글을 찾지 못했어요</p>';
+}
+function gdZoom(dir) {
+  const i = Math.max(0, Math.min(GD_ZOOMS.length - 1, GD_ZOOMS.indexOf(gd.zoom) + dir));
+  gd.zoom = GD_ZOOMS[i]; store.set('lexio-gd-zoom', gd.zoom);
+  $$('[data-gd="zout"]').forEach((b) => (b.disabled = i <= 0)); $$('[data-gd="zin"]').forEach((b) => (b.disabled = i >= GD_ZOOMS.length - 1));
+  gdApplyZoom();
+}
+function gdApplyZoom() {
+  const v = $('#gdView'); if (!v) return;
+  v.style.setProperty('--gt-z', gd.zoom);
+  if (gd.mode !== 'pdf' || !$('#gdGrid')) return;
+  gdLayout(); gd.redraw = (gd.redraw || 0) + 1;
+  const gen = gd.gen;
+  $$('.gd-pg', v).forEach((el) => { const r = el.getBoundingClientRect(); if (r.bottom > -900 && r.top < innerHeight + 900) gdDraw(el, gen); });
+}
+let gdRz = 0;
+window.addEventListener('resize', () => { clearTimeout(gdRz); gdRz = setTimeout(() => { if (view === 'guide' && $('#gdGrid')) gdApplyZoom(); setHdrH(); }, 200); });
+function setHdrH() { const h = $('#hdr'); if (h) document.documentElement.style.setProperty('--hdr-h', h.offsetHeight + 'px'); }
+function gdFull() {
+  const st = $('#gdStage'); if (!st) return;
+  const on = !document.body.classList.contains('gd-full');
+  document.body.classList.toggle('gd-full', on);
+  try {
+    if (on && st.requestFullscreen) st.requestFullscreen().catch(() => {});
+    else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } catch (e) {}
+  setTimeout(gdApplyZoom, 120);
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('gd-full')) { document.body.classList.remove('gd-full'); setTimeout(gdApplyZoom, 120); } });
+document.addEventListener('keydown', (e) => {
+  if (view !== 'guide' || gd.key == null || $('.ov.open') || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+  if (e.key === 'Escape' && document.body.classList.contains('gd-full')) { gdFull(); return; }
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === '+' || e.key === '=') gdZoom(1);
+  if (e.key === '-') gdZoom(-1);
+});
+document.addEventListener('click', (e) => {
+  const gb = e.target.closest('[data-gb]'); if (gb) return askLeave(() => gdGo({ book: gb.dataset.gb }));
+  const ro = e.target.closest('[data-gd-open]'); if (ro) { const [bk, un, ky] = ro.dataset.gdOpen.split('|'); return askLeave(() => gdGo({ book: bk, unit: +un, key: ky })); }
+  if (view !== 'guide') return;
+  const gu = e.target.closest('[data-gu]'); if (gu) return gdGo({ book: gd.book, unit: +gu.dataset.gu });
+  const gk = e.target.closest('[data-gk]'); if (gk) return gdGo({ book: gd.book, unit: gd.unit, key: gk.dataset.gk });
+  const gm = e.target.closest('[data-gm]');
+  if (gm) { if (gm.dataset.gm === gd.mode) return; gd.mode = gm.dataset.gm; store.set('lexio-gd-mode', gd.mode); $$('[data-gm]').forEach((x) => x.classList.toggle('on', x === gm)); const it = gdItem(gdUnit(gd.book, gd.unit), gd.key); if (it) { gd.from = it.from; gd.to = it.to; } return gdShow(); }
+  const sm = e.target.closest('#gdSem [data-sem]'); if (sm) { gd.sem = +sm.dataset.sem; return gdPaint(false); }
+  const a = e.target.closest('[data-gd]'); if (!a) return;
+  const k = a.dataset.gd;
+  if (k === 'home') gdGo({});
+  else if (k === 'book') gdGo({ book: gd.book });
+  else if (k === 'unit') gdGo({ book: gd.book, unit: gd.unit });
+  else if (k === 'prev' || k === 'next') { const nb = gdNeighbor(k === 'prev' ? -1 : 1); if (nb) gdGo(nb); }
+  else if (k === 'zin' || k === 'zout') gdZoom(k === 'zin' ? 1 : -1);
+  else if (k === 'full') gdFull();
+  else if (k === 'before' || k === 'after') gdMore(k === 'before' ? -1 : 1);
+  else if (k === 'retry') gdShow();
+});
+window.addEventListener('popstate', (e) => {
+  const st = e.state && e.state.gd;
+  if (document.body.classList.contains('gd-full')) document.body.classList.remove('gd-full');
+  if (st) { if (view === 'make' && dirty) return; gd.book = st.book || null; gd.unit = st.unit != null ? +st.unit : null; gd.key = st.key != null ? String(st.key) : null; if (view !== 'guide') show('guide', { keep: true, push: false }); else gdPaint(false); }
+  else if (view === 'guide' && gd.book) { gd.book = null; gd.unit = null; gd.key = null; gdPaint(false); }
+});
+/* 처음 화면: 최근 본 지도서 */
+function renderHomeGuide() {
+  const box = $('#homeGd'); if (!box) return;
+  const h = gdRecentHtml(3);
+  $('#homeGdSec').hidden = !h; box.innerHTML = h;
+}
+
+/* --- 슬라이드 만들기: 설정에서 켜고 꺼요(끄면 메뉴에서 숨김, 만든 수업은 그대로) --- */
+const slidesOn = () => store.get('lexio-slides', false) === true;
+function applySlides() { document.body.classList.toggle('slides-on', slidesOn()); const c = $('#setSlides'); if (c) c.checked = slidesOn(); }
+applySlides();
+$('#setSlides').addEventListener('change', (e) => {
+  store.set('lexio-slides', !!e.target.checked); applySlides();
+  toast(e.target.checked ? '슬라이드 만들기를 켰어요. 메뉴에 다시 나와요' : '슬라이드 만들기를 메뉴에서 숨겼어요');
+  if (!e.target.checked && ['make', 'library', 'feedback'].indexOf(view) >= 0) { dirty = false; show('home'); }
+  else if (view === 'home') renderHome();
+});
+setHdrH();
 
 /* ---------- PWA: 실제 배포 주소에서만 서비스 워커 등록 ---------- */
 function registerSW() {

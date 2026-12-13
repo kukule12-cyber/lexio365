@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light only">
 <meta name="theme-color" content="#f5f5f7">
-<title>렉시오 365 · 수업 슬라이드 빌더</title>
-<meta name="claude:search" content="렉시오 365는 교과서 표지를 눌러 고르고 단원과 차시를 정하면 전자칠판용 수업 슬라이드와 A4 활동지를 만들어 주는 교사용 웹앱이에요. 오퍼스 365·스콜라 365와 같은 틀로, 왼쪽 메뉴, 위쪽 검색 줄, 시계와 날씨가 있는 초록 첫 화면, 휴대폰 아래 메뉴 줄로 되어 있어요. 수업안 확인, 만들기, 완성본 미리보기, 수업함, 별점 피드백을 눌러 볼 수 있어요. 수업 자료 생성기, 슬라이드 빌더, 교과서 표지 고르기.">
+<title>렉시오 365 · 지도서 바로 보기</title>
+<meta name="claude:search" content="렉시오 365는 교과서 표지를 눌러 고르고 단원과 차시를 정하면 그 차시의 지도서 쪽을 바로 보여 주는 교사용 웹앱이에요. 지도서는 PDF 그대로 보거나 글로 볼 수 있고, 크게·작게 보기, 앞뒤 차시, 전체 화면이 있어요. 오퍼스 365·스콜라 365와 같은 틀(왼쪽 메뉴, 위쪽 검색 줄, 시계와 날씨가 있는 초록 첫 화면, 휴대폰 아래 메뉴 줄)이에요. 슬라이드 만들기는 설정에서 켤 수 있어요. 지도서 보기, 교과서 표지 고르기.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -353,7 +353,7 @@ kbd{font-family:inherit;font-size:.72rem;font-weight:700;padding:.1rem .4rem;bor
   .books.home{grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem .6rem}
   .f2{grid-template-columns:minmax(0,1fr)}
   .main>.foot{padding:.9rem 16px calc(var(--tabbar-h) + 1rem + env(safe-area-inset-bottom))}
-  .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 -.5px 0 #e5e5ea;padding:calc(env(safe-area-inset-bottom)/2) max(.5rem,env(safe-area-inset-left)) calc(env(safe-area-inset-bottom)/2) max(.5rem,env(safe-area-inset-right))}
+  .tabbar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 -.5px 0 #e5e5ea;padding:calc(env(safe-area-inset-bottom)/2) max(.5rem,env(safe-area-inset-left)) calc(env(safe-area-inset-bottom)/2) max(.5rem,env(safe-area-inset-right))}
   .tab{position:relative;display:flex;align-items:center;justify-content:center;height:var(--tabbar-h);border:0;background:none;font-size:0;color:var(--faint)}
   .tab .ic{width:1.4rem;height:1.4rem}
   .tab.on{color:var(--accent)}
@@ -465,6 +465,67 @@ button.acct:hover{background:var(--row-h)}
   .me-b .me-n{display:none}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* 1.11.0 지도서 보기 */
+body:not(.slides-on) .slide-only{display:none!important}
+.lnk{border:0;background:none;padding:0;font:inherit;color:var(--accent-text);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .15rem;min-width:0;margin:-.35rem 0 -.2rem -.5rem}
+.crumb{border:0;background:none;padding:.35rem .5rem;border-radius:9px;font:inherit;font-size:.92rem;font-weight:650;color:var(--accent-text);cursor:pointer;min-height:2.3rem;max-width:100%}
+.crumb:hover{background:var(--accent-soft)}
+.crumb.now{color:var(--text);cursor:default}.crumb.now:hover{background:none}
+.crumb-s{display:inline-flex;color:var(--faint)}.crumb-s .ic{width:.85rem;height:.85rem}
+.gd-body{display:grid;gap:var(--gap);min-width:0}
+.gd-hd{display:flex;align-items:center;gap:.75rem;min-width:0}
+.gd-hd .cvs,.gd-rc .cvs{flex:none;width:2.6rem;aspect-ratio:240/312;border-radius:5px;object-fit:cover;box-shadow:0 0 0 1px var(--line);display:block}
+.gd-t{display:flex;flex-direction:column;gap:.12rem;min-width:0;flex:1}
+.gd-t b{font-size:1rem;font-weight:650;line-height:1.38}
+.gd-t small{font-size:.82rem;color:var(--muted);line-height:1.4}
+.gd-list,.gd-recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,21rem),1fr));gap:.45rem}
+.gd-row,.gd-rc{display:flex;align-items:center;gap:.8rem;width:100%;min-width:0;min-height:3.4rem;padding:.6rem .75rem;border:0;border-radius:14px;background:var(--row);font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .15s}
+.gd-row:hover,.gd-rc:hover{background:var(--row-h)}
+.gd-row>.ic,.gd-rc>.ic{flex:none;width:1.05rem;height:1.05rem;color:var(--faint)}
+.gd-no{flex:none;display:grid;place-items:center;min-width:2.5rem;height:2.5rem;padding:0 .35rem;border-radius:11px;background:var(--accent-soft);color:var(--accent-text);font-weight:750;font-size:.95rem;font-variant-numeric:tabular-nums;line-height:1;text-align:center}
+.gd-no.sm{font-size:.74rem}
+.gd-row.intro .gd-no{background:var(--fill-2);color:var(--muted);font-size:.74rem}
+.gd-bar{position:sticky;top:var(--hdr-h,3.6rem);z-index:12;display:flex;align-items:center;flex-wrap:wrap;gap:.5rem .9rem;padding:.6rem .7rem .6rem 1rem;border-radius:var(--r-card);background:rgba(255,255,255,.94);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);box-shadow:var(--sh)}
+.gd-ttl{flex:1 1 16rem;min-width:0;display:flex;flex-direction:column;gap:.12rem}
+.gd-ttl b{font-size:1.02rem;font-weight:700;line-height:1.38}
+.gd-ttl small{font-size:.8rem;color:var(--muted);line-height:1.4}
+.gd-ctl{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .5rem;margin-left:auto}
+.gd-tb{display:flex;align-items:center;gap:.1rem}
+.gd-mode button{min-width:3.6rem}
+.gd-note{margin:0;padding:.7rem .85rem;border-radius:var(--r-btn);background:var(--accent-soft);color:var(--text);align-items:flex-start;line-height:1.5}
+.gd-note.bad{background:var(--red-bg);color:var(--red)}
+.gd-note svg{flex:none;margin-top:.15rem}
+.gd-stage{position:relative;min-width:0}
+.gd-fbar{display:none}
+.gd-view{min-width:0;--gp-w:600px;--gp-cols:1;--gt-z:1}
+.gd-pages{overflow-x:auto;padding:.2rem 0 .4rem;-webkit-overflow-scrolling:touch}
+.gd-grid{display:grid;grid-template-columns:repeat(var(--gp-cols),var(--gp-w));gap:1rem;width:max-content;margin:0 auto}
+.gd-pg{margin:0;display:flex;flex-direction:column;align-items:center;gap:.35rem;min-width:0}
+.gd-cv{position:relative;width:var(--gp-w);aspect-ratio:1/1.414;background:#fff;border-radius:6px;box-shadow:0 0 0 1px var(--line),0 8px 22px -12px rgba(0,0,0,.28);overflow:hidden;display:grid;place-items:center}
+.gd-cv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gd-cv .spin{color:var(--faint);margin:0}
+.gd-cv.ok .spin{display:none}
+.gd-pg figcaption{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.btn.gd-more{display:flex;margin:.3rem auto}
+.gd-txt{display:flex;flex-direction:column;gap:.8rem;width:100%;max-width:min(100%,calc(52rem * var(--gt-z)));margin:0 auto}
+.gd-tp{background:var(--card);border-radius:var(--r-card);box-shadow:var(--sh);padding:1.1rem 1.3rem;min-width:0}
+.gd-pl{font-size:.8rem;font-weight:700;color:var(--accent-text);margin-bottom:.45rem}
+.gd-tt{white-space:pre-wrap;font-size:calc(1rem * var(--gt-z));line-height:1.75;word-break:keep-all;overflow-wrap:anywhere}
+body.gd-full{overflow:hidden}
+body.gd-full .gd-stage{position:fixed;inset:0;z-index:60;background:#2a2a2d;overflow:auto;padding:max(1rem,env(safe-area-inset-top)) 1rem 1.5rem}
+body.gd-full .gd-fbar{display:flex;gap:.4rem;position:fixed;top:max(.75rem,env(safe-area-inset-top));right:max(.75rem,env(safe-area-inset-right));z-index:61}
+body.gd-full .gd-fbar .btn{background:rgba(0,0,0,.6);color:#fff;border-color:transparent}
+body.gd-full .gd-fbar .btn:disabled{opacity:.4}
+body.gd-full .gd-pg figcaption{color:#c7c7cc}
+body.gd-full .gd-pages{padding-top:3.4rem}
+body.gd-full .gd-txt{padding-top:3.4rem}
+@media (max-width:680px){
+  .gd-bar{padding:.55rem .5rem .55rem .8rem;border-radius:16px}
+  .gd-ctl{width:100%;justify-content:space-between;margin-left:0}
+  .gd-list,.gd-recent{grid-template-columns:minmax(0,1fr)}
+  .gd-tp{padding:.95rem 1rem}
+}
 @media (prefers-reduced-motion:reduce){.cover{transition-duration:.55s,.65s!important}.spin{animation-duration:1.2s!important}} /* 1.5.8: 여는 화면은 늘 같은 움직임 */
 /* 템플릿 크게 보기 */
 .dlg.tv{width:min(980px,100%)}
@@ -519,7 +580,7 @@ button.acct:hover{background:var(--row-h)}
       <circle id="oglow" cx="64.03" cy="35.97" r="4.71" fill="#D9F99D" opacity="0"/>
       <circle id="odot" cx="64.03" cy="35.97" r="0" fill="#0E8A6B"/>
     </svg>
-    <div class="otx"><p class="wm" id="owm">lexio<span>365</span></p><p class="sub" id="osub">수업 슬라이드 빌더</p></div>
+    <div class="otx"><p class="wm" id="owm">lexio<span>365</span></p><p class="sub" id="osub">지도서 바로 보기</p></div>
   </div>
 </div>
 
@@ -557,13 +618,14 @@ button.acct:hover{background:var(--row-h)}
 
 <!-- 왼쪽 메뉴 (PC·태블릿) -->
 <aside class="side" aria-label="메뉴">
-  <button class="side-brand" id="brandBtn" aria-label="처음 화면으로"><span data-logo></span><span class="bw"><b class="bw-n">lexio<i>365</i></b><small class="bw-s">수업 슬라이드 빌더</small></span></button>
+  <button class="side-brand" id="brandBtn" aria-label="처음 화면으로"><span data-logo></span><span class="bw"><b class="bw-n">lexio<i>365</i></b><small class="bw-s">지도서 바로 보기</small></span></button>
   <div class="side-sec">수업</div>
   <button class="nv" data-go="home"><span data-i="home"></span>처음</button>
-  <button class="nv" data-go="make"><span data-i="plus"></span>새 수업 만들기</button>
-  <button class="nv" data-go="library"><span data-i="folder"></span>수업함</button>
+  <button class="nv" data-go="guide"><span data-i="book"></span>지도서</button>
+  <button class="nv slide-only" data-go="make"><span data-i="plus"></span>새 수업 만들기</button>
+  <button class="nv slide-only" data-go="library"><span data-i="folder"></span>수업함</button>
   <button class="nv" data-go="tools"><span data-i="tool"></span>도구함</button>
-  <button class="nv" data-go="feedback"><span data-i="star"></span>피드백<span class="cnt" id="sideCnt" hidden></span></button>
+  <button class="nv slide-only" data-go="feedback"><span data-i="star"></span>피드백<span class="cnt" id="sideCnt" hidden></span></button>
   <div class="side-foot">
     <div id="sideAcct"></div>
     <button class="nv" id="setBtn"><span data-i="gear"></span>설정</button>
@@ -572,7 +634,7 @@ button.acct:hover{background:var(--row-h)}
 
 <div class="main">
   <header class="hdr" id="hdr">
-    <button class="top-brand" id="brandTop" aria-label="처음 화면으로"><span data-logo></span><span class="bw"><span class="tb-n bw-n">lexio<i>365</i></span><span class="tb-s bw-s">수업 슬라이드 빌더</span></span></button>
+    <button class="top-brand" id="brandTop" aria-label="처음 화면으로"><span data-logo></span><span class="bw"><span class="tb-n bw-n">lexio<i>365</i></span><span class="tb-s bw-s">지도서 바로 보기</span></span></button>
     <button class="sbar hs" data-search aria-label="검색 (Ctrl+K)"><span data-i="search"></span><span class="sbar-t">검색</span><kbd>Ctrl K</kbd></button>
     <button class="btn icon ghost m-only" data-search aria-label="찾기" title="찾기"><span data-i="search"></span></button>
     <button class="me-b" id="hdrMe" aria-label="내 계정 · 설정" hidden></button>
@@ -587,24 +649,36 @@ button.acct:hover{background:var(--row-h)}
         <div id="hWx"></div>
       </div>
       <div class="sec">
-        <div class="sec-t"><span data-i="book"></span>교과서</div>
+        <div class="sec-t"><span data-i="book"></span>교과서 지도서</div>
         <div class="books home" id="homeBooks"></div>
+      </div>
+      <div class="sec" id="homeGdSec" hidden>
+        <div class="sec-t"><span data-i="clock"></span>최근 본 지도서</div>
+        <div id="homeGd"></div>
       </div>
       <div class="sec">
         <div class="sec-t"><span data-i="grid"></span>바로 가기</div>
         <div class="tools">
-          <button class="tool acc" data-go="make"><span class="t-ic"><span data-i="plus"></span></span><b>새 수업 만들기</b></button>
-          <button class="tool" data-go="library"><span class="t-ic"><span data-i="folder"></span></span><b>수업함</b></button>
+          <button class="tool acc" data-go="guide"><span class="t-ic"><span data-i="book"></span></span><b>지도서 보기</b></button>
+          <button class="tool slide-only" data-go="make"><span class="t-ic"><span data-i="plus"></span></span><b>새 수업 만들기</b></button>
+          <button class="tool slide-only" data-go="library"><span class="t-ic"><span data-i="folder"></span></span><b>수업함</b></button>
           <button class="tool" data-go="tools"><span class="t-ic"><span data-i="tool"></span></span><b>도구함</b></button>
-          <button class="tool" data-go="feedback"><span class="t-ic"><span data-i="star"></span></span><b>피드백</b></button>
+          <button class="tool slide-only" data-go="feedback"><span class="t-ic"><span data-i="star"></span></span><b>피드백</b></button>
           <button class="tool m-only" data-act="settings"><span class="t-ic"><span data-i="gear"></span></span><b>설정</b></button>
         </div>
       </div>
-      <div class="tile drafts" id="homeDraftSec" hidden><div class="h2"><span class="h2-ic"><span data-i="save"></span></span>만들던 수업</div><div id="homeDraft"></div></div>
-      <div class="g2">
+      <div class="tile drafts slide-only" id="homeDraftSec" hidden><div class="h2"><span class="h2-ic"><span data-i="save"></span></span>만들던 수업</div><div id="homeDraft"></div></div>
+      <div class="g2 slide-only">
         <div class="tile"><div class="h2"><span class="h2-ic"><span data-i="clock"></span></span>최근 수업<div class="acts"><button class="btn sm ghost" data-go="library">모두 보기</button></div></div><div id="homeRecent"></div></div>
         <div class="tile"><div class="h2"><span class="h2-ic"><span data-i="star"></span></span>피드백 대기</div><div id="homeFb"></div></div>
       </div>
+    </section>
+
+    <!-- 지도서 보기 (1.11.0) -->
+    <section class="view" id="v-guide">
+      <div class="pg-h"><h1 id="gdH">지도서</h1><div class="seg" id="gdSem" role="group" aria-label="학기"><button data-sem="1">1학기</button><button data-sem="2">2학기</button></div></div>
+      <nav class="crumbs" id="gdCrumb" aria-label="지도서 위치" hidden></nav>
+      <div class="gd-body" id="gdBody"></div>
     </section>
 
     <!-- 만들기 -->
@@ -717,10 +791,11 @@ button.acct:hover{background:var(--row-h)}
 
 <nav class="tabbar" aria-label="메뉴">
   <button class="tab" data-go="home" aria-label="처음"><span data-i="home"></span>처음</button>
-  <button class="tab" data-go="make" aria-label="새 수업 만들기"><span data-i="plus"></span>만들기</button>
-  <button class="tab" data-go="library" aria-label="수업함"><span data-i="folder"></span>수업함</button>
+  <button class="tab" data-go="guide" aria-label="지도서"><span data-i="book"></span>지도서</button>
+  <button class="tab slide-only" data-go="make" aria-label="새 수업 만들기"><span data-i="plus"></span>만들기</button>
+  <button class="tab slide-only" data-go="library" aria-label="수업함"><span data-i="folder"></span>수업함</button>
   <button class="tab" data-go="tools" aria-label="도구함"><span data-i="tool"></span>도구함</button>
-  <button class="tab" data-go="feedback" aria-label="피드백" id="tabFb"><span data-i="star"></span>피드백<i class="dotn" hidden></i></button>
+  <button class="tab slide-only" data-go="feedback" aria-label="피드백" id="tabFb"><span data-i="star"></span>피드백<i class="dotn" hidden></i></button>
 </nav>
 
 <!-- 설정 -->
@@ -735,6 +810,9 @@ button.acct:hover{background:var(--row-h)}
     <div class="fld" id="prepBox" hidden><span>지도서 글 준비</span>
       <div class="prep"><select class="inp" id="prepGuide" aria-label="지도서"></select><button type="button" class="btn icon" id="prepPick" title="지도서 PDF 고르기" aria-label="지도서 PDF 고르기"><span data-i="upload"></span></button></div>
       <input type="file" id="prepFile" accept="application/pdf" hidden><p class="note" id="prepState"></p></div>
+    <div class="set-sec"><span data-i="slides"></span>슬라이드 만들기</div>
+    <label class="ts-chk"><input type="checkbox" id="setSlides" role="switch">슬라이드 만들기 켜기</label>
+    <p class="note">켜면 메뉴에 새 수업 만들기·수업함·피드백이 다시 나와요. 만든 수업은 지우지 않고 그대로 있어요.</p>
   </div>
   <div class="dlg-f"><button class="btn" id="pingBtn">연결 확인</button><button class="btn acc" id="setSave">저장</button></div>
 </div></div>
@@ -802,14 +880,15 @@ button.acct:hover{background:var(--row-h)}
 
 <!-- 배포할 때 서버 주소(앱스 스크립트 웹 앱 /exec)를 api에 넣어 두면 선생님들은 가입·로그인만 하면 돼요. 비워 두면 시험 모드. -->
 <script>window.LEXIO_CONFIG = { api: 'https://script.google.com/macros/s/AKfycbxypxR3_EwH0QDnMl0kbkYHnm83bDZ8o6-_ekbBIGXZhyt2axT-kbdq8MSll3FZA2z1/exec' };</script>
-<script src="sample-lesson.js?v=1.10.1"></script>
-<script src="geo-data.js?v=1.10.1"></script>
-<script src="tools-more.js?v=1.10.1"></script>
-<script src="tools-plus.js?v=1.10.1"></script>
-<script src="tools.js?v=1.10.1"></script>
-<script src="lesson-data.js?v=1.10.1"></script>
-<script src="lesson-extra.js?v=1.10.1"></script>
-<script src="render.js?v=1.10.1"></script>
-<script src="app.js?v=1.10.1"></script>
+<script src="sample-lesson.js?v=1.11.0"></script>
+<script src="geo-data.js?v=1.11.0"></script>
+<script src="tools-more.js?v=1.11.0"></script>
+<script src="tools-plus.js?v=1.11.0"></script>
+<script src="tools.js?v=1.11.0"></script>
+<script src="lesson-data.js?v=1.11.0"></script>
+<script src="guide-pages.js?v=1.11.0"></script>
+<script src="lesson-extra.js?v=1.11.0"></script>
+<script src="render.js?v=1.11.0"></script>
+<script src="app.js?v=1.11.0"></script>
 </body>
 </html>

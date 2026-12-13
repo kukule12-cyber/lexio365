@@ -50,7 +50,7 @@
     { tool: 'cubes', name: '쌓기나무', set: 'heights[[층수...]...](위에서 본 칸마다 쌓은 개수, 앞줄이 마지막 배열), ask(count|views|build)' },
     { tool: 'ratio_bar', name: '비율 띠', set: 'total(전체 양), ratio[2~3개 수], names[항목 이름], unit' },
     { tool: 'circle_unroll', name: '원 굴리기·펼치기', set: 'mode(roll|cut), d(지름), unit, pieces(8|16|32)' },
-    { tool: 'volume_box', name: '부피 상자', set: 'dims[가로,세로,높이](1~8), unit(cm|m)' },
+    { tool: 'volume_box', name: '부피 상자', set: 'mode(volume|surface 처음 보일 것), dims[가로,세로,높이](1~8), unit(cm|m), switch(false면 부피·겉넓이 바꾸기 숨김)' },
     { tool: 'number_cards', name: '수 카드 놀이판', set: 'cards[숫자 4~6개], shape(frac_div|nat_frac|dec_div|mul2), goal(max|min)' },
     { tool: 'indicator_lab', name: '지시약 실험', set: 'solutions[이름...](식초,레몬즙,사이다,묽은 염산,유리 세정제,비눗물,석회수,묽은 수산화 나트륨 용액,빨랫비누 물,설탕물,소금물,증류수), indicator(litmus|btb|phenol|cabbage)' },
     { tool: 'motion_race', name: '물체의 빠르기', set: 'racers[[이름, 초속 m]...최대 3], distance(m)' },
@@ -72,11 +72,11 @@
     { tool: 'character_map', name: '인물 관계도', set: 'people[이름...최대 6], links[[이름1, 이름2, 관계, hide(true면 가림)]...]' },
     { tool: 'flip_cards', name: '뒤집기 카드', set: 'mode(flip|match), pairs[[앞, 뒤]...최대 8]' },
     { tool: 'story_arc', name: '이야기 흐름', set: 'events[발단부터 결말 순서의 사건 5개], stages[단계 이름 5개]' },
-    { tool: 'chart_build', name: '그래프 만들기', set: 'chart(bar|line 처음 그릴 그래프), items[[이름, 값]...최대 6], unit, step(눈금 한 칸 값), switch(false면 막대·꺾은선 바꾸기 숨김)' },
+    { tool: 'chart_build', name: '그래프 만들기', set: 'chart(bar|line|band|pie 처음 그릴 그래프), items[[이름, 값]...최대 6], unit, step(막대·꺾은선 눈금 한 칸 값), switch(false면 그래프 바꾸기 숨김)' },
     { tool: 'pyramid', name: '인구 피라미드', set: 'groups[연령대 이름...아래부터], countries[{name, male[%...], female[%...]}...최대 2], source' },
     { tool: 'venn', name: '벤 다이어그램', set: 'a(왼쪽 이름), b(오른쪽 이름), cards[[특징, "a"|"b"|"both"]...최대 8]' },
     { tool: 'mindmap', name: '생각 그물', set: 'center, branches[{name, items[...], blank[비워 둘 낱말]}...최대 5]' },
-    { tool: 'label_image', name: '그림 이름표', set: 'figure(plant|flower|cone|cylinder|prism|circle), labels[이름...](그림마다 정해진 자리), image+spots[[이름,가로%,세로%]](그림을 줄 때)' },
+    { tool: 'label_image', name: '그림 이름표', set: 'figure(plant|flower|cone|cylinder|prism|pyramid|sphere|circle|digest|breath), image+spots[[이름,가로%,세로%]](그림을 줄 때)' },
     { tool: 'cause_effect', name: '원인과 결과', set: 'problem, cards[[내용, "cause"|"effect"|"solution"]...최대 9]' },
     { tool: 'vote', name: '투표', set: 'question, options[2~5], hide(true면 공개 전까지 결과 가리기)' },
     { tool: 'wheel', name: '돌림판', set: 'items[칸 이름 2~12], remove(true면 나온 칸 빼기)' },
@@ -151,11 +151,11 @@
           ${seg('cu-n', [['8', '8조각'], ['16', '16조각'], ['32', '32조각']], 1)}</div>${state('')}</div>`;
     },
     volume_box(s) {
-      const d = arr(s.dims).length === 3 ? s.dims.map((v) => clamp(int(v, 2), 1, 8)) : [4, 3, 2];
-      return `<div class="split vb-split">
-          <div class="viewer"><svg class="vb-iso" viewBox="-520 -460 1040 800"></svg></div>
-          <div class="col"><div class="vb-stp">${step('vb-a', '가로', d[0], 1, 8)}${step('vb-b', '세로', d[1], 1, 8)}${step('vb-c', '높이', d[2], 1, 8)}</div>
-            <div class="slider"><button class="round-btn vb-play" aria-label="한 층씩 쌓기"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button><input type="range" min="0" max="${d[2]}" value="${d[2]}" aria-label="쌓은 층수"></div>
+      const d = arr(s.dims).length === 3 ? s.dims.map((v) => clamp(int(v, 2), 1, 8)) : [4, 3, 2], sf = s.mode === 'surface';
+      return `<div class="split vb-split${sf ? ' surf' : ''}" data-mode="${sf ? 'surface' : 'volume'}">
+          <div class="viewer"><svg class="vb-iso" viewBox="-520 -460 1040 800"></svg><svg class="vb-net" viewBox="0 0 1040 800"></svg></div>
+          <div class="col">${s.switch === false ? '' : seg('vb-seg', [['volume', '부피'], ['surface', '겉넓이']], sf ? 1 : 0)}<div class="vb-stp">${step('vb-a', '가로', d[0], 1, 8)}${step('vb-b', '세로', d[1], 1, 8)}${step('vb-c', '높이', d[2], 1, 8)}</div>
+            <div class="slider vb-sl"><button class="round-btn vb-play" aria-label="한 층씩 쌓기"><svg viewBox="0 0 24 24" width="40" height="40"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button><input type="range" min="0" max="${d[2]}" value="${d[2]}" aria-label="쌓은 층수"></div>
             <p class="body vb-txt" aria-live="polite"></p></div></div>`;
     },
     number_cards(s) {
@@ -378,11 +378,13 @@
       let it = arr(s.items).filter(Array.isArray).map((x) => [str(x[0], 8), Math.max(0, num(x[1]))]).slice(0, 6);
       if (it.length < 2) it = [['봄', 6], ['여름', 9], ['가을', 5], ['겨울', 3]];
       const max = Math.max(...it.map((x) => x[1])), stp = num(s.step) > 0 ? num(s.step) : (max > 20 ? Math.ceil(max / 10) : 1);
-      const md = s.chart === 'line' ? 'line' : 'bar';
-      return `<div class="cb2" data-items="${J(it)}" data-step="${stp}" data-unit="${esc(str(s.unit || '명', 6))}" data-mode="${md}">
-          ${s.switch === false ? '' : seg('cb2-seg', [['bar', '막대그래프'], ['line', '꺾은선그래프']], md === 'line' ? 1 : 0)}<div class="cb2-tbl">${it.map((x) => `<span><b>${esc(x[0])}</b>${fmt(x[1])}${esc(str(s.unit || '명', 6))}</span>`).join('')}</div>
+      const MODES = ['bar', 'line', 'band', 'pie'], md = MODES.includes(s.chart) ? s.chart : 'bar', U = esc(str(s.unit || '명', 6));
+      const HINT = { bar: '막대 끝을 위아래로 끌어 표의 값만큼 올려 볼까요?', line: '점을 위아래로 끌어 표의 값에 찍어 볼까요?', band: '백분율을 구해 띠를 나누는 선을 끌어 볼까요?', pie: '백분율을 구해 원을 나누는 선을 끌어 볼까요?' };
+      const tot = it.reduce((a, x) => a + x[1], 0);
+      return `<div class="cb2${md === 'band' || md === 'pie' ? ' ratio' : ''}" data-items="${J(it)}" data-step="${stp}" data-unit="${U}" data-mode="${md}">
+          ${s.switch === false ? '' : seg('cb2-seg', [['bar', '막대그래프'], ['line', '꺾은선그래프'], ['band', '띠그래프'], ['pie', '원그래프']], MODES.indexOf(md))}<div class="cb2-tbl">${it.map((x) => `<span><b>${esc(x[0])}</b>${fmt(x[1])}${U}</span>`).join('')}<span class="cb2-sum"><b>합계</b>${fmt(tot)}${U}</span></div>
           <svg class="cb2-svg" viewBox="0 0 1600 420"></svg>
-          <div class="tw-foot"><p class="key cb2-say" aria-live="polite">${md === 'line' ? '점을 위아래로 끌어 표의 값에 찍어 볼까요?' : '막대 끝을 위아래로 끌어 표의 값만큼 올려 볼까요?'}</p><div class="row"><button class="big-btn ghost cb2-reset">다시</button><button class="big-btn cb2-check">확인하기</button></div></div></div>`;
+          <div class="tw-foot"><p class="key cb2-say" aria-live="polite">${HINT[md]}</p><div class="row"><button class="big-btn ghost cb2-reset">다시</button><button class="big-btn cb2-check">확인하기</button></div></div></div>`;
     },
     pyramid(s) {
       let cs = arr(s.countries).filter((c) => c && arr(c.male).length && arr(c.male).length === arr(c.female).length).slice(0, 2);
@@ -423,6 +425,10 @@
     cylinder: { spots: [['밑면', 50, 14], ['옆면', 32, 52], ['높이', 72, 52], ['밑면', 50, 90]], svg: '<path d="M280 110v400M720 110v400" stroke="#191F28" stroke-width="7"/><path d="M280 510c0 40 100 70 220 70s220-30 220-70" fill="none" stroke="#191F28" stroke-width="7"/><path d="M280 510c0-40 100-70 220-70s220 30 220 70" fill="none" stroke="#191F28" stroke-width="5" stroke-dasharray="14 12"/><ellipse cx="500" cy="110" rx="220" ry="70" fill="var(--soft)" stroke="#191F28" stroke-width="7"/><path d="M760 110v400" stroke="var(--point)" stroke-width="6" stroke-linecap="round"/><path d="M745 110h30M745 510h30" stroke="var(--point)" stroke-width="6" stroke-linecap="round"/>' },
     prism: { spots: [['밑면', 46, 16], ['옆면', 38, 60], ['모서리', 82, 54], ['꼭짓점', 25, 89]], svg: '<path d="M260 160 500 70 740 160 500 250z" fill="var(--soft)" stroke="#191F28" stroke-width="7" stroke-linejoin="round"/><path d="M260 160v360l240 90 240-90V160M500 250v360" fill="none" stroke="#191F28" stroke-width="7" stroke-linejoin="round"/><path d="M260 520 500 430 740 520M500 70v360" fill="none" stroke="#191F28" stroke-width="5" stroke-dasharray="14 12"/><circle cx="260" cy="520" r="12" fill="var(--point)"/><path d="M740 160v360" stroke="var(--point)" stroke-width="9" stroke-linecap="round"/>' },
     circle: { spots: [['원의 중심', 50, 50], ['반지름', 63, 37], ['지름', 37, 64], ['원주', 85, 20]], svg: '<circle cx="500" cy="310" r="250" fill="var(--soft)" stroke="#191F28" stroke-width="7"/><path d="M500 310 677 133" stroke="var(--point)" stroke-width="7" stroke-linecap="round"/><path d="M323 487 677 133" stroke="#3182F6" stroke-width="7" stroke-linecap="round" opacity=".55"/><circle cx="500" cy="310" r="12" fill="#191F28"/>' },
+    pyramid: { spots: [['각뿔의 꼭짓점', 50, 10], ['높이', 52, 50], ['옆면', 44, 66], ['밑면', 64, 79]], svg: '<path d="M300 500 640 540 760 440" fill="none" stroke="#191F28" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="M300 500 420 400 760 440M500 60 420 400" fill="none" stroke="#191F28" stroke-width="5" stroke-dasharray="14 12" stroke-linecap="round"/><path d="M500 60 300 500 640 540z" fill="var(--soft)" stroke="#191F28" stroke-width="7" stroke-linejoin="round"/><path d="M500 60 760 440 640 540" fill="none" stroke="#191F28" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><path d="M500 60 530 470" stroke="var(--point)" stroke-width="6" stroke-dasharray="16 14" stroke-linecap="round"/><circle cx="500" cy="60" r="12" fill="var(--point)"/>' },
+    sphere: { spots: [['구의 중심', 50, 50], ['구의 반지름', 64, 44]], svg: '<circle cx="500" cy="310" r="250" fill="var(--soft)" stroke="#191F28" stroke-width="7"/><path d="M250 310c0 40 112 72 250 72s250-32 250-72" fill="none" stroke="#191F28" stroke-width="5" stroke-linecap="round"/><path d="M250 310c0-40 112-72 250-72s250 32 250 72" fill="none" stroke="#191F28" stroke-width="4" stroke-dasharray="14 12" stroke-linecap="round"/><path d="M500 310H750" stroke="var(--point)" stroke-width="7" stroke-linecap="round"/><circle cx="500" cy="310" r="12" fill="#191F28"/>' },
+    digest: { spots: [['입', 50, 13], ['식도', 52, 30], ['간', 41, 46], ['위', 60, 46], ['작은창자', 50, 71], ['큰창자', 63, 75], ['항문', 50, 95]], svg: '<path d="M320 600V230c0-50 40-80 90-80h180c50 0 90 30 90 80v370" fill="#FFF4EC" stroke="#191F28" stroke-width="6" stroke-linejoin="round"/><circle cx="500" cy="70" r="58" fill="#FFF4EC" stroke="#191F28" stroke-width="6"/><path d="M482 82q18 10 36 0" fill="none" stroke="#E8590C" stroke-width="6" stroke-linecap="round"/><path d="M500 92C504 160 520 210 545 255" fill="none" stroke="#F783AC" stroke-width="18" stroke-linecap="round"/><path d="M372 262c40-22 110-26 150-6 10 28-12 58-62 62-44 4-82-20-88-56z" fill="#B5651D" stroke="#7F4310" stroke-width="5" stroke-linejoin="round"/><path d="M545 250c40-10 82 6 88 44 6 40-26 70-66 64-20-3-30-14-38-28" fill="#F59FB0" stroke="#D6336C" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M420 540V378c0-14 10-22 24-22h112c14 0 24 8 24 22v162c0 12-10 20-22 22h-38" fill="none" stroke="#E8A87C" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/><path d="M455 400h90M545 400c18 0 18 30 0 30h-90c-18 0-18 30 0 30h90c18 0 18 30 0 30h-90c-18 0-18 30 0 30h70" fill="none" stroke="#F4C095" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M500 562v22" stroke="#E8A87C" stroke-width="16" stroke-linecap="round"/><circle cx="500" cy="590" r="9" fill="#191F28"/>' },
+    breath: { spots: [['코', 50, 13], ['기관', 50, 36], ['기관지', 42, 55], ['폐', 68, 63]], svg: '<path d="M320 600V230c0-50 40-80 90-80h180c50 0 90 30 90 80v370" fill="#FFF4EC" stroke="#191F28" stroke-width="6" stroke-linejoin="round"/><circle cx="500" cy="70" r="58" fill="#FFF4EC" stroke="#191F28" stroke-width="6"/><path d="M500 60v26c-8 6-16 6-22 2M500 86c8 6 16 6 22 2" fill="none" stroke="#191F28" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M470 260c-60-10-110 30-120 110-10 90 0 160 40 170 40 10 80-20 90-60z" fill="#F4A6B5" stroke="#C2255C" stroke-width="5" stroke-linejoin="round"/><path d="M530 260c60-10 110 30 120 110 10 90 0 160-40 170-40 10-80-20-90-60z" fill="#F4A6B5" stroke="#C2255C" stroke-width="5" stroke-linejoin="round"/><path d="M500 140v170M500 310c-20 20-50 30-80 40M500 310c20 20 50 30 80 40M440 340c-10 30-20 60-40 80M560 340c10 30 20 60 40 80" fill="none" stroke="#868E96" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M488 170h24M488 200h24M488 230h24M488 260h24" stroke="#F8F9FA" stroke-width="4" stroke-linecap="round"/>' },
   };
   Object.assign(R, {
     label_image(s) {
@@ -514,7 +520,7 @@
 .cu-svg,.eo-svg,.cc-svg{width:100%;flex:1;min-height:0}
 .slider input[type=range]{accent-color:var(--point)}
 /* 부피 */
-.vb-split{flex:1}.vb-iso{width:100%;height:100%}.vb-stp{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
+.vb-split{flex:1}.vb-iso,.vb-net{width:100%;height:100%}.vb-net{display:none}.vb-split.surf .vb-net{display:block}.vb-split.surf .vb-iso,.vb-split.surf .vb-sl{display:none}.vb-split .col{gap:22px}.vb-stp{display:flex;flex-direction:column;gap:14px;align-items:flex-start}
 .vb-txt{margin:0;font-family:'Do Hyeon';font-size:52px}
 /* 수 카드 */
 .nc{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:40px}
@@ -668,7 +674,7 @@
 .cb2{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
 .cb2-tbl{display:flex;flex-wrap:wrap;gap:12px}.cb2-tbl span{background:var(--face);border-radius:18px;padding:8px 20px;font-size:32px}.cb2-tbl b{font-family:'Do Hyeon';font-weight:400;margin-right:12px}
 .cb2-svg{flex:1;min-height:0;width:100%;touch-action:none}.cb2-bar{cursor:ns-resize}.cb2-bar .b{fill:var(--point)}.cb2-bar.ok .b{fill:var(--ok)}.cb2-bar.no .b{fill:var(--bad)}.cb2-seg{align-self:flex-start}
-.cb2-h{fill:transparent}
+.cb2-h{fill:transparent}.cb2-k{cursor:grab;outline:none}.cb2-k:focus-visible circle{stroke:var(--point)}.cb2:not(.ratio) .cb2-sum{display:none}.cb2-sum{background:transparent!important;border:3px solid var(--face)}
 /* 피라미드 */
 .py-svg{width:100%;flex:1;min-height:0}.py-r{cursor:pointer}.py-r:hover .py-m,.py-r.on .py-m{fill:#1B64DA}.py-r:hover .py-f,.py-r.on .py-f{fill:#E8590C}
 .py-m{fill:#4DABF7;transition:width .6s,x .6s}.py-f{fill:#FF8787;transition:width .6s}
@@ -973,16 +979,35 @@
 
     /* 부피 상자 */
     run('.tw-volume_box', (tw, s) => {
-      const unit = s.unit === 'm' ? 'm' : 'cm', svg = $('.vb-iso', tw), txt = $('.vb-txt', tw), input = $('input[type=range]', tw);
+      const unit = s.unit === 'm' ? 'm' : 'cm', svg = $('.vb-iso', tw), net = $('.vb-net', tw), txt = $('.vb-txt', tw), input = $('.vb-sl input[type=range]', tw), wrap = $('.vb-split', tw);
       const ga = stp($('.vb-a', tw), () => reset()), gb = stp($('.vb-b', tw), () => reset()), gc = stp($('.vb-c', tw), () => reset());
+      let mode = wrap.dataset.mode === 'surface' ? 'surface' : 'volume';
       const draw = (v) => {
         const a = ga(), b = gb(), c = gc(), n = Math.round(v), H = Array.from({ length: b }, () => Array(a).fill(n));
         iso(svg, H, PC, { labels: ['가로 ' + a + unit, '세로 ' + b + unit, n, n >= c ? '높이 ' + c + unit : ''] });
         txt.innerHTML = n < c ? '한 층에 ' + a + ' × ' + b + ' = ' + (a * b) + '개<br>' + n + '층이면 ' + (a * b * n) + '개' : '부피 = ' + a + ' × ' + b + ' × ' + c + ' = <span style="color:var(--point)">' + (a * b * c) + unit + '³</span>';
       };
-      const reset = () => { stop(); input.max = gc(); input.value = gc(); draw(gc()); };
+      /* 겉넓이: 전개도로 여섯 면의 넓이를 보여 줘요 */
+      const drawNet = () => {
+        const a = ga(), b = gb(), c = gc(), W = a + 2 * b, Hh = 2 * b + 2 * c, k = Math.min(980 / W, 740 / Hh), ox = (1040 - W * k) / 2, oy = (800 - Hh * k) / 2;
+        const C3 = [tintC(PC, 0.4), tintC('#FF9F43', 0.45), tintC('#2EC4B6', 0.45)];
+        clear(net);
+        const face = (x, y, w, h, col, area) => {
+          const X = ox + x * k, Yy = oy + y * k;
+          svgEl('rect', { x: X, y: Yy, width: w * k, height: h * k, fill: col, stroke: '#191F28', 'stroke-width': 4, 'stroke-linejoin': 'round' }, net);
+          for (let i = 1; i < w; i++) svgEl('path', { d: 'M' + (X + i * k) + ' ' + Yy + 'v' + h * k, stroke: 'rgba(25,31,40,.18)', 'stroke-width': 2 }, net);
+          for (let j = 1; j < h; j++) svgEl('path', { d: 'M' + X + ' ' + (Yy + j * k) + 'h' + w * k, stroke: 'rgba(25,31,40,.18)', 'stroke-width': 2 }, net);
+          const fs = Math.min(40, w * k * 0.34, h * k * 0.6);
+          if (fs >= 18) svgEl('text', { x: X + (w * k) / 2, y: Yy + (h * k) / 2 + fs * 0.35, 'text-anchor': 'middle', class: 'sv', 'font-size': fs }, net, w + '×' + h);
+        };
+        face(b, 0, a, b, C3[0]); face(0, b, b, c, C3[2]); face(b, b, a, c, C3[1]); face(b + a, b, b, c, C3[2]); face(b, b + c, a, b, C3[0]); face(b, 2 * b + c, a, c, C3[1]);
+        const S = 2 * (a * b + b * c + a * c);
+        txt.innerHTML = '겉넓이 = (' + (a * b) + ' + ' + (b * c) + ' + ' + (a * c) + ') × 2<br>= <span style="color:var(--point)">' + S + unit + '²</span>';
+      };
+      const reset = () => { stop(); input.max = gc(); input.value = gc(); if (mode === 'surface') drawNet(); else draw(gc()); };
       const stop = player($('.vb-play', tw), input, 2400, (v) => draw(Math.floor(v + 0.001)));
-      draw(+input.value);
+      segOn($('.vb-seg', tw), (v) => { mode = v === 'surface' ? 'surface' : 'volume'; wrap.classList.toggle('surf', mode === 'surface'); reset(); });
+      reset();
     });
 
     /* 수 카드 놀이판 */
@@ -1741,16 +1766,26 @@
       $('.sa2-reset', tw).onclick = () => { homeAll(tw, '.sa2-tray'); say(st, '사건 카드를 이야기 흐름에 맞게 놓아 볼까요?'); };
     });
 
-    /* 막대그래프 그리기 */
+    /* 그래프 그리기: 막대·꺾은선·띠·원 */
     run('.tw-chart_build', (tw) => {
       const box = $('.cb2', tw), svg = $('.cb2-svg', tw), st = $('.cb2-say', tw), it = data(box, 'items', []), step = +box.dataset.step || 1, unit = box.dataset.unit || '';
       const mxv = Math.max(...it.map((x) => x[1])), top = Math.max(step * 2, Math.ceil((mxv * 1.2) / step) * step), X0 = 160, X1 = 1540, Y0 = 360, Y1 = 30;
-      const ticks = Math.min(10, Math.round(top / step)), tickV = top / ticks;
-      let val = it.map(() => 0), marks = it.map(() => ''), mode = box.dataset.mode === 'line' ? 'line' : 'bar';
-      const hint = () => (mode === 'line' ? '점을 위아래로 끌어 표의 값에 찍어 볼까요?' : '막대 끝을 위아래로 끌어 표의 값만큼 올려 볼까요?');
-      const Y = (v) => Y0 - (v / top) * (Y0 - Y1), w = (X1 - X0) / it.length;
-      const draw = () => {
-        clear(svg);
+      const ticks = Math.min(10, Math.round(top / step)), tickV = top / ticks, n = it.length;
+      let val = it.map(() => 0), marks = it.map(() => ''), mode = ['line', 'band', 'pie'].indexOf(box.dataset.mode) >= 0 ? box.dataset.mode : 'bar';
+      const HINT = { bar: '막대 끝을 위아래로 끌어 표의 값만큼 올려 볼까요?', line: '점을 위아래로 끌어 표의 값에 찍어 볼까요?', band: '백분율을 구해 띠를 나누는 선을 끌어 볼까요?', pie: '백분율을 구해 원을 나누는 선을 끌어 볼까요?' };
+      const ratio = () => mode === 'band' || mode === 'pie';
+      /* 비율그래프: 백분율(합이 100이 되게 반올림)과 나누는 선 */
+      const tot = it.reduce((a, x) => a + x[1], 0) || 1, ex = it.map((x) => (x[1] / tot) * 100), pct = ex.map((p) => Math.floor(p));
+      ex.map((p, i) => [p - pct[i], i]).sort((a, b) => b[0] - a[0]).slice(0, 100 - pct.reduce((a, b) => a + b, 0)).forEach((x) => { pct[x[1]]++; });
+      const pq = pct.every((p) => p % 5 === 0) ? 5 : 1;
+      let cut = [];
+      const resetCut = () => { cut = it.slice(1).map((_, k) => Math.round(((k + 1) * 100) / n / pq) * pq); };
+      resetCut();
+      const width = (i) => (i === n - 1 ? 100 : cut[i]) - (i ? cut[i - 1] : 0);
+      const lum = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c)); if (!m) return 0.3; const v = parseInt(m[1], 16), f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(v >> 16) + 0.7152 * f((v >> 8) & 255) + 0.0722 * f(v & 255); };
+      const onC = (c) => (lum(c) > 0.45 ? '#191F28' : '#FFFFFF');
+      const Y = (v) => Y0 - (v / top) * (Y0 - Y1), w = (X1 - X0) / n;
+      const drawBL = () => {
         for (let i = 0; i <= ticks; i++) { const v = tickV * i, y = Y(v); svgEl('path', { d: 'M' + X0 + ' ' + y + 'H' + X1, stroke: '#E5E8EB', 'stroke-width': 2 }, svg); svgEl('text', { x: X0 - 14, y: y + 9, 'text-anchor': 'end', class: 'sv s', 'font-size': 26 }, svg, f2(v)); }
         svgEl('text', { x: X0 - 14, y: 18, 'text-anchor': 'end', class: 'sv s', 'font-size': 22 }, svg, '(' + unit + ')');
         svgEl('path', { d: 'M' + X0 + ' ' + Y1 + 'V' + Y0 + 'H' + X1, fill: 'none', stroke: '#191F28', 'stroke-width': 4 }, svg);
@@ -1770,24 +1805,86 @@
           if (val[i]) svgEl('text', { x: cx, y: Y(val[i]) - (mode === 'line' ? 32 : 22), 'text-anchor': 'middle', class: 'sv s', 'font-size': 28 }, g, f2(val[i]));
         });
       };
+      /* 띠그래프 */
+      const BX = 100, BW = 1400, BY = 110, BH = 150;
+      const handle = (k, path, kx, ky) => {
+        const g = svgEl('g', { class: 'cb2-k', tabindex: 0, role: 'slider', 'aria-label': (k + 1) + '번째 나누는 선', 'aria-valuenow': cut[k], 'data-k': k }, svg);
+        svgEl('path', { d: path, stroke: 'transparent', 'stroke-width': 56, 'stroke-linecap': 'round' }, g);
+        svgEl('path', { d: path, stroke: '#191F28', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+        svgEl('circle', { cx: kx, cy: ky, r: 22, fill: '#191F28', stroke: '#fff', 'stroke-width': 5 }, g);
+      };
+      const drawBand = () => {
+        let x = BX; const low = [];
+        it.forEach((it2, i) => {
+          const ww = (width(i) / 100) * BW, col = PAL[i % PAL.length], tc = onC(col);
+          svgEl('rect', { x, y: BY, width: ww, height: BH, fill: col }, svg);
+          if (marks[i] === 'no') svgEl('rect', { x: x + 4, y: BY + 4, width: Math.max(0, ww - 8), height: BH - 8, fill: 'none', stroke: '#F04452', 'stroke-width': 8 }, svg);
+          if (ww >= 130) { svgEl('text', { x: x + ww / 2, y: BY + 66, 'text-anchor': 'middle', class: 'sv', 'font-size': 32, fill: tc }, svg, it2[0]); svgEl('text', { x: x + ww / 2, y: BY + 112, 'text-anchor': 'middle', class: 'sv s', 'font-size': 30, fill: tc }, svg, width(i) + '%'); }
+          else { if (ww >= 56) svgEl('text', { x: x + ww / 2, y: BY + 88, 'text-anchor': 'middle', class: 'sv s', 'font-size': 26, fill: tc }, svg, width(i) + '%'); low.push([x + ww / 2, it2[0]]); }
+          x += ww;
+        });
+        svgEl('rect', { x: BX, y: BY, width: BW, height: BH, fill: 'none', stroke: '#191F28', 'stroke-width': 4 }, svg);
+        for (let t = 0; t <= 100; t++) { const tx = BX + (t / 100) * BW, L = t % 10 ? (t % 5 ? 10 : 18) : 26; svgEl('path', { d: 'M' + tx + ' ' + (BY + BH) + 'v' + L, stroke: t % 5 ? '#B0B8C1' : '#4E5968', 'stroke-width': t % 10 ? 2 : 3 }, svg); if (!(t % 10)) svgEl('text', { x: tx, y: BY + BH + 56, 'text-anchor': 'middle', class: 'sv s', 'font-size': 24 }, svg, t === 100 ? '100(%)' : String(t)); }
+        low.forEach((p, j) => svgEl('text', { x: p[0], y: BY + BH + 98 + (j % 2) * 34, 'text-anchor': 'middle', class: 'sv s', 'font-size': 26 }, svg, p[1]));
+        cut.forEach((c, k) => { const hx = BX + (c / 100) * BW; handle(k, 'M' + hx + ' ' + (BY - 30) + 'V' + (BY + BH), hx, BY - 34); });
+      };
+      /* 원그래프 */
+      const PX = 470, PY = 212, PR = 155, rad = (p) => ((p * 3.6 - 90) * Math.PI) / 180, pt = (p, r) => [PX + r * Math.cos(rad(p)), PY + r * Math.sin(rad(p))];
+      const drawPie = () => {
+        let a = 0;
+        it.forEach((it2, i) => {
+          const p = width(i), b = a + p, col = PAL[i % PAL.length], A = pt(a, PR), B = pt(b, PR);
+          const d = p >= 99.99 ? 'M' + PX + ' ' + (PY - PR) + 'A' + PR + ' ' + PR + ' 0 1 1 ' + (PX - 0.01) + ' ' + (PY - PR) + 'Z' : 'M' + PX + ' ' + PY + 'L' + A[0] + ' ' + A[1] + 'A' + PR + ' ' + PR + ' 0 ' + (p > 50 ? 1 : 0) + ' 1 ' + B[0] + ' ' + B[1] + 'Z';
+          if (p > 0) { svgEl('path', { d, fill: col }, svg); if (marks[i] === 'no') svgEl('path', { d, fill: 'none', stroke: '#F04452', 'stroke-width': 8, 'stroke-linejoin': 'round' }, svg); }
+          if (p >= 7) { const m = pt((a + b) / 2, PR * 0.62); svgEl('text', { x: m[0], y: m[1] + 10, 'text-anchor': 'middle', class: 'sv s', 'font-size': 28, fill: onC(col) }, svg, p + '%'); }
+          const ly = 46 + i * 60;
+          svgEl('rect', { x: 860, y: ly - 30, width: 40, height: 40, rx: 10, fill: col }, svg);
+          svgEl('text', { x: 920, y: ly + 2, class: 'sv', 'font-size': 32 }, svg, it2[0]);
+          svgEl('text', { x: 1480, y: ly + 2, 'text-anchor': 'end', class: 'sv s', 'font-size': 30, fill: marks[i] === 'no' ? '#F04452' : marks[i] === 'ok' ? '#03B26C' : '#4E5968' }, svg, p + '%');
+          a = b;
+        });
+        svgEl('circle', { cx: PX, cy: PY, r: PR, fill: 'none', stroke: '#191F28', 'stroke-width': 4 }, svg);
+        for (let t = 0; t < 100; t++) { const L = t % 10 ? (t % 5 ? 9 : 16) : 22, A = pt(t, PR), B = pt(t, PR + L); svgEl('path', { d: 'M' + A[0] + ' ' + A[1] + 'L' + B[0] + ' ' + B[1], stroke: t % 5 ? '#B0B8C1' : '#4E5968', 'stroke-width': t % 10 ? 2 : 3 }, svg); if (!(t % 10)) { const T = pt(t, PR + 40); svgEl('text', { x: T[0], y: T[1] + 8, 'text-anchor': 'middle', class: 'sv s', 'font-size': 22 }, svg, String(t)); } }
+        const Z = pt(0, PR); svgEl('path', { d: 'M' + PX + ' ' + PY + 'L' + Z[0] + ' ' + Z[1], stroke: '#191F28', 'stroke-width': 4 }, svg);
+        cut.forEach((c, k) => { const E = pt(c, PR), K = pt(c, PR - 34); handle(k, 'M' + PX + ' ' + PY + 'L' + E[0] + ' ' + E[1], K[0], K[1]); });
+      };
+      const draw = () => { clear(svg); if (mode === 'band') drawBand(); else if (mode === 'pie') drawPie(); else drawBL(); };
       const setV = (i, v) => { val[i] = clamp(Math.round(v / step) * step, 0, top); marks = it.map(() => ''); draw(); };
+      const setC = (k, v) => {
+        const lo = k ? cut[k - 1] : 0, hi = k < cut.length - 1 ? cut[k + 1] : 100;
+        if (mode === 'pie') { if (v < lo && lo - v > 50) v = 100; if (v > hi && v - hi > 50) v = 0; }
+        cut[k] = clamp(Math.round(v / pq) * pq, lo, hi); marks = it.map(() => ''); draw();
+      };
+      const pos = (ev) => { const r = svg.getBoundingClientRect(), sc = Math.min(r.width / 1600, r.height / 420), ox = (r.width - 1600 * sc) / 2, oy = (r.height - 420 * sc) / 2; return [(ev.clientX - r.left - ox) / sc, (ev.clientY - r.top - oy) / sc]; };
+      const pv = (ev) => { const p = pos(ev); if (mode === 'band') return ((p[0] - BX) / BW) * 100; const ang = (Math.atan2(p[1] - PY, p[0] - PX) * 180) / Math.PI; return (((ang + 90) % 360) + 360) % 360 / 3.6; };
       svg.addEventListener('pointerdown', (e) => {
-        const g = e.target.closest('.cb2-bar'); if (!g) return; e.preventDefault(); const i = +g.dataset.i;
+        const g = e.target.closest('.cb2-bar, .cb2-k'); if (!g) return; e.preventDefault();
         try { svg.setPointerCapture(e.pointerId); } catch (x) {}
-        const yv = (ev) => { const r = svg.getBoundingClientRect(), sc = Math.min(r.width / 1600, r.height / 420), oy = (r.height - 420 * sc) / 2; return (Y0 - (ev.clientY - r.top - oy) / sc) / (Y0 - Y1) * top; };
-        setV(i, yv(e));
-        const mv = (ev) => setV(i, yv(ev));
+        let mv;
+        if (g.classList.contains('cb2-k')) { const k = +g.dataset.k; mv = (ev) => setC(k, pv(ev)); }
+        else { const i = +g.dataset.i; mv = (ev) => setV(i, (Y0 - pos(ev)[1]) / (Y0 - Y1) * top); mv(e); }
         const up = () => { svg.removeEventListener('pointermove', mv); svg.removeEventListener('pointerup', up); svg.removeEventListener('pointercancel', up); };
         svg.addEventListener('pointermove', mv); svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
       });
-      svg.addEventListener('keydown', (e) => { const g = e.target.closest('.cb2-bar'); if (!g) return; const i = +g.dataset.i; if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setV(i, val[i] + (e.key === 'ArrowUp' ? step : -step)); const n = $('.cb2-bar[data-i="' + i + '"]', svg); n && n.focus(); } });
+      svg.addEventListener('keydown', (e) => {
+        const k = e.target.closest('.cb2-k');
+        if (k) { const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? pq : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -pq : 0; if (!d) return; e.preventDefault(); e.stopPropagation(); const j = +k.dataset.k; setC(j, cut[j] + d); const nk = $('.cb2-k[data-k="' + j + '"]', svg); nk && nk.focus(); return; }
+        const g = e.target.closest('.cb2-bar'); if (!g) return; const i = +g.dataset.i;
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); e.stopPropagation(); setV(i, val[i] + (e.key === 'ArrowUp' ? step : -step)); const nb = $('.cb2-bar[data-i="' + i + '"]', svg); nb && nb.focus(); }
+      });
       $('.cb2-check', tw).onclick = () => {
-        let ok = 0; marks = it.map((x, i) => { const g = Math.abs(val[i] - x[1]) < step / 2 + 1e-9; if (g) ok++; return g ? 'ok' : 'no'; }); draw();
+        let ok = 0;
+        if (ratio()) {
+          marks = it.map((x, i) => { const g = width(i) === pct[i]; if (g) ok++; return g ? 'ok' : 'no'; }); draw();
+          if (ok === n) { say(st, '백분율에 맞게 모두 나눴어요! ' + it.map((x, i) => x[0] + ' ' + pct[i] + '%').join(', '), 'good'); D.confetti(); } else say(st, n + '칸 중 ' + ok + '칸이 맞아요. 빨간 칸의 백분율을 다시 구해 볼까요?', 'bad');
+          return;
+        }
+        marks = it.map((x, i) => { const g = Math.abs(val[i] - x[1]) < step / 2 + 1e-9; if (g) ok++; return g ? 'ok' : 'no'; }); draw();
         const what = mode === 'line' ? '점' : '막대';
-        if (ok === it.length) { say(st, '표의 값과 ' + what + (mode === 'line' ? '이' : '가') + ' 모두 같아요!', 'good'); D.confetti(); } else say(st, it.length + '개 중 ' + ok + '개가 맞아요. 빨간 ' + what + '을 다시 맞춰 볼까요?', 'bad');
+        if (ok === n) { say(st, '표의 값과 ' + what + (mode === 'line' ? '이' : '가') + ' 모두 같아요!', 'good'); D.confetti(); } else say(st, n + '개 중 ' + ok + '개가 맞아요. 빨간 ' + what + '을 다시 맞춰 볼까요?', 'bad');
       };
-      $('.cb2-reset', tw).onclick = () => { val = it.map(() => 0); marks = it.map(() => ''); draw(); say(st, hint()); };
-      $$('.cb2-seg button', tw).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.v === 'line' ? 'line' : 'bar'; $$('.cb2-seg button', tw).forEach((x) => x.classList.toggle('on', x === b)); marks = it.map(() => ''); draw(); say(st, hint()); }));
+      $('.cb2-reset', tw).onclick = () => { val = it.map(() => 0); resetCut(); marks = it.map(() => ''); draw(); say(st, HINT[mode]); };
+      $$('.cb2-seg button', tw).forEach((b) => b.addEventListener('click', () => { mode = HINT[b.dataset.v] ? b.dataset.v : 'bar'; $$('.cb2-seg button', tw).forEach((x) => x.classList.toggle('on', x === b)); box.classList.toggle('ratio', ratio()); marks = it.map(() => ''); draw(); say(st, HINT[mode]); }));
       draw();
     });
 
@@ -2016,7 +2113,7 @@
       cubes: { heights: [[3, 1, 0], [2, 1, 1], [1, 0, 1]], ask: 'count', title: '쌓기나무는 모두 몇 개일까요?', hl: '몇 개' },
       ratio_bar: { total: 30, ratio: [2, 3], names: ['가 모둠', '나 모둠'], unit: '개', title: '구슬 30개를 2 : 3으로 나누면 몇 개씩일까요?', hl: '몇 개씩' },
       circle_unroll: /넓이/.test(t) ? { mode: 'cut', d: 10, unit: 'cm', pieces: 16, title: '원을 잘라 붙이면 어떤 모양이 될까요?', hl: '어떤' } : { mode: 'roll', d: 10, unit: 'cm', title: '원을 한 바퀴 굴리면 얼마나 갈까요?', hl: '얼마나' },
-      volume_box: { dims: [4, 3, 2], unit: 'cm', title: '상자 안에 쌓기나무가 몇 개 들어갈까요?', hl: '몇 개' },
+      volume_box: /겉넓이/.test(t) ? { mode: 'surface', dims: [4, 3, 2], unit: 'cm', title: '직육면체의 겉넓이는 어떻게 구할까요?', hl: '어떻게' } : { dims: [4, 3, 2], unit: 'cm', title: '상자 안에 쌓기나무가 몇 개 들어갈까요?', hl: '몇 개' },
       number_cards: /소수/.test(t) ? { cards: [2, 4, 6, 8], shape: 'dec_div', goal: 'max', title: '몫이 가장 크게 되려면 어떻게 놓을까요?', hl: '가장 크게' } : { cards: [2, 3, 5, 7], shape: 'frac_div', goal: 'max', title: '몫이 가장 크게 되려면 어떻게 놓을까요?', hl: '가장 크게' },
       indicator_lab: { solutions: ['식초', '레몬즙', '유리 세정제', '석회수', '설탕물', '빨랫비누 물'], indicator: 'cabbage', title: '지시약을 넣으면 색이 어떻게 변할까요?', hl: '어떻게' },
       motion_race: { racers: [['자전거', 5], ['달리는 사람', 3], ['자동차', 15]], distance: 100, title: '누가 가장 빠를까요?', hl: '가장 빠를까요' },
@@ -2038,11 +2135,14 @@
       character_map: { people: ['흥부', '놀부', '제비', '흥부 아내'], links: [['놀부', '흥부', '형'], ['흥부', '제비', '다리를 고쳐 줌', true], ['제비', '흥부', '박씨를 줌', true], ['흥부 아내', '흥부', '아내']], title: '인물들은 어떤 관계일까요?', hl: '어떤 관계' },
       flip_cards: { mode: 'match', pairs: [['비유', '빗대어 표현하기'], ['직유', '~처럼, ~같이'], ['은유', 'A는 B이다'], ['의인', '사람처럼 표현하기']], title: '짝이 되는 카드는 무엇일까요?', hl: '무엇' },
       story_arc: { events: ['주인공이 새 학교로 전학을 와요', '친구를 사귀려고 애써요', '오해가 생겨 친구와 다퉈요', '진심을 담아 편지를 써요', '둘은 단짝 친구가 돼요'], title: '사건은 어떤 흐름으로 이어질까요?', hl: '어떤 흐름' },
-      chart_build: { items: [['축구', 8], ['피구', 6], ['줄넘기', 3], ['배드민턴', 5]], unit: '명', step: 1, title: '표를 보고 막대그래프를 어떻게 그릴까요?', hl: '어떻게' },
+      chart_build: /원그래프/.test(t) ? { chart: 'pie', items: [['축구', 8], ['피구', 6], ['줄넘기', 4], ['배드민턴', 2]], unit: '명', title: '표를 보고 원그래프를 어떻게 그릴까요?', hl: '어떻게' }
+        : /띠그래프|비율그래프/.test(t) ? { chart: 'band', items: [['축구', 8], ['피구', 6], ['줄넘기', 4], ['배드민턴', 2]], unit: '명', title: '표를 보고 띠그래프를 어떻게 그릴까요?', hl: '어떻게' }
+        : { chart: /꺾은선/.test(t) ? 'line' : 'bar', items: [['축구', 8], ['피구', 6], ['줄넘기', 3], ['배드민턴', 5]], unit: '명', step: 1, title: '표를 보고 그래프를 어떻게 그릴까요?', hl: '어떻게' },
       pyramid: { groups: ['0~14세', '15~29세', '30~44세', '45~59세', '60~74세', '75세 이상'], countries: [{ name: '1970년', male: [21, 13, 8, 5, 2, 1], female: [20, 13, 8, 5, 3, 1] }, { name: '2024년', male: [5, 8, 10, 13, 9, 4], female: [5, 8, 9, 13, 10, 6] }], source: '통계청 인구 자료를 어림한 값', title: '인구 구조는 어떻게 달라졌을까요?', hl: '어떻게' },
       venn: { a: '각기둥', b: '각뿔', cards: [['밑면이 2개예요', 'a'], ['밑면이 1개예요', 'b'], ['옆면이 직사각형이에요', 'a'], ['옆면이 삼각형이에요', 'b'], ['밑면이 다각형이에요', 'both'], ['입체도형이에요', 'both']], title: '각기둥과 각뿔은 무엇이 같고 다를까요?', hl: '무엇' },
       mindmap: { center: '지구촌 문제', branches: [{ name: '환경', items: ['기후 변화', '미세 먼지'], blank: ['기후 변화'] }, { name: '평화', items: ['전쟁', '난민'], blank: ['난민'] }, { name: '빈곤', items: ['굶주림', '교육 기회'], blank: [] }, { name: '해결', items: ['국제기구', '세계 시민'], blank: ['국제기구'] }], title: '지구촌 문제에는 무엇이 있을까요?', hl: '무엇' },
-      label_image: /원기둥|원뿔/.test(t) ? { figure: /원뿔/.test(t) ? 'cone' : 'cylinder', title: '각 부분의 이름은 무엇일까요?', hl: '무엇' } : { figure: /꽃/.test(t) ? 'flower' : 'plant', title: '식물의 각 부분은 이름이 무엇일까요?', hl: '무엇' },
+      label_image: /소화/.test(t) ? { figure: 'digest', title: '음식물은 어떤 기관을 지나갈까요?', hl: '어떤 기관' } : /호흡|숨|폐/.test(t) ? { figure: 'breath', title: '숨을 쉴 때 공기는 어디를 지나갈까요?', hl: '어디' }
+        : /원기둥|원뿔|각뿔|구의|원기둥, 원뿔, 구/.test(t) ? { figure: /원뿔/.test(t) ? 'cone' : /각뿔/.test(t) ? 'pyramid' : /원기둥/.test(t) ? 'cylinder' : 'sphere', title: '각 부분의 이름은 무엇일까요?', hl: '무엇' } : { figure: /꽃/.test(t) ? 'flower' : 'plant', title: '식물의 각 부분은 이름이 무엇일까요?', hl: '무엇' },
       cause_effect: { problem: '미세 먼지', cards: [['자동차 배기가스', 'cause'], ['공장의 매연', 'cause'], ['호흡기 질환이 늘어요', 'effect'], ['밖에서 놀기 어려워요', 'effect'], ['대중교통을 이용해요', 'solution'], ['나무를 심어요', 'solution']], title: '미세 먼지는 왜 생기고 어떻게 줄일까요?', hl: '왜' },
       vote: { question: '학급 행사로 무엇을 할까요?', options: ['체육 대회', '영화 보기', '장기 자랑', '요리 활동'], hide: true, title: '우리 반은 무엇을 고를까요?', hl: '무엇' },
       wheel: { items: ['1모둠', '2모둠', '3모둠', '4모둠', '5모둠', '6모둠'], remove: true, title: '어느 모둠부터 발표할까요?', hl: '어느 모둠' },
@@ -2066,7 +2166,7 @@
       [/독도|영토/, ['dokdo_map']], [/인구/, ['pyramid']], [/지구촌 문제|환경 문제|원인|해결/, ['cause_effect', 'mindmap']],
       [/토론|논설|주장|근거/, ['debate_scale']], [/인물|관계/, ['character_map']], [/이야기|소설|사건|구조/, ['story_arc']],
       [/비유|낱말|속담|관용/, ['flip_cards']], [/순서|절차|과정/, ['order_cards']], [/비교|공통점|차이점|각기둥과 각뿔/, ['venn']],
-      [/원기둥|원뿔/, ['label_image']], [/음악|박자|장단|리듬/, ['beat']], [/생각 모으기|브레인스토밍|의견/, ['idea_board']],
+      [/원기둥|원뿔|각뿔|구의|우리 몸|소화|호흡/, ['label_image']], [/음악|박자|장단|리듬/, ['beat']], [/생각 모으기|브레인스토밍|의견/, ['idea_board']],
     ];
     R2.forEach(([re, ids]) => { if (re.test(t)) ids.forEach(add); });
     return out.slice(0, 3);

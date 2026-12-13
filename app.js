@@ -1656,6 +1656,7 @@ const TS_OPT = {
   bulb: '전구', magnet: '전자석', series: '직렬', parallel: '병렬', find: '찾기', explore: '둘러보기', near: '가까운 곳', distance: '거리', free: '자유롭게', flip: '뒤집기', match: '짝 맞추기',
   root: '뿌리', stem: '줄기', leaf: '잎', all: '모두', plant: '식물', flower: '꽃', circle: '원', litmus: '리트머스 종이', btb: 'BTB 용액', phenol: '페놀프탈레인 용액', cabbage: '붉은 양배추 지시약',
   frac_div: '분수 ÷ 분수', nat_frac: '자연수 ÷ 분수', dec_div: '소수 ÷ 소수', mul2: '두 수의 곱',
+  volume: '부피', surface: '겉넓이', digest: '소화 기관', breath: '호흡 기관',
 };
 const TS_TRUE = ['switch']; // 비워 두면 '예'로 보는 칸
 function tsSplitTop(str) {

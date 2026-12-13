@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only">
+<title>활동지 · 원뿔을 알아볼까요</title>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+@page{size:A4 portrait;margin:12mm}
+*{box-sizing:border-box}
+html{background:#F2F4F6}
+body{margin:0;font-family:'Gowun Dodum',sans-serif;color:#191F28;word-break:keep-all;overflow-wrap:break-word}
+.sheet{width:210mm;min-height:297mm;margin:0 auto;background:#fff;padding:12mm 13mm;display:flex;flex-direction:column;gap:4.2mm;transform-origin:top left}
+.wrap{padding:16px 0}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;border-bottom:2.5px solid #191F28;padding-bottom:3mm}
+.tag{margin:0 0 1.5mm;font-family:'Do Hyeon';font-size:13pt;color:#03B26C}
+h1{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:24pt;line-height:1.15}
+.who{flex:none;font-size:11pt;white-space:nowrap}
+.goal{margin:0;padding:3mm 4.5mm;border-radius:4mm;background:#e6f7f0;font-size:12pt}
+.goal b{font-family:'Do Hyeon';font-weight:400;color:#03B26C;margin-right:2mm}
+.ws-act{border:1.6px solid #D1D6DB;border-radius:4mm;padding:3.5mm 4.5mm;display:flex;flex-direction:column;gap:2mm;break-inside:avoid}
+.ws-act h3{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:14.5pt}
+.ws-guide{margin:0;font-size:10.5pt;color:#4E5968}
+.ws-shapes{display:grid;grid-template-columns:repeat(6,1fr);gap:2mm}
+.ws-shape{border:1.2px solid #E5E8EB;border-radius:3mm;aspect-ratio:1;padding:1.5mm}
+.ws-shape svg{width:100%;height:100%}
+.ws-svg{width:100%;max-height:56mm}
+.ws-two{display:grid;grid-template-columns:42% 1fr;gap:5mm;align-items:center}
+.ws-two .ws-svg{max-height:50mm}
+.ws-blanks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5mm;font-size:13pt}
+.ws-two.one{grid-template-columns:1fr}
+.ws-chips{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:2.5mm}
+.ws-chip{min-height:13mm;border:1.4px solid #B0B8C1;border-radius:3mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm;padding:1.5mm 2mm;text-align:center;font-family:'Do Hyeon';font-size:14pt;line-height:1.2;break-inside:avoid}
+.ws-chip.pic img{width:100%;height:22mm;object-fit:contain}
+.ws-chips.bank .ws-chip{min-height:10mm;font-size:12.5pt;border-style:dashed}
+.ws-q{display:flex;flex-direction:column;gap:2mm;break-inside:avoid}.ws-q+.ws-q{margin-top:2.5mm}
+.ws-qt{margin:0;font-size:12pt}.ws-qt b{font-family:'Do Hyeon';font-weight:400}
+.ws-opts{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:2mm}
+.ws-opt{display:flex;align-items:center;gap:2.5mm;min-height:10mm;border:1.2px solid #D1D6DB;border-radius:2.5mm;padding:1.5mm 3mm;font-size:12pt;line-height:1.25}
+.ws-opt b{flex:none;font-family:'Do Hyeon';font-weight:400;font-size:14pt;color:#03B26C}
+.ws-ox{display:flex;flex-direction:column}
+.ws-oxr{display:grid;grid-template-columns:7mm 1fr 11mm 11mm;gap:2mm;align-items:center;padding:2mm 0;border-bottom:1.2px dashed #D1D6DB;font-size:12pt;break-inside:avoid}
+.ws-oxr b{font-family:'Do Hyeon';font-weight:400}
+.ws-oxr i{font-style:normal;width:10mm;height:10mm;border:1.4px solid #B0B8C1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Do Hyeon';font-size:14pt;color:#8B95A1}
+.ws-match{display:grid;grid-template-columns:minmax(0,1fr) 26mm minmax(0,1fr);row-gap:3mm;align-items:center}
+.ws-ml,.ws-mr{display:flex;align-items:center;gap:3mm;min-height:11mm;border:1.2px solid #D1D6DB;border-radius:2.5mm;padding:1.5mm 3mm;font-size:12pt;line-height:1.25}
+.ws-ml{justify-content:space-between}.ws-mr{justify-content:flex-start}
+.ws-ml i,.ws-mr i{flex:none;width:3.2mm;height:3.2mm;border-radius:50%;background:#191F28}
+.ws-ml i{margin-right:-4.6mm}.ws-mr i{margin-left:-4.6mm}
+.ws-bins{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:3mm;margin-top:1mm}
+.ws-bin{border:1.4px solid #B0B8C1;border-radius:3mm;min-height:30mm;padding:2mm 3mm}
+.ws-bin p{margin:0;padding-bottom:1.5mm;border-bottom:1.2px solid #E5E8EB;font-family:'Do Hyeon';font-size:13pt;text-align:center;color:#03B26C}
+.ws-fill{margin:0;padding-left:6mm;display:flex;flex-direction:column;gap:3.5mm;font-size:12.5pt;line-height:1.5}
+.ws-blank{display:inline-block;min-width:26mm;border-bottom:1.4px solid #191F28;margin:0 1.5mm;transform:translateY(-1mm)}
+.ws-miss{margin:0;padding:2mm 3mm;border-radius:2.5mm;background:#FFF4E5;color:#8A4B00;font-size:10.5pt}
+.ws-lines{display:flex;flex-direction:column}
+.ws-lines i{display:block;height:10mm;border-bottom:1.3px dashed #B0B8C1}
+table{width:100%;border-collapse:collapse;font-size:10.5pt}
+th,td{border:1.2px solid #D1D6DB;padding:1.8mm 2.5mm}
+th{background:#F5F6F8;font-weight:400;font-family:'Do Hyeon';font-size:11.5pt}
+td.c{text-align:center;width:15mm;color:#8B95A1}
+.foot{margin-top:auto;font-size:8.5pt;color:#8B95A1;text-align:right}
+@media print{html{background:#fff}.ws-miss{display:none}.wrap{padding:0}.sheet{margin:0;transform:none!important;width:auto;min-height:auto;padding:0}}
+</style></head><body><div class="wrap"><main class="sheet">
+<header><div><p class="tag">6학년 사회 · 6. 원기둥, 원뿔, 구 · 5차시</p><h1>원뿔은 어떻게 생겼을까요?</h1></div>
+<p class="who">6학년 (&nbsp;&nbsp;&nbsp;)반 (&nbsp;&nbsp;&nbsp;)번 이름 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</p></header>
+<p class="goal"><b>학습 문제</b>우리 주변의 자연환경과 인문환경은 무엇일까요?</p>
+<section class="ws-act"><h3>어떤 것이 자연환경일까요?</h3><p class="ws-guide">자연환경에 모두 동그라미 해 보세요.</p><div class="ws-chips" style="--c:4"><div class="ws-chip"><span>산</span></div><div class="ws-chip"><span>강</span></div><div class="ws-chip"><span>아파트</span></div><div class="ws-chip"><span>바다</span></div><div class="ws-chip"><span>도로</span></div><div class="ws-chip"><span>숲</span></div><div class="ws-chip"><span>공장</span></div><div class="ws-chip"><span>갯벌</span></div></div></section><section class="ws-act"><h3>알맞은 답을 골라 볼까요?</h3><p class="ws-guide">알맞은 보기의 번호에 ○표 하세요.</p><div class="ws-q"><p class="ws-qt"><b>1.</b> 다음 중 인문환경은 무엇일까요?</p><div class="ws-opts" style="--c:2"><div class="ws-opt"><b>①</b><span>기후</span></div><div class="ws-opt"><b>②</b><span>지형</span></div><div class="ws-opt"><b>③</b><span>항구</span></div><div class="ws-opt"><b>④</b><span>하천</span></div></div></div><div class="ws-q"><p class="ws-qt"><b>2.</b> 하천이 바다와 만나는 곳에 생기는 지형은?</p><div class="ws-opts" style="--c:2"><div class="ws-opt"><b>①</b><span>삼각주</span></div><div class="ws-opt"><b>②</b><span>폭포</span></div><div class="ws-opt"><b>③</b><span>협곡</span></div><div class="ws-opt"><b>④</b><span>선상지</span></div></div></div></section><section class="ws-act"><h3>맞으면 O, 틀리면 X 해 볼까요?</h3><div class="ws-ox"><div class="ws-oxr"><b>1.</b><span>강의 하류에는 넓은 평야가 생기기 쉬워요.</span><i>O</i><i>X</i></div><div class="ws-oxr"><b>2.</b><span>사람이 만든 다리는 자연환경이에요.</span><i>O</i><i>X</i></div><div class="ws-oxr"><b>3.</b><span>갯벌은 바닷물이 드나드는 곳이에요.</span><i>O</i><i>X</i></div></div></section><section class="ws-act"><h3>알맞은 것끼리 선으로 이어 볼까요?</h3><div class="ws-match"><div class="ws-ml">상류<i></i></div><div></div><div class="ws-mr"><i></i>폭이 넓고 흐름이 느려요</div><div class="ws-ml">중류<i></i></div><div></div><div class="ws-mr"><i></i>바다와 만나요</div><div class="ws-ml">하류<i></i></div><div></div><div class="ws-mr"><i></i>경사가 급하고 폭이 좁아요</div><div class="ws-ml">하구<i></i></div><div></div><div class="ws-mr"><i></i>물길이 굽이쳐 흘러요</div></div></section><section class="ws-act"><h3>알맞은 묶음으로 나누어 볼까요?</h3><p class="ws-guide">낱말을 알맞은 칸에 써 보세요.</p><div class="ws-chips bank" style="--c:3"><div class="ws-chip"><span>산</span></div><div class="ws-chip"><span>항구</span></div><div class="ws-chip"><span>하천</span></div><div class="ws-chip"><span>도로</span></div><div class="ws-chip"><span>기후</span></div><div class="ws-chip"><span>농장</span></div></div>
+          <div class="ws-bins" style="--c:2"><div class="ws-bin"><p>자연환경</p></div><div class="ws-bin"><p>인문환경</p></div></div></section><section class="ws-act"><h3>빈칸에 알맞은 말을 써 볼까요?</h3><ol class="ws-fill"><li>강물이 흘러 바다로 들어가는 곳을 <span class="ws-blank"></span>라고 해요.</li><li>강의 <span class="ws-blank"></span>에는 넓은 평야가 있어요.</li></ol></section><section class="ws-act"><h3>우리 고장의 강은 어떤 모습일까요?</h3><p class="ws-guide">생각을 써 보세요.</p><div class="ws-lines"><i></i><i></i><i></i></div></section><section class="ws-act"><h3>활동 1. 자연환경에 모두 동그라미 해 보세요</h3><p class="ws-guide">해 본 것과 알게 된 것을 써 보세요.</p><p class="ws-miss">이 문제에 고를 낱말(보기)이 오지 않았어요. 활동지를 다시 만들면 보기가 함께 나와요. (인쇄에는 이 안내 대신 쓰는 칸이 나와요)</p><div class="ws-lines"><i></i><i></i></div></section>
+<section class="ws-act"><h3>스스로 평가해 볼까요?</h3><table><tr><th>평가 내용</th><th>잘함</th><th>보통</th><th>노력</th></tr><tr><td>자연환경과 인문환경을 구분할 수 있어요.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr><tr><td>하천 주변 지형을 말할 수 있어요.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr></table></section>
+<p class="foot">렉시오 365 · 교과서 128~129쪽, 수학 익힘 82~83쪽</p>
+</main></div>
+<script>{const fit=()=>{const s=document.querySelector('.sheet');const w=document.documentElement.clientWidth;const k=Math.min(1,(w-16)/s.offsetWidth);s.style.transform=k<1?'scale('+k+')':'';s.parentElement.style.height=k<1?(s.offsetHeight*k+32)+'px':'';s.style.marginLeft=k<1?'8px':'';};window.addEventListener('resize',fit);fit();document.fonts&&document.fonts.ready.then(fit);}</script>
+</body></html>

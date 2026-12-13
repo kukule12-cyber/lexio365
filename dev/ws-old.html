@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only">
+<title>활동지 · 원뿔을 알아볼까요</title>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+@page{size:A4 portrait;margin:12mm}
+*{box-sizing:border-box}
+html{background:#F2F4F6}
+body{margin:0;font-family:'Gowun Dodum',sans-serif;color:#191F28;word-break:keep-all;overflow-wrap:break-word}
+.sheet{width:210mm;min-height:297mm;margin:0 auto;background:#fff;padding:12mm 13mm;display:flex;flex-direction:column;gap:4.2mm;transform-origin:top left}
+.wrap{padding:16px 0}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;border-bottom:2.5px solid #191F28;padding-bottom:3mm}
+.tag{margin:0 0 1.5mm;font-family:'Do Hyeon';font-size:13pt;color:#03B26C}
+h1{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:24pt;line-height:1.15}
+.who{flex:none;font-size:11pt;white-space:nowrap}
+.goal{margin:0;padding:3mm 4.5mm;border-radius:4mm;background:#e6f7f0;font-size:12pt}
+.goal b{font-family:'Do Hyeon';font-weight:400;color:#03B26C;margin-right:2mm}
+.ws-act{border:1.6px solid #D1D6DB;border-radius:4mm;padding:3.5mm 4.5mm;display:flex;flex-direction:column;gap:2mm;break-inside:avoid}
+.ws-act h3{margin:0;font-family:'Do Hyeon';font-weight:400;font-size:14.5pt}
+.ws-guide{margin:0;font-size:10.5pt;color:#4E5968}
+.ws-shapes{display:grid;grid-template-columns:repeat(6,1fr);gap:2mm}
+.ws-shape{border:1.2px solid #E5E8EB;border-radius:3mm;aspect-ratio:1;padding:1.5mm}
+.ws-shape svg{width:100%;height:100%}
+.ws-svg{width:100%;max-height:56mm}
+.ws-two{display:grid;grid-template-columns:42% 1fr;gap:5mm;align-items:center}
+.ws-two .ws-svg{max-height:50mm}
+.ws-blanks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5mm;font-size:13pt}
+.ws-two.one{grid-template-columns:1fr}
+.ws-chips{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:2.5mm}
+.ws-chip{min-height:13mm;border:1.4px solid #B0B8C1;border-radius:3mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1mm;padding:1.5mm 2mm;text-align:center;font-family:'Do Hyeon';font-size:14pt;line-height:1.2;break-inside:avoid}
+.ws-chip.pic img{width:100%;height:22mm;object-fit:contain}
+.ws-chips.bank .ws-chip{min-height:10mm;font-size:12.5pt;border-style:dashed}
+.ws-q{display:flex;flex-direction:column;gap:2mm;break-inside:avoid}.ws-q+.ws-q{margin-top:2.5mm}
+.ws-qt{margin:0;font-size:12pt}.ws-qt b{font-family:'Do Hyeon';font-weight:400}
+.ws-opts{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:2mm}
+.ws-opt{display:flex;align-items:center;gap:2.5mm;min-height:10mm;border:1.2px solid #D1D6DB;border-radius:2.5mm;padding:1.5mm 3mm;font-size:12pt;line-height:1.25}
+.ws-opt b{flex:none;font-family:'Do Hyeon';font-weight:400;font-size:14pt;color:#03B26C}
+.ws-ox{display:flex;flex-direction:column}
+.ws-oxr{display:grid;grid-template-columns:7mm 1fr 11mm 11mm;gap:2mm;align-items:center;padding:2mm 0;border-bottom:1.2px dashed #D1D6DB;font-size:12pt;break-inside:avoid}
+.ws-oxr b{font-family:'Do Hyeon';font-weight:400}
+.ws-oxr i{font-style:normal;width:10mm;height:10mm;border:1.4px solid #B0B8C1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Do Hyeon';font-size:14pt;color:#8B95A1}
+.ws-match{display:grid;grid-template-columns:minmax(0,1fr) 26mm minmax(0,1fr);row-gap:3mm;align-items:center}
+.ws-ml,.ws-mr{display:flex;align-items:center;gap:3mm;min-height:11mm;border:1.2px solid #D1D6DB;border-radius:2.5mm;padding:1.5mm 3mm;font-size:12pt;line-height:1.25}
+.ws-ml{justify-content:space-between}.ws-mr{justify-content:flex-start}
+.ws-ml i,.ws-mr i{flex:none;width:3.2mm;height:3.2mm;border-radius:50%;background:#191F28}
+.ws-ml i{margin-right:-4.6mm}.ws-mr i{margin-left:-4.6mm}
+.ws-bins{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:3mm;margin-top:1mm}
+.ws-bin{border:1.4px solid #B0B8C1;border-radius:3mm;min-height:30mm;padding:2mm 3mm}
+.ws-bin p{margin:0;padding-bottom:1.5mm;border-bottom:1.2px solid #E5E8EB;font-family:'Do Hyeon';font-size:13pt;text-align:center;color:#03B26C}
+.ws-fill{margin:0;padding-left:6mm;display:flex;flex-direction:column;gap:3.5mm;font-size:12.5pt;line-height:1.5}
+.ws-blank{display:inline-block;min-width:26mm;border-bottom:1.4px solid #191F28;margin:0 1.5mm;transform:translateY(-1mm)}
+.ws-miss{margin:0;padding:2mm 3mm;border-radius:2.5mm;background:#FFF4E5;color:#8A4B00;font-size:10.5pt}
+.ws-lines{display:flex;flex-direction:column}
+.ws-lines i{display:block;height:10mm;border-bottom:1.3px dashed #B0B8C1}
+table{width:100%;border-collapse:collapse;font-size:10.5pt}
+th,td{border:1.2px solid #D1D6DB;padding:1.8mm 2.5mm}
+th{background:#F5F6F8;font-weight:400;font-family:'Do Hyeon';font-size:11.5pt}
+td.c{text-align:center;width:15mm;color:#8B95A1}
+.foot{margin-top:auto;font-size:8.5pt;color:#8B95A1;text-align:right}
+@media print{html{background:#fff}.ws-miss{display:none}.wrap{padding:0}.sheet{margin:0;transform:none!important;width:auto;min-height:auto;padding:0}}
+</style></head><body><div class="wrap"><main class="sheet">
+<header><div><p class="tag">6학년 사회 · 6. 원기둥, 원뿔, 구 · 5차시</p><h1>원뿔은 어떻게 생겼을까요?</h1></div>
+<p class="who">6학년 (&nbsp;&nbsp;&nbsp;)반 (&nbsp;&nbsp;&nbsp;)번 이름 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</p></header>
+<p class="goal"><b>학습 문제</b>원뿔을 알고, 원뿔의 구성 요소를 설명해 볼까요?</p>
+<section class="ws-act"><h3>활동 1. 원뿔을 모두 찾아볼까요?</h3><p class="ws-guide">원뿔인 것에 ○표 하세요.</p><div class="ws-shapes"><div class="ws-shape"><svg viewBox="0 0 200 200" role="img" aria-label="원뿔"><path d="M71 95 L100 28 L158 162 A58 16 0 0 1 42 162 Z" fill="#F5F6F8" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M42 162 A58 16 0 0 1 158 162" stroke="#191F28" stroke-width="3" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></div><div class="ws-shape"><svg viewBox="0 0 200 200" role="img" aria-label="원기둥"><path d="M40 100 L40 52 A60 16 0 0 1 160 52 L160 152 A60 16 0 0 1 40 152 Z" fill="#F5F6F8" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M40 52 A60 16 0 0 0 160 52" fill="none" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M40 152 A60 16 0 0 1 160 152" stroke="#191F28" stroke-width="3" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></div><div class="ws-shape"><svg viewBox="0 0 200 200" role="img" aria-label="납작한 원뿔"><path d="M60 117 L100 74 L180 160 A80 20 0 0 1 20 160 Z" fill="#F5F6F8" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M20 160 A80 20 0 0 1 180 160" stroke="#191F28" stroke-width="3" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></div><div class="ws-shape"><svg viewBox="0 0 200 200" role="img" aria-label="사각뿔"><path d="M85 165 L36 156 L100 30 L148 168 Z" fill="#F5F6F8" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M148 168 L170 138 L100 30 Z" fill="#b8e9d6" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M36 156 L66 128 L170 138 M66 128 L100 30" stroke="#191F28" stroke-width="3" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></div><div class="ws-shape"><svg viewBox="0 0 200 200" role="img" aria-label="누운 원뿔"><g transform="rotate(-90 100 100)"><path d="M75 95 L100 32 L150 158 A50 14 0 0 1 50 158 Z" fill="#F5F6F8" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M50 158 A50 14 0 0 1 150 158" stroke="#191F28" stroke-width="3" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></g></svg></div><div class="ws-shape"><svg viewBox="0 0 200 200" role="img" aria-label="구"><circle cx="100" cy="100" r="70" fill="#F5F6F8" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M30 100 A70 18 0 0 0 170 100" fill="none" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M30 100 A70 18 0 0 1 170 100" stroke="#191F28" stroke-width="3" stroke-dasharray="10 10" stroke-linecap="round" fill="none"/></svg></div></div></section><section class="ws-act"><h3>활동 2. 원뿔의 각 부분은 이름이 무엇일까요?</h3><p class="ws-guide">빈칸에 알맞은 이름을 써넣으세요.</p><svg viewBox="0 0 520 330" class="ws-svg">
+        <path d="M137 175 L200 40 L300 250 A100 26 0 0 1 100 250 Z" fill="#F5F6F8" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M100 250 A100 26 0 0 1 300 250" fill="none" stroke="#191F28" stroke-width="3" stroke-dasharray="8 8" stroke-linecap="round"/>
+        <path d="M200 40 L200 250" stroke="#191F28" stroke-width="3" stroke-dasharray="8 8"/><path d="M200 234 L216 234 L216 250" fill="none" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/>
+        <circle cx="200" cy="40" r="6" fill="#191F28"/>
+        <g stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" fill="none"><path d="M206 36 L330 30"/><path d="M262 160 L350 130"/><path d="M200 150 L118 120"/><path d="M230 266 L350 296"/></g>
+        <g font-family="Gowun Dodum" font-size="22" fill="#191F28"><text x="338" y="38">① (            )</text><text x="358" y="138">② (            )</text><text x="12" y="118">③ (          )</text><text x="358" y="304">④ (            )</text></g>
+      </svg></section><section class="ws-act"><h3>활동 3. 직각삼각형을 돌리면 어떤 원뿔이 생길까요?</h3><p class="ws-guide">8 cm 변을 축으로 한 바퀴 돌렸어요. 빈칸을 채우세요.</p><div class="ws-two"><svg viewBox="0 0 360 330" class="ws-svg">
+        <path d="M120 20 L120 310" stroke="#191F28" stroke-width="2.5" stroke-dasharray="6 8"/>
+        <path d="M120 165 L120 40 L240 280 L120 280 Z" fill="#d2f1e5" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M120 262 L138 262 L138 280" fill="none" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/>
+        <g font-family="Gowun Dodum" font-size="22" fill="#191F28"><text x="62" y="168">8 cm</text><text x="158" y="308">6 cm</text><text x="196" y="150">10 cm</text></g>
+        <path d="M84 300 A40 12 0 1 0 156 300" fill="none" stroke="#191F28" stroke-width="3" stroke-linecap="round"/><path d="M150 292 L157 301 L146 304" fill="none" stroke="#191F28" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/>
+      </svg><ul class="ws-blanks"><li>밑면의 지름: (        ) cm</li><li>모선의 길이: (        ) cm</li><li>높이: (        ) cm</li></ul></div></section><section class="ws-act"><h3>생각 넓히기. 6 cm 변을 축으로 돌리면 무엇이 달라질까요?</h3><p class="ws-guide">달라지는 점을 써 보세요.</p><div class="ws-lines"><i></i><i></i><i></i></div></section>
+<section class="ws-act"><h3>스스로 평가해 볼까요?</h3><table><tr><th>평가 내용</th><th>잘함</th><th>보통</th><th>노력</th></tr><tr><td>원뿔을 찾고, 원뿔의 구성 요소를 말할 수 있어요.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr><tr><td>원뿔의 모선과 높이를 비교해 설명할 수 있어요.</td><td class="c">○</td><td class="c">○</td><td class="c">○</td></tr></table></section>
+<p class="foot">렉시오 365 · 교과서 128~129쪽, 수학 익힘 82~83쪽</p>
+</main></div>
+<script>{const fit=()=>{const s=document.querySelector('.sheet');const w=document.documentElement.clientWidth;const k=Math.min(1,(w-16)/s.offsetWidth);s.style.transform=k<1?'scale('+k+')':'';s.parentElement.style.height=k<1?(s.offsetHeight*k+32)+'px':'';s.style.marginLeft=k<1?'8px':'';};window.addEventListener('resize',fit);fit();document.fonts&&document.fonts.ready.then(fit);}</script>
+</body></html>

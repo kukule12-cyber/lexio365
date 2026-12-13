@@ -546,6 +546,12 @@ function enterApp() {
   document.body.classList.remove('out'); $('#login').hidden = true;
   syncMode(); refreshAcct();
   show('home', { instant: true }); fitBrand();
+  if (GD_TEST) { // 점검용 바로 열기: &gd=교과서.단원.차시 (&gdm=text 는 글 보기)
+    const q = new URLSearchParams(location.search), g = (q.get('gd') || '').split('.');
+    if (q.get('gdm') === 'text' || q.get('gdm') === 'pdf') gd.mode = q.get('gdm');
+    if (GD_ZOOMS.indexOf(+q.get('gdz')) >= 0) gd.zoom = +q.get('gdz');
+    if (g[0]) setTimeout(() => gdGo({ book: g[0], unit: g[1] != null && g[1] !== '' ? g[1] : null, key: g[2] != null ? g[2] : null }, false), 0);
+  }
 }
 /* 서버가 로그인을 다시 하라고 하면 */
 function authLost() {

@@ -938,6 +938,7 @@ body.editing .ph-swap{display:flex}
       dy = Math.max(-0.12, Math.min(0.12, dy / fz)); dx = Math.max(-0.08, Math.min(0.08, dx / fz));
       if (Math.abs(dy) < 0.004) dy = 0; if (Math.abs(dx) < 0.004) dx = 0;
       const own = ownBox(cs) && cs.display !== 'inline';
+      { inkRg.selectNodeContents(el); const tr = inkRg.getBoundingClientRect(), br = el.getBoundingClientRect(), kk = el.offsetHeight ? br.height / el.offsetHeight : 1; el.dataset.inkDbg = [dy * fz, m.fontBoundingBoxAscent, m.fontBoundingBoxDescent, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent, (tr.top - br.top) / kk, tr.height / kk, br.height / kk, inkRg.getClientRects().length].map((v) => (+v).toFixed(1)).join(','); }
       return { t, fz, dy, dx, own, e0: own ? inkErr(el, dy * fz) : null, pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0, pl: parseFloat(cs.paddingLeft) || 0, pr: parseFloat(cs.paddingRight) || 0, bs: cs.boxSizing, h: cs.height };
     }
     /* 세로: 위·아래 여백 차이(u)를 바꿔 글자를 옮겨요. 반대쪽 여백이 모자라면 한쪽에만 더해요 */

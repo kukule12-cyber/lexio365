@@ -3,6 +3,7 @@
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
+ * 1.12.1: 지도서 PDF를 열 때 첫 조각이 비어서 파일 전체를 다시 받던 것을 고쳤어요(처음 조각은 복사해서 넘겨요).
  * 1.12.0: 지도서 PDF를 빠르게 열어요. 합본처럼 쪽이 많은 PDF는 쪽을 찾느라 조각을 수백 번 차례로 받았는데,
  *         새 쪽 나무를 붙여서 그 차시 둘레만 받아요(원래 파일은 그대로, 안 되면 예전 방식으로).
  * 1.11.2: 이 기기에 모아 둔 지도서 조각으로 열 때 PDF 크기를 못 찾던 문제를 고쳤어요.
@@ -2466,7 +2467,8 @@ function gdDoc(fileId) {
       const size = gdSizes[fileId] || 0;
       if (!size) throw new Error('지도서 PDF 크기를 알지 못했어요');
       if (!GD_TEST) { gdSizes[fileId] = size; store.set('lexio-gd-sizes', gdSizes); }
-      const init = first.length >= size ? first : first.subarray(0, Math.min(first.length, size));
+      // 1.12.1: PDF.js는 처음 조각을 작업자에게 '넘겨 버려서'(transfer) 원래 조각이 비어요. 그래서 복사본을 줘요.
+      const init = first.slice(0, Math.min(first.length, size));
       const open = (tail) => {
         const vsize = size + (tail ? tail.length : 0);
         const vrange = async (b, e) => {

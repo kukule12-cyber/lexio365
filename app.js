@@ -1,8 +1,9 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.11.1
+ * 버전: 1.11.2
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
+ * 1.11.2: 이 기기에 모아 둔 지도서 조각으로 열 때 PDF 크기를 못 찾던 문제를 고쳤어요.
  * 1.11.1: 넓은 화면에서 크게 보기가 한 단계씩 자연스럽게 커져요, 지금 있는 곳(맨 끝 위치 표시)은 누르는 버튼이 아니에요, 전체 화면의 '더 보기' 버튼 글씨가 잘 보여요.
  * 1.11.0: 렉시오 중심을 '지도서 보기'로: 교과서 표지 → 단원 → 차시를 고르면 드라이브 '6학년 지도서' 합본 PDF에서 그 차시 쪽이 바로 보여요.
  *         PDF로 보기·글로 보기 선택, 크게·작게, 앞뒤 차시, 전체 화면. 쪽 번호는 guide-pages.js(선생님 시트 + 지도서 글로 맞춤).
@@ -30,7 +31,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.11.1';
+const APP_VERSION = '1.11.2';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2222,7 +2223,7 @@ function gdPiece(fileId, idx, size) {
   if (!gdPieces[k]) {
     gdPieces[k] = (async () => {
       const hit = await gdCacheGet(k);
-      if (hit && hit.b && (!size || hit.s === size)) return new Uint8Array(hit.b);
+      if (hit && hit.b && (!size || hit.s === size)) { if (!size && hit.s) gdSizes[fileId] = hit.s; return new Uint8Array(hit.b); }
       await gdSlot();
       try {
         let r, tries = 0;
@@ -2257,7 +2258,7 @@ function gdDoc(fileId) {
     gdDocs[fileId] = (async () => {
       const lib = await loadPdfJs();
       const first = await gdPiece(fileId, 0, gdSizes[fileId] || 0);
-      const size = gdSizes[fileId] || (GD_TEST ? (await gdTestBytes).length : 0);
+      const size = gdSizes[fileId] || 0;
       if (!size) throw new Error('지도서 PDF 크기를 알지 못했어요');
       if (!GD_TEST) { gdSizes[fileId] = size; store.set('lexio-gd-sizes', gdSizes); }
       class Range extends lib.PDFDataRangeTransport {

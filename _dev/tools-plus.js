@@ -1107,11 +1107,11 @@
       const sun = () => {
         const g = base(), LX = 560, F = 960, xs = 640 + sl.value * 9.1, H = 130, lens = kind === 'lens';
         svg.style.background = '#FFF9EC';
-        svgEl('circle', { cx: 40, cy: 60, r: 60, fill: '#FFC83D' }, g);
+        svgEl('circle', { cx: 100, cy: 84, r: 54, fill: '#FFC83D' }, g);
         const half = lens ? Math.abs(H * (1 - (xs - LX) / (F - LX))) : H, spot = Math.max(5, half);
         for (let i = -3; i <= 3; i++) {
           const h = i * H / 3, y2 = lens ? AX + h * (1 - (xs - LX) / (F - LX)) : AX + h;
-          svgEl('line', { x1: 60, y1: AX + h, x2: LX, y2: AX + h, stroke: '#FFB020', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+          svgEl('line', { x1: 110, y1: AX + h, x2: LX, y2: AX + h, stroke: '#FFB020', 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
           svgEl('line', { x1: LX, y1: AX + h, x2: xs, y2: y2, stroke: '#FFB020', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0.9 }, g);
         }
         lensShape(g, LX, 170);

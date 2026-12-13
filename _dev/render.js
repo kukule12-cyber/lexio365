@@ -675,7 +675,7 @@ body.editing .slide .hl{background-size:100% 34%}
     const refit = (keep) => fitSlide(slides[cur], keep);
     window.addEventListener('resize', () => { fit(); refit(); }); fit();
     try { window.parent && window.parent !== window && window.parent.addEventListener('resize', () => setTimeout(reserveX, 50)); } catch (e) {}
-    stage.addEventListener('click', () => requestAnimationFrame(() => requestAnimationFrame(() => refit(true))));
+    stage.addEventListener('click', () => setTimeout(() => refit(true), 240)); // 1.8.0: 눌림 효과(살짝 내려감)가 끝난 뒤에 재요
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => refit());
 
     /* 넘기기 */

@@ -218,7 +218,7 @@
 .nb[disabled]{opacity:.35}
 .rh-echo{display:flex;gap:24px;align-items:stretch;min-height:220px}
 .rh-pad{flex:1;min-width:0;border:0;border-radius:36px;background:radial-gradient(circle at 50% 35%,#fff,var(--soft));box-shadow:0 0 0 4px var(--point) inset,0 12px 0 var(--point),0 26px 40px -20px var(--point);font-family:'Do Hyeon';font-size:56px;color:var(--point);touch-action:none;cursor:pointer;transition:transform .05s,box-shadow .05s}
-.rh-pad.hit{transform:translateY(8px);box-shadow:0 0 0 4px var(--point) inset,0 4px 0 var(--point)}
+.rh-pad.hit{transform:scale(.985);box-shadow:0 0 0 4px var(--point) inset,0 4px 0 var(--point)}
 .rh-side{flex:1.4;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:16px}
 .rh-side .row{justify-content:flex-end}
 .rh-bpmrow{gap:12px}

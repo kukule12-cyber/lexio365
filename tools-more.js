@@ -2154,19 +2154,19 @@
   }
   /* 차시에 맞는 추천 (tools.js recommend 뒤에 이어 붙여요) */
   function recommend(meta) {
-    const t = meta ? [meta.subject, meta.unit, meta.lessonTitle, meta.goal].join(' ') : '', out = [];
+    const t = meta ? [meta.subject, /수학|과학/.test(meta.subject || '') ? meta.unit : '', meta.lessonTitle, meta.goal].join(' ') : '', out = []; // 1.9.1: 사회·국어 등은 단원 이름이 넓어서(예: '세계의 자연환경') 차시 이름·목표·활동으로만 골라요
     const add = (id) => { if (out.indexOf(id) < 0) out.push(id); };
     const R2 = [
       [/쌓기나무|공간과 입체/, ['cubes']], [/비례배분|비와 비율|비율|백분율/, ['ratio_bar']], [/원의 넓이|원주|원주율/, ['circle_unroll']],
       [/부피|겉넓이|직육면체/, ['volume_box']], [/분수의 나눗셈|소수의 나눗셈/, ['number_cards']], [/그래프/, ['chart_build']],
       [/산과 염기|지시약|용액/, ['indicator_lab']], [/빠르기|속력|운동/, ['motion_race']], [/식물|뿌리|줄기|잎|꽃/, ['plant_flow', 'label_image']],
-      [/자전|공전|낮과 밤|별자리|지구와 달/, ['earth_orbit']], [/계절|태양 고도|그림자/, ['sun_angle']], [/연소|소화|불/, ['burn_lab']],
-      [/전기|회로|전자석|전구/, ['circuit']], [/세계|지구촌|여러 나라|대륙|대양/, ['world_map', 'globe', 'choropleth']], [/기후/, ['climate_chart']],
+      [/자전|공전|낮과 밤|별자리|지구와 달/, ['earth_orbit']], [/계절|태양 고도|그림자/, ['sun_angle']], [/연소|불을 끄|불이 타|불을 붙|소화기|소화 방법|불을 끈/, ['burn_lab']],
+      [/전기|회로|전자석|전구/, ['circuit']], [/위치|어디에 있|대륙|대양|여러 나라/, ['world_map', 'globe']], [/나라별|국가별/, ['choropleth']], [/기후 그래프|기온과 강수량|기후의 특징/, ['climate_chart']],
       [/민주|역사|발전 과정|정치 발전/, ['timeline']], [/선거|투표|대표/, ['election', 'vote']], [/경제|시장|가격|수요|공급/, ['market']],
-      [/독도|영토/, ['dokdo_map']], [/인구/, ['pyramid']], [/지구촌 문제|환경 문제|원인|해결/, ['cause_effect', 'mindmap']],
-      [/토론|논설|주장|근거/, ['debate_scale']], [/인물|관계/, ['character_map']], [/이야기|소설|사건|구조/, ['story_arc']],
-      [/비유|낱말|속담|관용/, ['flip_cards']], [/순서|절차|과정/, ['order_cards']], [/비교|공통점|차이점|각기둥과 각뿔/, ['venn']],
-      [/원기둥|원뿔|각뿔|구의|우리 몸|소화|호흡/, ['label_image']], [/음악|박자|장단|리듬/, ['beat']], [/생각 모으기|브레인스토밍|의견/, ['idea_board']],
+      [/독도|영토/, ['dokdo_map']], [/인구/, ['pyramid']], [/지구촌 문제|환경 문제|원인과 결과|해결 방안|해결 방법/, ['cause_effect', 'mindmap']],
+      [/토론|논설|주장|근거/, ['debate_scale']], [/인물 관계|인물의 관계|등장인물/, ['character_map']], [/이야기의 흐름|이야기 구조|소설|발단/, ['story_arc']],
+      [/비유|낱말|속담|관용/, ['flip_cards']], [/순서대로|순서를|절차/, ['order_cards']], [/비교|공통점|차이점|각기둥과 각뿔/, ['venn']],
+      [/원기둥|원뿔|각뿔|구의|우리 몸|소화 기관|호흡 기관/, ['label_image']], [/음악|박자|장단|리듬/, ['beat']], [/생각 모으기|브레인스토밍|의견/, ['idea_board']],
     ];
     R2.forEach(([re, ids]) => { if (re.test(t)) ids.forEach(add); });
     return out.slice(0, 3);

@@ -1191,7 +1191,7 @@
   }
   /* 차시에 맞는 추천 (음악·달·렌즈) */
   function recommend(meta) {
-    const t = meta ? [meta.subject, meta.unit, meta.lessonTitle, meta.goal].join(' ') : '', out = [];
+    const t = meta ? [meta.subject, /수학|과학/.test(meta.subject || '') ? meta.unit : '', meta.lessonTitle, meta.goal].join(' ') : '', out = []; // 1.9.1: 사회·국어 등은 단원 이름이 넓어서(예: '세계의 자연환경') 차시 이름·목표·활동으로만 골라요
     const add = (id) => { if (out.indexOf(id) < 0) out.push(id); };
     const music = /음악/.test(meta && meta.subject || '') || /노래|가락|악기|장단|리듬|박자|계이름|음계|셈여림|빠르기|작곡|합주/.test(t);
     if (music) {

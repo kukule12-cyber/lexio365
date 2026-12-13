@@ -108,13 +108,13 @@
   }
   /* 차시에 맞는 추천 도구 1~3개 (서버가 고르지 못했을 때 쓰는 기본값) */
   function recommend(meta) {
-    const t = meta ? [meta.subject, meta.unit, meta.lessonTitle, meta.goal].join(' ') : '', out = [];
+    const t = meta ? [meta.subject, /수학|과학/.test(meta.subject || '') ? meta.unit : '', meta.lessonTitle, meta.goal].join(' ') : '', out = []; // 1.9.1: 사회·국어 등은 단원 이름이 넓어서(예: '세계의 자연환경') 차시 이름·목표·활동으로만 골라요
     const add = (id) => { if (out.indexOf(id) < 0) out.push(id); };
     if (/분수의 나눗셈|분수.*나누/.test(t)) add('fraction_bar');
     if (/비와 비율|비례|비율/.test(t)) add('double_line');
     if (/각기둥|각뿔|직육면체|정육면체|전개도/.test(t)) { add('solid3d'); add('net_fold'); }
-    if (/원기둥|원뿔|입체|공간/.test(t)) { add('solid3d'); if (/원기둥|원뿔/.test(t)) add('net_fold'); }
-    if (/그래프|자료|통계|기후|인구|백분율/.test(t)) add('chart');
+    if (/원기둥|원뿔|입체도형|공간과 입체/.test(t)) { add('solid3d'); if (/원기둥|원뿔/.test(t)) add('net_fold'); }
+    if (/그래프|통계|백분율/.test(t)) add('chart');
     if (/가능성|경우의 수/.test(t)) add('dice');
     if (Plus) Plus.recommend(meta).forEach(add);
     if (More) More.recommend(meta).forEach(add);

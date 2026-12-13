@@ -26,7 +26,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -768,10 +768,13 @@ $$('[data-back]').forEach((b) => b.addEventListener('click', () => setStep(+b.da
 
 function request() {
   const g = curGuide(), u = curUnit(g), no = +$('#lessonSel').value;
-  const it = lessonItems(u, g).find((x) => x.n === no) || { r: String(no), t: '' };
+  const items = lessonItems(u, g), it = items.find((x) => x.n === no) || { r: String(no), t: '' };
+  /* 1.9.1: 시트의 학습 목표·주요 활동을 AI에게 함께 보내요. 단원의 차시 목록은 서버가 지도서에서 이 차시 쪽을 찾는 데 써요 */
+  const st = staticLessons(u, g);
   return { book: pickBook, guideId: g.id, guideFileId: g.fileId || '', unitNo: u.no, subject: g.subject, unit: `${u.no}. ${u.name}`, lessonNo: no, lessonRange: it.r,
     lessonTitle: it.t || `${no}차시`, classSize: Math.max(1, Math.min(40, +$('#classSize').value || 18)),
-    minutes: +$('#minutes').value, memo: $('#memo').value.trim() };
+    minutes: +$('#minutes').value, memo: $('#memo').value.trim(),
+    goals: it.goals || [], acts: it.acts || [], unitLessons: st ? st.filter((x) => x.t).map((x) => [x.r, x.t, x.goals || [], x.acts || []]) : [] };
 }
 
 /* ---------- 템플릿 (사진으로 올린 PPT 템플릿 → 색·배치 테마) ----------

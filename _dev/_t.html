@@ -84,9 +84,9 @@ function check(i) {
   const name = (el) => (el.className && el.className.baseVal === undefined ? '.' + String(el.className).split(' ')[0] : el.tagName.toLowerCase()) + ' "' + (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 18) + '"';
   const all = Array.from(sl.querySelectorAll('*')).filter((el) => !el.closest('svg') || el.tagName === 'svg');
   // 1 화면 밖
-  all.forEach((el) => { if (!vis(el, win)) return; const r = el.getBoundingClientRect(); if (r.right > sr.right + 2 || r.bottom > sr.bottom + 2 || r.left < sr.left - 2 || r.top < sr.top - 2) { if (!el.parentElement || el.parentElement.closest('[style*="overflow"]') === null) out.push('화면 밖: ' + name(el)); } });
+  all.forEach((el) => { if (!vis(el, win)) return; const r = el.getBoundingClientRect(); if (r.right > sr.right + 2 || r.bottom > sr.bottom + 2 || r.left < sr.left - 2 || r.top < sr.top - 2) { if (!el.parentElement || el.parentElement.closest('[style*="overflow"]') === null) out.push('화면 밖: ' + name(el) + ' [' + [r.left - sr.left, r.top - sr.top, r.right - sr.right, r.bottom - sr.bottom].map(Math.round) + ']'); } });
   // 2 잘린 글(넘친 칸)
-  all.forEach((el) => { if (!vis(el, win) || el.tagName === 'svg') return; const cs = win.getComputedStyle(el); if (cs.overflow === 'visible' && cs.overflowY === 'visible') { if (el.scrollHeight > el.clientHeight + 4 && el.children.length === 0 && el.clientHeight > 0 && (el.textContent || '').trim()) out.push('글 넘침: ' + name(el)); return; } if (cs.overflowY === 'auto' || cs.overflowY === 'scroll') return; if (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) out.push('잘림: ' + name(el)); });
+  all.forEach((el) => { if (!vis(el, win) || el.tagName === 'svg') return; const cs = win.getComputedStyle(el); if (cs.overflow === 'visible' && cs.overflowY === 'visible') { if (el.scrollHeight > el.clientHeight + 4 && el.children.length === 0 && el.clientHeight > 0 && (el.textContent || '').trim()) out.push('글 넘침: ' + name(el)); return; } if (cs.overflowY === 'auto' || cs.overflowY === 'scroll') return; if (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) out.push('잘림: ' + name(el) + ' [' + [el.scrollWidth, el.clientWidth, el.scrollHeight, el.clientHeight] + ']'); });
   // 3 글끼리, 글과 그림 겹침
   const texts = all.filter((el) => vis(el, win) && el.tagName !== 'svg' && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim()));
   for (let a = 0; a < texts.length; a++) for (let b = a + 1; b < texts.length; b++) {
@@ -96,7 +96,7 @@ function check(i) {
     if (I > 0.15 * Math.min(ra.width * ra.height, rb.width * rb.height)) out.push('글 겹침: ' + name(A) + ' ↔ ' + name(B));
   }
   const SH = ['circle', 'ellipse', 'path', 'polygon', 'rect', 'image', 'line', 'polyline', 'text', 'canvas', 'img'];
-  const shapes = Array.from(sl.querySelectorAll('svg *, canvas, img')).filter((el) => SH.includes(el.tagName.toLowerCase()));
+  const shapes = Array.from(sl.querySelectorAll('svg *, canvas, img')).filter((el) => SH.includes(el.tagName.toLowerCase()) && !el.closest('.cover-bg,.ps')); // 사진 표지: 글이 사진 위에 일부러 올라가요
   texts.forEach((t) => {
     if (t.closest('.big-timer,.tm') || t.tagName === 'FIGCAPTION' || t.closest('.hint') || t.closest('.sa2-slot,.mm-n,.li-n')) return; // 흐름선 위 칸, 생각 그물 연결선, 그림 위 번호표는 일부러 겹쳐요 // 시계 안 숫자, 사진 위 이름표는 일부러 겹쳐요
     const rt = t.getBoundingClientRect(), at = rt.width * rt.height; let hit = null;

@@ -5,7 +5,7 @@
  */
 (function (root) {
   'use strict';
-  const VERSION = '1.6.0';
+  const VERSION = '1.6.1';
   const TOOLS = root.LexioTools || (typeof require === 'function' ? require('./tools.js') : null);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -79,9 +79,11 @@
   // 원뿔·원기둥 같은 입체도형 차시인지 (이때만 원뿔 친구·원뿔 도식을 써요, 1.5.6)
   let CUR_CONE = false;
   const coneLesson = (L) => { const m = (L && L.meta) || {}; return /수학/.test(m.subject || '') && /원뿔|원기둥|입체/.test((m.unit || '') + ' ' + (m.lessonTitle || '')); };
+  // 1.6.1: 원뿔 친구·'원뿔의 모선과 높이' 도식은 차시 이름에 원뿔이 있을 때만 (원기둥·구 차시에는 안 맞아요)
+  const coneFace = (L) => { const m = (L && L.meta) || {}; return coneLesson(L) && (/원뿔/.test(m.lessonTitle || '') || !m.lessonTitle); };
   function character(point, mood, L) {
     if (THEME && THEME.character) return `<img class="chara chara-img sway" src="${THEME.character}" alt="캐릭터">`;
-    if (L && !coneLesson(L)) return ''; // 1.5.6: 단원에 맞는 캐릭터가 없으면 넣지 않아요
+    if (L && !coneFace(L)) return ''; // 1.5.6: 단원에 맞는 캐릭터가 없으면 넣지 않아요
     const face = mood === 'wow'
       ? `<circle cx="168" cy="250" r="11" fill="${INK}"/><circle cx="232" cy="250" r="11" fill="${INK}"/><ellipse cx="200" cy="292" rx="16" ry="20" fill="${INK}"/>`
       : `<circle cx="168" cy="248" r="11" fill="${INK}"/><circle cx="232" cy="248" r="11" fill="${INK}"/><path d="M174 284 Q200 308 226 284" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/>` +
@@ -286,7 +288,7 @@
       const pts = s.points.map((p, k) => `<li class="rise" style="--i:${k + 2}"><span class="num">${k + 1}</span><span>${esc(p)}</span></li>`).join('');
       return `${titleBlock(s)}
         <div class="split">
-          <figure class="art grow${s.photo && okImg(s.photo.src) ? ' zoomable' : ''}" data-cap="${esc(s.title)}">${s.photo && okImg(s.photo.src) ? art(s.photo, '', L.meta.point, s.title) : coneLesson(L) ? coneGenHeight(L.meta.point) : keyMap(s, L.meta.point)}</figure>
+          <figure class="art grow${s.photo && okImg(s.photo.src) ? ' zoomable' : ''}" data-cap="${esc(s.title)}">${s.photo && okImg(s.photo.src) ? art(s.photo, '', L.meta.point, s.title) : coneFace(L) ? coneGenHeight(L.meta.point) : keyMap(s, L.meta.point)}</figure>
           <div class="col">
             <ol class="points">${pts}</ol>
             <p class="conclusion rise" style="--i:6">${esc(s.conclusion)}</p>
@@ -1264,7 +1266,7 @@ ${acts}
     add('교육', '활동지 학습 문제가 질문형이에요', (L.worksheet.problem || '').trim().endsWith('?'), '');
     const tools = L.slides.filter((s) => ['sort', 'parts3d', 'revolve', 'quiz', 'tool'].includes(s.type)).length;
     add('디자인', '직접 해 보는 도구가 2개 이상이에요', tools >= 2, tools + '개 + 타이머·발표자 뽑기');
-    add('디자인', '표지에 큰 그림이 있어요', L.slides[0] && L.slides[0].type === 'cover', coneLesson(L) ? '웃는 원뿔 친구' : '웃는 말풍선 친구');
+    add('디자인', '표지에 큰 그림이 있어요', L.slides[0] && L.slides[0].type === 'cover', coneFace(L) ? '웃는 원뿔 친구' : '웃는 말풍선 친구');
     add('디자인', '포인트 색을 하나만 써요', /^#[0-9A-Fa-f]{6}$/.test(L.meta.point || ''), L.meta.point);
     const long = L.slides.filter((s) => (s.points || s.tasks || []).length > 3);
     add('콘텐츠', '한 화면 목록이 3개 이하예요', !long.length, long.length ? long.length + '장 고치기' : '');

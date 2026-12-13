@@ -1,5 +1,5 @@
 /* 렉시오 365 · 수업 JSON → 전자칠판 슬라이드 HTML + A4 활동지 HTML
- * 버전 1.5.6 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
+ * 버전 1.8.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
  * Claude가 돌려준 수업 JSON(sample-lesson.js 모양)을 정해진 틀로 그려요.
  * 같은 코드가 브라우저(앱 미리보기)와 node(샘플 파일 만들기)에서 모두 돌아요.
  */
@@ -675,7 +675,7 @@ body.editing .slide .hl{background-size:100% 34%}
     const refit = (keep) => fitSlide(slides[cur], keep);
     window.addEventListener('resize', () => { fit(); refit(); }); fit();
     try { window.parent && window.parent !== window && window.parent.addEventListener('resize', () => setTimeout(reserveX, 50)); } catch (e) {}
-    stage.addEventListener('click', () => requestAnimationFrame(() => requestAnimationFrame(() => refit(true))));
+    stage.addEventListener('click', () => setTimeout(() => refit(true), 240)); // 1.8.0: 눌림 효과(살짝 내려감)가 끝난 뒤에 재요
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => refit());
 
     /* 넘기기 */
@@ -1167,7 +1167,7 @@ ${t.sparkles ? `.slide::after{content:"";position:absolute;right:120px;top:120px
 </div>
 <script>window.LESSON=${JSON.stringify(L).replace(/</g, '\\u003c')};</script>
 <script>{(${deckRuntime.toString()})();}</script>
-${hasTool && TOOLS ? `<script>{window.__toolGeo=(${TOOLS.geo.toString()})();(${TOOLS.runtime.toString()})();(${(TOOLS.runtimeMore || function () {}).toString()})();}</script>` : ''}
+${hasTool && TOOLS ? `<script>{window.__toolGeo=(${TOOLS.geo.toString()})();(${TOOLS.runtime.toString()})();(${(TOOLS.runtimeMore || function () {}).toString()})();(${(TOOLS.runtimePlus || function () {}).toString()})();}</script>` : ''}
 </body></html>`, THEME && THEME.font);
   }
 

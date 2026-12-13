@@ -1,5 +1,5 @@
 /* 렉시오 365 · 수업 도구 부품 (슬라이드 type "tool")
- * 버전 1.5.6 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
+ * 버전 1.8.0 · 제작자: 김동규 · © 2026 김동규. All rights reserved.
  * 수업 JSON의 슬라이드 { "type":"tool", "tool":"chart", ...설정 } 을 그리고(render), 전자칠판에서 움직이게(runtime) 해요.
  * runtime은 문자열로 슬라이드 HTML 안에 들어가므로 바깥 변수를 쓰지 않아요.
  */
@@ -7,6 +7,7 @@
   'use strict';
   /* 늘린 36가지 도구 (tools-more.js) */
   const More = root.LexioToolsMore || (typeof require === 'function' ? require('./tools-more.js') : null);
+  const Plus = root.LexioToolsPlus || (typeof require === 'function' ? require('./tools-plus.js') : null);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const int = (v, d) => { const n = Math.round(+v); return isFinite(n) ? n : d; };
   const num = (v) => { const n = +v; return isFinite(n) ? n : 0; };
@@ -35,6 +36,7 @@
     { tool: 'double_line', name: '이중 수직선', set: 'top{name,unit}, bottom{name,unit}, base[위 값,아래 값], ticks(2~8), ask(정답을 가릴 눈금 번호)' },
   ];
   if (More) SPEC.push(...More.SPEC);
+  if (Plus) SPEC.push(...Plus.SPEC);
   /* 다음 버전에서 늘릴 도구 (v1.4.0에서 모두 만들어 지금은 비어 있어요) */
   const LATER = [];
 
@@ -69,6 +71,7 @@
     { tool: 'double_line', name: '이중 수직선', subj: ['수학'] },
   ];
   if (More) { CATALOG.push(...More.CATALOG); Object.keys(More.ICONS).forEach((k) => { if (!ICONS[k]) ICONS[k] = More.ICONS[k]; }); }
+  if (Plus) { CATALOG.push(...Plus.CATALOG); Object.keys(Plus.ICONS).forEach((k) => { if (!ICONS[k]) ICONS[k] = Plus.ICONS[k]; }); }
   const LATER_LIST = LATER.map((x) => { const i = x.indexOf(' '), id = x.slice(0, i); return { tool: id, name: x.slice(i + 1), subj: ['공통'], soon: true }; });
   const toolIcon = (id) => L1(ICONS[id] || ICONS[(LATER_LIST.find((x) => x.tool === id) || { subj: ['공통'] }).subj[0]] || ICONS.공통);
   const toolName = (id) => ((CATALOG.find((x) => x.tool === id) || {}).name || id);
@@ -101,7 +104,7 @@
       fraction_bar: { a: [3, 4], b: [3, 1], title: '3/4 ÷ 3은 얼마일까요?', hl: '얼마' },
       double_line: { top: { name: '설탕', unit: 'g' }, bottom: { name: '물', unit: 'mL' }, base: [15, 100], ticks: 6, ask: 4, title: '설탕이 60g이면 물은 얼마일까요?', hl: '얼마' },
     };
-    return Object.assign({ type: 'tool', tool: id, label: toolName(id) }, D[id] || (More && More.demo(id, meta)) || { title: toolName(id) + '을 해 볼까요?' });
+    return Object.assign({ type: 'tool', tool: id, label: toolName(id) }, D[id] || (More && More.demo(id, meta)) || (Plus && Plus.demo(id, meta)) || { title: toolName(id) + '을 해 볼까요?' });
   }
   /* 차시에 맞는 추천 도구 1~3개 (서버가 고르지 못했을 때 쓰는 기본값) */
   function recommend(meta) {
@@ -113,6 +116,7 @@
     if (/원기둥|원뿔|입체|공간/.test(t)) { add('solid3d'); if (/원기둥|원뿔/.test(t)) add('net_fold'); }
     if (/그래프|자료|통계|기후|인구|백분율/.test(t)) add('chart');
     if (/가능성|경우의 수/.test(t)) add('dice');
+    if (Plus) Plus.recommend(meta).forEach(add);
     if (More) More.recommend(meta).forEach(add);
     // 1.5.6: 타이머·발표자 뽑기·점수판·모둠 나누기는 진행용이라 추천하지 않아요(슬라이드 아래 도구 줄에 늘 있어요)
     return out.filter((id) => PROC.indexOf(id) < 0).slice(0, 3);
@@ -346,7 +350,7 @@
   function niceStep(v) { const p = Math.pow(10, Math.floor(Math.log10(v || 1))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
 
   function render(s, L) {
-    const f = R[s.tool] || (More && More.R[s.tool]);
+    const f = R[s.tool] || (More && More.R[s.tool]) || (Plus && Plus.R[s.tool]);
     if (!f) return '';
     return `<div class="tw tw-${esc(s.tool)} rise" style="--i:2" data-nodrag data-tool="${esc(s.tool)}">${f(s, { point: L.meta.point, classSize: L.meta.classSize })}</div>`;
   }
@@ -455,7 +459,7 @@
 .dl-read{flex:1;font-size:52px;min-width:0}
 .dl .slider input{flex:none;width:620px}.dl .slider .big-btn{align-self:auto}
 .slide[data-type=tool]::after{display:none}
-` + (More ? More.css() : '');
+` + (More ? More.css() : '') + (Plus ? Plus.css() : '');
   }
 
   /* 입체도형·전개도 계산 (슬라이드 안과 node 시험에서 함께 써요) */
@@ -601,6 +605,13 @@
     const PC = L.meta.point;
     const tintC = (hex, a) => { const n = parseInt(hex.slice(1), 16), m = (c) => Math.round(255 - (255 - c) * a); return 'rgb(' + m(n >> 16) + ',' + m((n >> 8) & 255) + ',' + m(n & 255) + ')'; };
     const rnd = (n) => Math.floor(Math.random() * n);
+    /* 1.8.0: 빛을 받은 면 색 (lam 0~1: 빛을 정면으로 받을수록 1) */
+    const LT = (() => { const v = [-0.48, 0.68, 0.56], l = Math.hypot(...v); return v.map((x) => x / l); })();
+    const rgbOf = (hex, a) => { const n = parseInt(hex.slice(1), 16), m = (c) => 255 - (255 - c) * a; return [m(n >> 16), m((n >> 8) & 255), m(n & 255)]; };
+    const litC = (c, lam) => { const d = 0.66 + 0.34 * lam, w = Math.max(0, lam - 0.62) * 0.55; return 'rgb(' + c.map((x) => Math.round(Math.min(255, x * d + (255 - x * d) * w))).join(',') + ')'; };
+    const nrm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+    const lamOf = (n) => Math.max(0, n[0] * LT[0] + n[1] * LT[1] + n[2] * LT[2]);
+    let uid = 0;
 
     /* 점수판 */
     $$('.tw-scoreboard').forEach((tw) => {
@@ -724,33 +735,45 @@
       let kind = view.dataset.kind, n = +view.dataset.n, PRT = {}; try { PRT = JSON.parse(pb.dataset.parts); } catch (e) {}
       const box = $('.part-box', tw); let parts = {};
       const st = { yaw: -0.55, pitch: 0.34, part: null, touched: false }, K = 52;
-      const SOFT = tintC(PC, 0.14), SOFT2 = tintC(PC, 0.3), HI = tintC(PC, 0.62);
+      const C_SIDE = rgbOf(PC, 0.3), C_BASE = rgbOf(PC, 0.52), C_HI = rgbOf(PC, 0.9), HI = tintC(PC, 0.62), ID = 's3' + (++uid);
+      const DEFS = `<defs><filter id="${ID}b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+        <radialGradient id="${ID}g" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="${tintC(PC, 0.32)}"/><stop offset="1" stop-color="${tintC(PC, 0.78)}"/></radialGradient></defs>`;
       let M = kind === 'sphere' ? null : solidMesh(kind, n, c.dims);
       const pt = (p) => (p[0] * K).toFixed(1) + ' ' + (-p[1] * K).toFixed(1);
+      /* 바닥 그림자: 입체 아래 바닥에 흐린 원 (빛이 왼쪽 위에서 와요) */
+      function ground(R, y) {
+        if (st.pitch < 0.06) return '';
+        const ring = Array.from({ length: 40 }, (_, i) => { const a = (2 * Math.PI * i) / 40; return rot([R * Math.cos(a) + 0.7, y, R * Math.sin(a) - 0.5], st.yaw, st.pitch); });
+        return `<path d="M${ring.map(pt).join('L')}Z" fill="#1E2733" fill-opacity=".2" filter="url(#${ID}b)"/>`;
+      }
       function draw() {
-        const part = st.part; let out = '';
+        const part = st.part; let out = DEFS;
         if (!M) { // 구
           const Rr = 5.2, ring = Array.from({ length: 72 }, (_, i) => { const a = (2 * Math.PI * i) / 72; return rot([Rr * Math.cos(a), 0, Rr * Math.sin(a)], st.yaw, st.pitch); });
-          out += `<circle cx="0" cy="0" r="${Rr * K}" fill="${SOFT}" stroke="#191F28" stroke-width="5"/>`;
-          ring.forEach((p, i) => { const q = ring[(i + 1) % 72], back = p[2] + q[2] < 0; out += `<path d="M${pt(p)}L${pt(q)}" stroke="${back ? '#8B95A1' : '#191F28'}" stroke-width="${back ? 3 : 4}" ${back ? 'stroke-dasharray="8 10"' : ''} stroke-linecap="round"/>`; });
+          out += ground(Rr * 0.9, -Rr - 0.2);
+          out += `<circle cx="0" cy="0" r="${Rr * K}" fill="url(#${ID}g)"/><circle cx="0" cy="0" r="${Rr * K}" fill="none" stroke="#1E2733" stroke-width="4.5"/>`;
+          ring.forEach((p, i) => { const q = ring[(i + 1) % 72], back = p[2] + q[2] < 0; out += `<path d="M${pt(p)}L${pt(q)}" stroke="${back ? '#9AA4B0' : '#1E2733'}" stroke-width="${back ? 3 : 4}" ${back ? 'stroke-dasharray="8 10"' : ''} stroke-linecap="round"/>`; });
           if (part === 'radius') { const e = rot([Rr * Math.cos(0.5), 0, Rr * Math.sin(0.5)], st.yaw, st.pitch); out += `<path d="M0 0L${pt(e)}" stroke="${PC}" stroke-width="10" stroke-linecap="round"/><circle cx="${(e[0] * K).toFixed(1)}" cy="${(-e[1] * K).toFixed(1)}" r="12" fill="${PC}"/>`; }
-          out += `<circle cx="0" cy="0" r="${part === 'center' || part === 'radius' ? 16 : 9}" fill="${part === 'center' ? PC : '#191F28'}"/>`;
+          out += `<circle cx="0" cy="0" r="${part === 'center' || part === 'radius' ? 16 : 9}" fill="${part === 'center' ? PC : '#1E2733'}"/>`;
           svg.innerHTML = out; return;
         }
         const P = M.V.map((v) => rot(v, st.yaw, st.pitch));
-        const front = M.F.map((f) => { const n0 = cross(sub(P[f.p[1]], P[f.p[0]]), sub(P[f.p[2]], P[f.p[0]])); return n0[2] > 0; });
+        const NF = M.F.map((f) => nrm3(cross(sub(P[f.p[1]], P[f.p[0]]), sub(P[f.p[2]], P[f.p[0]]))));
+        const front = NF.map((v) => v[2] > 0);
         const vis = (e) => e.f.some((fi) => front[fi]);
         const keep = (e) => !M.curved || M.F[e.f[0]].role !== M.F[e.f[1]].role || front[e.f[0]] !== front[e.f[1]];
-        const eCol = part === 'edge' ? PC : '#191F28';
-        M.E.forEach((e) => { if (!keep(e) || vis(e)) return; out += `<path d="M${pt(P[e.a])}L${pt(P[e.b])}" stroke="${part === 'edge' ? PC : '#8B95A1'}" stroke-width="${part === 'edge' ? 5 : 3}" stroke-dasharray="10 12" stroke-linecap="round"/>`; });
+        const eCol = part === 'edge' ? PC : '#1E2733';
+        let miny = 0, maxr = 0; M.V.forEach((v) => { miny = Math.min(miny, v[1]); maxr = Math.max(maxr, Math.hypot(v[0], v[2])); });
+        out += ground(maxr * 0.95, miny - 0.05);
         M.F.forEach((f, fi) => {
           if (!front[fi]) return;
-          const hi = part === f.role;
-          const fill = hi ? HI : (f.role === 'base' ? SOFT2 : SOFT);
+          const hi = part === f.role, fill = litC(hi ? C_HI : (f.role === 'base' ? C_BASE : C_SIDE), lamOf(NF[fi]));
           out += `<path d="M${f.p.map((i) => pt(P[i])).join('L')}Z" fill="${fill}" stroke="${fill}" stroke-width="1.5" stroke-linejoin="round"/>`;
         });
         if (part === 'base') M.F.forEach((f, fi) => { if (f.role === 'base' && !front[fi]) out += `<path d="M${f.p.map((i) => pt(P[i])).join('L')}Z" fill="${PC}" fill-opacity=".22" stroke="${PC}" stroke-width="4" stroke-dasharray="10 10" stroke-linejoin="round"/>`; });
-        M.E.forEach((e) => { if (!keep(e) || !vis(e)) return; out += `<path d="M${pt(P[e.a])}L${pt(P[e.b])}" stroke="${eCol}" stroke-width="${part === 'edge' ? 9 : 5}" stroke-linecap="round"/>`; });
+        /* 1.8.0: 보이지 않는 모서리는 교과서처럼 면 위에 점선으로 그려요 */
+        M.E.forEach((e) => { if (!keep(e) || vis(e)) return; out += `<path d="M${pt(P[e.a])}L${pt(P[e.b])}" stroke="${part === 'edge' ? PC : '#5B6573'}" stroke-width="${part === 'edge' ? 5 : 3}" stroke-dasharray="9 11" stroke-linecap="round" opacity="${part === 'edge' ? 0.9 : 0.55}"/>`; });
+        M.E.forEach((e) => { if (!keep(e) || !vis(e)) return; out += `<path d="M${pt(P[e.a])}L${pt(P[e.b])}" stroke="${eCol}" stroke-width="${part === 'edge' ? 9 : 4.5}" stroke-linecap="round"/>`; });
         if (part === 'height') {
           const a = rot(M.topC, st.yaw, st.pitch), b = rot(M.botC, st.yaw, st.pitch);
           out += `<path d="M${pt(a)}L${pt(b)}" stroke="${PC}" stroke-width="8" stroke-dasharray="4 16" stroke-linecap="round"/><circle cx="${(b[0] * K).toFixed(1)}" cy="${(-b[1] * K).toFixed(1)}" r="9" fill="${PC}"/><circle cx="${(a[0] * K).toFixed(1)}" cy="${(-a[1] * K).toFixed(1)}" r="9" fill="${PC}"/>`;
@@ -800,8 +823,8 @@
       const list = CUBE_NETS.map((x) => ({ cells: x, ok: true })).concat(WRONG_NETS.map((x) => ({ cells: x, ok: false })));
       let ni = c.net === 'wrong' ? CUBE_NETS.length : Math.max(0, Math.min(CUBE_NETS.length - 1, Math.round(+c.net || 0)));
       const st = { yaw: 0.45, pitch: 0.8, touched: false };
-      const COLS = [0.5, 0.3, 0.3, 0.3, 0.3, 0.3].map((a, i) => tintC(i ? ['#FF9F43', '#2EC4B6', '#8B5CF6', '#F06595', '#4DABF7'][(i - 1) % 5] : PC, i ? 0.38 : a));
-      const SIDE = tintC(PC, 0.34), BASE = tintC('#FF9F43', 0.42);
+      const COLS = [0.5, 0.3, 0.3, 0.3, 0.3, 0.3].map((a, i) => rgbOf(i ? ['#FF9F43', '#2EC4B6', '#8B5CF6', '#F06595', '#4DABF7'][(i - 1) % 5] : PC, i ? 0.42 : a));
+      const SIDE = rgbOf(PC, 0.36), BASE = rgbOf('#FF9F43', 0.46), BACK = [222, 226, 231];
       let net, K = 100, cheered = false;
       const dimv = (i, d, lo, hi) => { const v = Array.isArray(c.dims) ? +c.dims[i] : NaN; return isFinite(v) && v > 0 ? Math.max(lo, Math.min(hi, v)) : d; };
       function build() {
@@ -824,11 +847,14 @@
         const P = faces.map((poly) => poly.map((p) => rot(sub(p, ctr), st.yaw, st.pitch)));
         const order = P.map((poly, i) => ({ i, z: mean(poly)[2] })).sort((a, b) => a.z - b.z);
         svg.innerHTML = order.map(({ i }) => {
-          const poly = P[i], n0 = cross(sub(poly[1], poly[0]), sub(poly[2], poly[0])), up = n0[2] < 0, ed = net.edges && net.edges[i];
-          const fill = up ? (net.curved ? (net.role[i] === 'base' ? BASE : SIDE) : COLS[i % COLS.length]) : '#E5E8EB';
-          if (!ed) return `<path d="M${poly.map(P2).join('L')}Z" fill="${fill}" stroke="#191F28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
+          const poly = P[i], n0 = nrm3(cross(sub(poly[1], poly[0]), sub(poly[2], poly[0]))), up = n0[2] < 0, ed = net.edges && net.edges[i];
+          const lam = lamOf(up ? n0.map((x) => -x) : n0);
+          const col = net.curved ? (net.role[i] === 'base' ? BASE : SIDE) : COLS[i % COLS.length];
+          /* 1.8.0: 접으면 바깥으로 오는 뒷면도 같은 색(조금 차분하게)으로 칠해 입체가 회색으로 보이지 않게 해요 */
+          const fill = litC(up ? col : col.map((x, k) => Math.round(x * 0.82 + BACK[k] * 0.18)), lam);
+          if (!ed) return `<path d="M${poly.map(P2).join('L')}Z" fill="${fill}" stroke="#1E2733" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>`;
           let e = ''; ed.forEach((on, j) => { if (on) e += 'M' + P2(poly[j]) + 'L' + P2(poly[(j + 1) % poly.length]); });
-          return `<path d="M${poly.map(P2).join('L')}Z" fill="${fill}" stroke="${fill}" stroke-width="2" stroke-linejoin="round"/>` + (e ? `<path d="${e}" fill="none" stroke="#191F28" stroke-width="5" stroke-linecap="round"/>` : '');
+          return `<path d="M${poly.map(P2).join('L')}Z" fill="${fill}" stroke="${fill}" stroke-width="2" stroke-linejoin="round"/>` + (e ? `<path d="${e}" fill="none" stroke="#1E2733" stroke-width="4.5" stroke-linecap="round"/>` : '');
         }).join('');
         if (f >= 0.999) {
           const cs = faces.map((poly) => mean(poly)); let overlap = false;
@@ -874,7 +900,8 @@
   }
 
   const runtimeMore = More ? More.runtime : function () {};
-  const api = { PROC, SPEC, LATER, SUBJECTS, CATALOG, LATER_LIST, toolIcon, toolName, isTool, demoSlide, recommend, render, css, runtime, runtimeMore, geo, solidName };
+  const runtimePlus = Plus ? Plus.runtime : function () {};
+  const api = { PROC, SPEC, LATER, SUBJECTS, CATALOG, LATER_LIST, toolIcon, toolName, isTool, demoSlide, recommend, render, css, runtime, runtimeMore, runtimePlus, geo, solidName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.LexioTools = api;
 })(typeof window !== 'undefined' ? window : globalThis);

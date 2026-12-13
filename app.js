@@ -1,5 +1,5 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.6.1
+ * 버전: 1.8.0
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
@@ -26,7 +26,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.7.2';
+const APP_VERSION = '1.8.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1648,6 +1648,7 @@ const TS_LABEL = {
   center: '가운데 낱말', branches: '가지', figure: '그림', labels: '이름표', spots: '이름표 자리', problem: '문제', question: '질문', options: '보기', hide: '공개 전까지 결과 가리기',
   remove: '나온 칸 빼기', columns: '묶음 이름', notes: '처음 붙일 쪽지', size: '모둠 수', bpm: '빠르기(BPM)', beats: '박 수', sub: '한 박을 나누는 수', pattern: '칸마다 소리 (0, 1, 2)',
   bar: '막대그래프', line: '꺾은선그래프', pie: '원그래프', band: '띠그래프', pict: '그림그래프',
+  octaves: '옥타브 수', song: '따라 칠 계이름', mark: '색칠할 계이름', meter: '한 마디 박 수', jangdan: '장단', range: '옥타브 범위', group: '악기 묶음', tempo: '빠르기', bars: '마디 수', scale: '음계', bg: '판 배경', title: '제목', day: '음력 날짜', evening: '저녁 하늘 보이기',
 };
 const TS_OPT = {
   bar: '막대그래프', line: '꺾은선그래프', pie: '원그래프', band: '띠그래프', pict: '그림그래프', prism: '각기둥', pyramid: '각뿔', cube: '정육면체', cuboid: '직육면체', cylinder: '원기둥',
@@ -1657,6 +1658,7 @@ const TS_OPT = {
   root: '뿌리', stem: '줄기', leaf: '잎', all: '모두', plant: '식물', flower: '꽃', circle: '원', litmus: '리트머스 종이', btb: 'BTB 용액', phenol: '페놀프탈레인 용액', cabbage: '붉은 양배추 지시약',
   frac_div: '분수 ÷ 분수', nat_frac: '자연수 ÷ 분수', dec_div: '소수 ÷ 소수', mul2: '두 수의 곱',
   volume: '부피', surface: '겉넓이', digest: '소화 기관', breath: '호흡 기관',
+  solfa: '도레미', korean: '국악기', hangul: '다라마', letter: 'CDE', none: '이름 끄기', make: '만들기', echo: '따라 치기', semachi: '세마치장단', gutgeori: '굿거리장단', jajinmori: '자진모리장단', see: '보고 맞히기', hear: '듣고 맞히기', listen: '들어 보기', quiz: '맞히기', western: '서양 악기', adagio: '아다지오(느리게)', andante: '안단테(조금 느리게)', moderato: '모데라토(보통 빠르게)', allegro: '알레그로(빠르게)', penta: '5음 음계', plain: '빈 판', grid: '모눈', lines: '줄', staff: '오선', sun: '햇빛 모으기', object: '물체 보기',
 };
 const TS_TRUE = ['switch']; // 비워 두면 '예'로 보는 칸
 function tsSplitTop(str) {

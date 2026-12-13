@@ -1,5 +1,5 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.6.0
+ * 버전: 1.6.1
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
@@ -7,6 +7,7 @@
  * 1.3.1: 캐릭터 칸을 템플릿 칸과 같은 사각형으로.
  * 1.3.2: 올린 템플릿 표지 썸네일·크게 보기, 도구함 화면, 수업안 추천 도구 바꾸기, 꼬릿말 가운데.
  * 1.5.5: 오른쪽 위 이름이 '? 선생님'으로 나오던 것 고침(서버 'me' 응답 모양), '다시 짜기·다시 만들기' 아이콘을 두 화살표로.
+ * 1.6.1: 'AI 없이 만들기' 뼈대에 지도서에서 뽑은 학습 목표·주요 활동을 넣어요(lesson-data.js, 시트 H·I칸). 지금은 수학 6-2 6단원만 있어요.
  * 1.6.0: 선생님이 손으로 고치는 기능. 흰 바탕 기본 템플릿 3가지(깔끔한 파랑·연두 띠·주황 테두리, 글씨체 포함), 크게 보기·수업함의 '직접 고치기'(글자 고치기·옮기기·크기,
  *        도구 옮기기·크기, 가로·세로 화면 따로 기억), 'AI 없이 만들기'(단원·차시 이름으로 뼈대), 중간 저장(자동 저장 + 버튼, 서버 1.6.7이면 다른 기기에서도 이어서).
  * 1.5.12: 슬라이드 겹침 고침(쪽 번호와 닫기 버튼, 표지 제목 크기·사진 출처, 투표 칸·−/+ 크기, 분류 카드가 칸을 덮던 것), 글이 넘치면 그 장 글자를 줄여 맞춤,
@@ -25,7 +26,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -197,18 +198,18 @@ function staticLessons(u, g) {
   const k = normName(u.name), su = list.find((x) => normName(x.name) === k);
   if (!su || !su.lessons.length) return null;
   const out = []; let next = 1;
-  su.lessons.forEach(([r, t]) => {
+  su.lessons.forEach(([r, t, goals, acts]) => {
     const a = String(r).split('~').map((x) => parseInt(x, 10)).filter((x) => x > 0);
     if (!a.length) return;
     const from = a[0], to = Math.max(from, a[a.length - 1]);
     for (; next < from; next++) out.push({ n: next, r: String(next), t: '' }); /* 시트에 없는 차시는 번호만 */
     if (out.some((x) => x.n === from)) return;
-    out.push({ n: from, r: to > from ? `${from}~${to}` : String(from), t: String(t || '') });
+    out.push({ n: from, r: to > from ? `${from}~${to}` : String(from), t: String(t || ''), goals: goals || [], acts: acts || [] });
     next = Math.max(next, to + 1);
   });
   return out.length ? out : null;
 }
-/* 차시 칸 항목: { n: 차시 번호, r: '5~6'처럼 보이는 차시, t: 차시 이름(없으면 '') } */
+/* 차시 칸 항목: { n: 차시 번호, r: '5~6'처럼 보이는 차시, t: 차시 이름(없으면 ''), goals·acts: 지도서에서 뽑은 학습 목표·주요 활동(1.6.1, 없으면 []) } */
 function lessonItems(u, g) {
   return staticLessons(u, g) || lessonsOf(u, g).map((t, i) => ({ n: i + 1, r: String(i + 1), t: /^\d+차시$/.test(t) ? '' : t }));
 }
@@ -1338,10 +1339,16 @@ function askTitle(t, unitName) {
 }
 function manualLesson() {
   const r = request(), g = curGuide(), u = curUnit(g), b = bookById(r.book);
+  /* 1.6.1: 지도서에서 뽑아 둔 학습 목표·주요 활동이 있으면 뼈대에 넣어요(없으면 예전처럼 빈 칸 글) */
+  const li = lessonItems(u, g).find((x) => x.n === r.lessonNo) || {};
+  const goals = (li.goals || []).map((x) => x.replace(/\.$/, '')), acts = li.acts || [];
+  const selfOf = (x) => { const y = x.replace(/ 수 있다$/, ' 수 있어요').replace(/이해한다$/, '이해해요').replace(/안다$/, '알아요').replace(/가진다$/, '가져요');
+    return y === x ? '' : y + '.'; };
+  const selfs = goals.map(selfOf).filter(Boolean).slice(0, 3);
   const unitName = String(u.name || '').replace(/^\d+\.\s*/, '');
   const q = askTitle(r.lessonTitle, unitName);
   const meta = { grade: 6, semester: (b && b.sem) || sem, subject: r.subject, unit: r.unit, lessonNo: r.lessonNo, lessonRange: r.lessonRange,
-    lessonTitle: r.lessonTitle, standard: '', pages: '', goal: '', minutes: r.minutes, classSize: r.classSize,
+    lessonTitle: r.lessonTitle, standard: '', pages: '', goal: goals.map((x) => x + '.').join(' '), minutes: r.minutes, classSize: r.classSize,
     point: SUBJECT_COLOR[r.subject] || '#0E8A6B', manual: true };
   const picks = TL.recommend(meta).filter((id) => TL.PROC.indexOf(id) < 0).slice(0, 2);
   const photo = (s) => ({ search: (unitName + ' ' + String(r.lessonTitle || '').replace(/\d+차시/, '')).trim().slice(0, 60), ai: '' });
@@ -1349,19 +1356,25 @@ function manualLesson() {
     { type: 'cover', label: `6학년 ${r.subject} · ${u.no}단원 ${unitName} · ${r.lessonRange}차시`, title: q, hl: pickHl(q), sub: '함께 알아봐요' },
     { type: 'hook', label: '생각 열기', title: '오늘은 무엇을 알아볼까요?', hl: '무엇을', body: '사진을 보고 떠오르는 것을 이야기해 보세요.', photoQuery: photo(),
       reveal: { button: '학습 문제 볼까요', text: q } },
-    { type: 'concept', label: '개념 정리', title: '오늘 알게 된 것은 무엇일까요?', hl: '무엇', points: ['첫 번째로 알게 된 것', '두 번째로 알게 된 것', '세 번째로 알게 된 것'], conclusion: '오늘 배운 것을 한 문장으로 정리해요.' },
-    { type: 'activity', label: '함께 해 보기 · 5분', title: '친구와 무엇을 나눠 볼까요?', hl: '무엇을', tasks: ['짝과 오늘 배운 내용을 말해요.', '알게 된 것을 활동지에 적어요.', '모둠에서 한 명이 발표해요.'], minutes: 5 },
+    goals.length
+      ? { type: 'concept', label: '학습 목표', title: '오늘은 무엇을 할 수 있게 될까요?', hl: '무엇을', points: goals.slice(0, 3), conclusion: '오늘 배운 것을 한 문장으로 정리해요.' }
+      : { type: 'concept', label: '개념 정리', title: '오늘 알게 된 것은 무엇일까요?', hl: '무엇', points: ['첫 번째로 알게 된 것', '두 번째로 알게 된 것', '세 번째로 알게 된 것'], conclusion: '오늘 배운 것을 한 문장으로 정리해요.' },
+    acts.length
+      ? { type: 'activity', label: '함께 해 보기 · 5분', title: '무엇을 해 볼까요?', hl: '무엇을', tasks: acts.slice(0, 3), minutes: 5 }
+      : { type: 'activity', label: '함께 해 보기 · 5분', title: '친구와 무엇을 나눠 볼까요?', hl: '무엇을', tasks: ['짝과 오늘 배운 내용을 말해요.', '알게 된 것을 활동지에 적어요.', '모둠에서 한 명이 발표해요.'], minutes: 5 },
   ];
   const n = slides.length + picks.length;
   return {
     id: 'draft', meta, slides,
-    plan: { flow: [{ step: '도입', min: 5, what: '생각 열기, 학습 문제 확인', slides: '1~2' }, { step: '전개', min: r.minutes - 15, what: '도구로 직접 해 보기, 개념 정리', slides: `3~${n - 1}` }, { step: '정리', min: 10, what: '짝 활동, 발표', slides: String(n) }],
+    plan: { flow: [{ step: '도입', min: 5, what: '생각 열기, 학습 문제 확인', slides: '1~2' }, { step: '전개', min: r.minutes - 15, what: acts.length ? acts.join(', ') : '도구로 직접 해 보기, 개념 정리', slides: `3~${n - 1}` }, { step: '정리', min: 10, what: '짝 활동, 발표', slides: String(n) }],
       questions: [q], tools: picks.map((id) => TL.toolName(id)), materials: [], toolPicks: picks, toolRec: picks.slice(), manual: true },
     worksheet: { problem: q, acts: [
-      { title: '활동 1. 오늘 알게 된 것은 무엇인가요?', guide: '알게 된 것을 세 가지 써 보세요.', kind: 'lines', lines: 4 },
-      { title: '활동 2. 친구의 생각은 어땠나요?', guide: '친구에게 들은 내용을 써 보세요.', kind: 'lines', lines: 3 },
+      acts[0] ? { title: `활동 1. ${acts[0]}`, guide: '해 본 것과 알게 된 것을 써 보세요.', kind: 'lines', lines: 4 }
+        : { title: '활동 1. 오늘 알게 된 것은 무엇인가요?', guide: '알게 된 것을 세 가지 써 보세요.', kind: 'lines', lines: 4 },
+      acts[1] ? { title: `활동 2. ${acts[1]}`, guide: '해 본 것과 알게 된 것을 써 보세요.', kind: 'lines', lines: 3 }
+        : { title: '활동 2. 친구의 생각은 어땠나요?', guide: '친구에게 들은 내용을 써 보세요.', kind: 'lines', lines: 3 },
       { title: '생각 넓히기. 더 알고 싶은 것은 무엇인가요?', guide: '궁금한 점을 써 보세요.', kind: 'lines', lines: 2 }],
-      self: ['오늘 배운 내용을 말할 수 있어요.', '친구와 생각을 나눌 수 있어요.'] },
+      self: selfs.length ? selfs : ['오늘 배운 내용을 말할 수 있어요.', '친구와 생각을 나눌 수 있어요.'] },
   };
 }
 $('#toManual').addEventListener('click', () => {

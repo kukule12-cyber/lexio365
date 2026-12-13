@@ -147,7 +147,7 @@ function centreCheck(sl, win, S) {
     const lh = ink.bottom - ink.top; if (sh.height > lh * 4.5 && !el.closest('.tm-face,.t-face')) return; // 큰 칸 속 글은 위쪽 정렬일 수 있어요
     const tol = Math.max(3 * S, 0.06 * (ink.bottom - ink.top) + 1.5 * S);
     const dy = (ink.top + ink.bottom) / 2 - (sh.top + sh.bottom) / 2;
-    if (Math.abs(dy) > tol) out.push('세로 가운데 어긋남 ' + (dy / S).toFixed(1) + 'px: ' + name(el));
+    if (Math.abs(dy) > tol) out.push('세로 가운데 어긋남 ' + (dy / S).toFixed(1) + 'px: ' + name(el) + (qs.get('dbg') ? ' {tr=' + (el.style.translate || '-') + ' b=' + cs.borderTopWidth + '/' + cs.borderBottomWidth + ' p=' + cs.paddingTop + '/' + cs.paddingBottom + ' lh=' + cs.lineHeight + ' fz=' + cs.fontSize + ' ff=' + cs.fontFamily.slice(0,20) + ' sh=' + (shapeOf(el, win) && shapeOf(el, win).height.toFixed(1)) + ' ink=' + ((ink.bottom-ink.top)/S).toFixed(1) + '}' : ''));
     const centred = cs.textAlign === 'center' || win.getComputedStyle(el.parentElement).justifyContent === 'center' || cs.justifyContent === 'center';
     if (centred && sh.width < (ink.right - ink.left) * 4) { const dx = (ink.left + ink.right) / 2 - (sh.left + sh.right) / 2; if (Math.abs(dx) > Math.max(4 * S, tol)) out.push('가로 가운데 어긋남 ' + (dx / S).toFixed(1) + 'px: ' + name(el)); }
   });

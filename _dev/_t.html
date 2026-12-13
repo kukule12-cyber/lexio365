@@ -136,4 +136,4 @@ async function runAll() {
 document.getElementById('run').onclick = runAll;
 if (qs.get('view')) { (async () => { await mount(qs.get('size') || 'board'); const L = lesson(); const i = L.slides.findIndex((s) => (s.type === 'tool' ? s.tool : s.type) === qs.get('view')); show(i); })(); }
 else if (qs.get('auto')) runAll();
-</script><script>setInterval(function(){try{var e=frame&&frame.contentWindow.__errs;document.getElementById('errs').textContent=e&&e.length?('ERR '+e.length+': '+e.slice(-4).join(' | ')):''}catch(x){}},700)</script></body></html>
+</script><script>setInterval(function(){try{var e=frame&&frame.contentWindow.__errs;var dd=frame.contentDocument,v=dd.querySelector('.slide.on .jg-voc'),vb=dd.querySelector('.slide.on .jg-voice');document.getElementById('errs').textContent=(e&&e.length?('ERR '+e.length+': '+e.slice(-4).join(' | ')):'')+(v?(' VOC['+v.className+'|'+v.textContent+'|'+getComputedStyle(v).opacity+'|'+getComputedStyle(v).display+'|'+v.offsetWidth+'x'+v.offsetHeight+'] VB['+vb.className+']'):'')}catch(x){}},700)</script></body></html>

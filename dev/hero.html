@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>hero check</title>
+<style>body{font:13px monospace;margin:8px}iframe{border:1px solid #ccc;display:block;margin:6px 0 14px;background:#f2f2f7}#out{white-space:pre}</style>
+</head><body>
+<div id="out">running</div>
+<div id="frames"></div>
+<script>
+/* 첫 화면 초록 카드(시간·날씨)의 왼쪽·오른쪽 여백이 같은지, 카드 안 글이 안쪽 여백을 넘지 않는지 재요 (1.10.1) */
+const WIDTHS = [320, 360, 375, 393, 430, 600, 768, 1024, 1280, 1366, 1920];
+const ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
+const WX = '<div class="wx"><div class="wx-top"><svg class="wx-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 14.9A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.24"/></svg><b class="wx-t">9°</b></div>'
+  + '<div class="wx-d">고흥 · 이슬비</div><div class="wx-r"><span>' + ICON + '10°</span><span>' + ICON + '6°</span><span>' + ICON + '100%</span></div></div>';
+const qs = new URLSearchParams(location.search);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const src = await (await fetch('../index.html?r=' + Date.now())).text();
+  const doc = new DOMParser().parseFromString(src, 'text/html');
+  let css = Array.from(doc.querySelectorAll('style')).map((s) => s.textContent).join('\n');
+  if (qs.get('old')) css = css.replace('.hero-l{flex:1 1 auto;min-width:0}', '.hero-l{min-width:0}').replace('#hWx{margin-left:auto;flex:none;max-width:60%}', '#hWx{margin-left:auto;min-width:0}').replace('.hero{padding:1.15rem 1.2rem;gap:.8rem 1rem}', '.hero{padding:1.15rem 1.2rem}'); // 고치기 전 모습
+  const head = Array.from(doc.querySelectorAll('head link[rel=stylesheet]')).map((l) => l.outerHTML).join('');
+  const main = doc.querySelector('.main');
+  main.querySelectorAll('script').forEach((s) => s.remove());
+  main.querySelectorAll('[data-i]').forEach((s) => { s.innerHTML = ICON; });
+  main.querySelector('#hClock').textContent = '20:13';
+  main.querySelector('#hDate').textContent = '2026년 12월 13일 일요일';
+  main.querySelector('#hHi').textContent = qs.get('hi') || '김동규 선생님, 오늘도 수고 많으셨어요';
+  main.querySelector('#hWx').innerHTML = WX;
+  main.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === 'v-home'));
+  const html = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + head + '<style>' + css + '</style></head><body>' + main.outerHTML + '</body></html>';
+  const lines = [];
+  for (const w of WIDTHS) {
+    const f = document.createElement('iframe'); f.width = w; f.height = 420; f.srcdoc = html;
+    document.getElementById('frames').appendChild(f);
+    await new Promise((r) => { f.onload = r; });
+    await wait(500);
+    const d = f.contentDocument, hero = d.querySelector('.hero'), hb = hero.getBoundingClientRect(), cs = getComputedStyle(hero.ownerDocument.defaultView ? hero : hero);
+    const st = f.contentWindow.getComputedStyle(hero), pl = parseFloat(st.paddingLeft), pr = parseFloat(st.paddingRight);
+    // 글이 실제로 그려지는 왼쪽·오른쪽 끝
+    let minL = 1e9, maxR = -1e9; const bad = [];
+    hero.querySelectorAll('.clock,.dt,.hi,.wx-top,.wx-d,.wx-r span,.wx-ic,.wx-t').forEach((e) => {
+      const r = e.getBoundingClientRect(); if (!r.width) return;
+      minL = Math.min(minL, r.left); maxR = Math.max(maxR, r.right);
+      if (r.right > hb.right - pr + 0.5 || r.left < hb.left + pl - 0.5) bad.push(e.className.baseVal != null ? e.className.baseVal : e.className);
+    });
+    const L = minL - hb.left, R = hb.right - maxR;
+    const ok = Math.abs(L - R) <= 2 && !bad.length;
+    lines.push((ok ? 'ok  ' : 'BAD ') + w + 'px  왼쪽 ' + L.toFixed(1) + '  오른쪽 ' + R.toFixed(1) + (bad.length ? '  여백 넘음: ' + bad.join(',') : ''));
+    // 다른 카드(.tile, .tool, .book)도 안쪽 여백을 넘는 글이 있는지
+    d.querySelectorAll('.tile,.tool').forEach((c) => {
+      const cb = c.getBoundingClientRect(); if (!cb.width) return; const cst = f.contentWindow.getComputedStyle(c), cpr = parseFloat(cst.paddingRight);
+      c.querySelectorAll('*').forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && r.right > cb.right - cpr + 1) lines.push('BAD ' + w + 'px  카드 여백 넘음: ' + (c.className) + ' > ' + e.tagName + '.' + (e.className.baseVal != null ? e.className.baseVal : e.className)); });
+    });
+  }
+  document.getElementById('out').textContent = 'DONE\n' + lines.join('\n');
+})().catch((e) => { document.getElementById('out').textContent = 'ERROR ' + e; });
+</script>
+</body></html>

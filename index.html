@@ -131,11 +131,11 @@ kbd{font-family:inherit;font-size:.72rem;font-weight:700;padding:.1rem .4rem;bor
 
 /* 첫 화면 */
 .hero{background:var(--accent);color:#fff;border-radius:var(--r-card);padding:1.4rem 1.6rem;display:flex;flex-wrap:nowrap;align-items:center;gap:1rem 2rem;box-shadow:0 10px 24px -16px var(--accent);min-width:0}
-.hero-l{min-width:0}
+.hero-l{flex:1 1 auto;min-width:0}
 .clock{font-size:clamp(2.6rem,5vw,3.6rem);font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
 .dt{font-size:1rem;font-weight:600;opacity:.92;margin-top:.35rem}
 .hi{margin:.55rem 0 0;font-size:.95rem;font-weight:650;opacity:.92}
-#hWx{margin-left:auto;min-width:0}
+#hWx{margin-left:auto;flex:none;max-width:60%}
 .wx{display:grid;justify-items:end;gap:.2rem;text-align:right}
 .wx-top{display:flex;align-items:center;gap:.4rem}
 .wx-ic{width:3.1rem;height:3.1rem}
@@ -344,7 +344,7 @@ kbd{font-family:inherit;font-size:.72rem;font-weight:700;padding:.1rem .4rem;bor
   .page{padding:.2rem 16px .6rem;gap:.8rem}
   .view{gap:.8rem}
   .tile{padding:1rem;border-radius:18px}
-  .hero{padding:1.15rem 1.2rem}
+  .hero{padding:1.15rem 1.2rem;gap:.8rem 1rem}
   .wx-ic{width:2.5rem;height:2.5rem}
   .wx-t{font-size:2.05rem}
   .tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
@@ -802,14 +802,14 @@ button.acct:hover{background:var(--row-h)}
 
 <!-- 배포할 때 서버 주소(앱스 스크립트 웹 앱 /exec)를 api에 넣어 두면 선생님들은 가입·로그인만 하면 돼요. 비워 두면 시험 모드. -->
 <script>window.LEXIO_CONFIG = { api: 'https://script.google.com/macros/s/AKfycbxypxR3_EwH0QDnMl0kbkYHnm83bDZ8o6-_ekbBIGXZhyt2axT-kbdq8MSll3FZA2z1/exec' };</script>
-<script src="sample-lesson.js?v=1.10.0"></script>
-<script src="geo-data.js?v=1.10.0"></script>
-<script src="tools-more.js?v=1.10.0"></script>
-<script src="tools-plus.js?v=1.10.0"></script>
-<script src="tools.js?v=1.10.0"></script>
-<script src="lesson-data.js?v=1.10.0"></script>
-<script src="lesson-extra.js?v=1.10.0"></script>
-<script src="render.js?v=1.10.0"></script>
-<script src="app.js?v=1.10.0"></script>
+<script src="sample-lesson.js?v=1.10.1"></script>
+<script src="geo-data.js?v=1.10.1"></script>
+<script src="tools-more.js?v=1.10.1"></script>
+<script src="tools-plus.js?v=1.10.1"></script>
+<script src="tools.js?v=1.10.1"></script>
+<script src="lesson-data.js?v=1.10.1"></script>
+<script src="lesson-extra.js?v=1.10.1"></script>
+<script src="render.js?v=1.10.1"></script>
+<script src="app.js?v=1.10.1"></script>
 </body>
 </html>

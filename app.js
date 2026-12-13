@@ -26,7 +26,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.9.2';
+const APP_VERSION = '1.9.3';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -1819,8 +1819,8 @@
           const ww = (width(i) / 100) * BW, col = PAL[i % PAL.length], tc = onC(col);
           svgEl('rect', { x, y: BY, width: ww, height: BH, fill: col }, svg);
           if (marks[i] === 'no') svgEl('rect', { x: x + 4, y: BY + 4, width: Math.max(0, ww - 8), height: BH - 8, fill: 'none', stroke: '#F04452', 'stroke-width': 8 }, svg);
-          if (ww >= 130) { svgEl('text', { x: x + ww / 2, y: BY + 66, 'text-anchor': 'middle', class: 'sv', 'font-size': 32, fill: tc }, svg, it2[0]); svgEl('text', { x: x + ww / 2, y: BY + 112, 'text-anchor': 'middle', class: 'sv s', 'font-size': 30, fill: tc }, svg, width(i) + '%'); }
-          else { if (ww >= 56) svgEl('text', { x: x + ww / 2, y: BY + 88, 'text-anchor': 'middle', class: 'sv s', 'font-size': 26, fill: tc }, svg, width(i) + '%'); low.push([x + ww / 2, it2[0]]); }
+          if (ww >= 130) { svgEl('text', { x: x + ww / 2, y: BY + 66, 'text-anchor': 'middle', class: 'sv', 'font-size': 32, style: 'fill:' + tc }, svg, it2[0]); svgEl('text', { x: x + ww / 2, y: BY + 112, 'text-anchor': 'middle', class: 'sv s', 'font-size': 30, style: 'fill:' + tc }, svg, width(i) + '%'); }
+          else { if (ww >= 56) svgEl('text', { x: x + ww / 2, y: BY + 88, 'text-anchor': 'middle', class: 'sv s', 'font-size': 26, style: 'fill:' + tc }, svg, width(i) + '%'); low.push([x + ww / 2, it2[0]]); }
           x += ww;
         });
         svgEl('rect', { x: BX, y: BY, width: BW, height: BH, fill: 'none', stroke: '#191F28', 'stroke-width': 4 }, svg);
@@ -1836,11 +1836,11 @@
           const p = width(i), b = a + p, col = PAL[i % PAL.length], A = pt(a, PR), B = pt(b, PR);
           const d = p >= 99.99 ? 'M' + PX + ' ' + (PY - PR) + 'A' + PR + ' ' + PR + ' 0 1 1 ' + (PX - 0.01) + ' ' + (PY - PR) + 'Z' : 'M' + PX + ' ' + PY + 'L' + A[0] + ' ' + A[1] + 'A' + PR + ' ' + PR + ' 0 ' + (p > 50 ? 1 : 0) + ' 1 ' + B[0] + ' ' + B[1] + 'Z';
           if (p > 0) { svgEl('path', { d, fill: col }, svg); if (marks[i] === 'no') svgEl('path', { d, fill: 'none', stroke: '#F04452', 'stroke-width': 8, 'stroke-linejoin': 'round' }, svg); }
-          if (p >= 7) { const m = pt((a + b) / 2, PR * 0.62); svgEl('text', { x: m[0], y: m[1] + 10, 'text-anchor': 'middle', class: 'sv s', 'font-size': 28, fill: onC(col) }, svg, p + '%'); }
+          if (p >= 7) { const m = pt((a + b) / 2, PR * 0.62); svgEl('text', { x: m[0], y: m[1] + 10, 'text-anchor': 'middle', class: 'sv s', 'font-size': 28, style: 'fill:' + onC(col) }, svg, p + '%'); }
           const ly = 46 + i * 60;
           svgEl('rect', { x: 860, y: ly - 30, width: 40, height: 40, rx: 10, fill: col }, svg);
           svgEl('text', { x: 920, y: ly + 2, class: 'sv', 'font-size': 32 }, svg, it2[0]);
-          svgEl('text', { x: 1480, y: ly + 2, 'text-anchor': 'end', class: 'sv s', 'font-size': 30, fill: marks[i] === 'no' ? '#F04452' : marks[i] === 'ok' ? '#03B26C' : '#4E5968' }, svg, p + '%');
+          svgEl('text', { x: 1260, y: ly + 2, 'text-anchor': 'end', class: 'sv s', 'font-size': 30, style: 'fill:' + (marks[i] === 'no' ? '#F04452' : marks[i] === 'ok' ? '#03B26C' : '#4E5968') }, svg, p + '%');
           a = b;
         });
         svgEl('circle', { cx: PX, cy: PY, r: PR, fill: 'none', stroke: '#191F28', 'stroke-width': 4 }, svg);

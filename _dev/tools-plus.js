@@ -327,12 +327,12 @@
 /* 달 */
 .mp-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:20px}
 .mp-orbit,.mp-look,.mp-sky{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:32px;padding:14px;gap:6px}
-.mp-orbit{background:radial-gradient(circle at 50% 50%,#1D2B4A,#0E1626);box-shadow:0 18px 36px -24px rgba(14,22,38,.8)}
+.mp-orbit{background:linear-gradient(270deg,rgba(255,211,107,.22),rgba(255,211,107,0) 42%),radial-gradient(circle at 50% 50%,#1D2B4A,#0E1626);box-shadow:0 18px 36px -24px rgba(14,22,38,.8)}
 .mp-look{background:radial-gradient(circle at 50% 45%,#22304F,#0B1220);box-shadow:0 18px 36px -24px rgba(14,22,38,.8)}
 .mp-sky{background:linear-gradient(#1E2F5C 0%,#5C5F96 55%,#F2A66B 100%);box-shadow:0 18px 36px -24px rgba(14,22,38,.8)}
 .mp-osvg,.mp-lsvg,.mp-ssvg{flex:1;min-height:0;width:100%}
 .mp-cap,.mp-scap{margin:0;font-size:24px!important;color:#C9D2E3!important;text-align:center}
-.mp-name{margin:0;display:flex;align-items:baseline;gap:14px;color:#fff}
+.mp-name{margin:0;display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:4px 14px;color:#fff;text-align:center}
 .mp-n{font-family:'Do Hyeon';font-weight:400;font-size:52px;color:#FFE27A}
 .mp-d{font-size:28px;color:#C9D2E3}
 .mp-sl{display:flex;align-items:center;gap:20px}.mp-sl input{flex:1}
@@ -1047,7 +1047,6 @@
         /* 위에서 본 모습 */
         clear(os); const d1 = defs(os);
         d1.innerHTML = `<radialGradient id="mpE${u}" cx=".65" cy=".4" r=".8"><stop offset="0" stop-color="#7CC4FF"/><stop offset=".6" stop-color="#2F7BD6"/><stop offset="1" stop-color="#174A8C"/></radialGradient><linearGradient id="mpS${u}" x1="1" x2="0"><stop offset="0" stop-color="#FFD36B" stop-opacity=".55"/><stop offset="1" stop-color="#FFD36B" stop-opacity="0"/></linearGradient>`;
-        svgEl('rect', { x: 0, y: 0, width: 560, height: 560, fill: `url(#mpS${u})`, opacity: 0.5 }, os);
         for (let i = 0; i < 5; i++) svgEl('path', { d: `M548 ${120 + i * 80} h-60`, stroke: '#FFD36B', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0.8 }, os), svgEl('path', { d: `M498 ${110 + i * 80} l-12 10 l12 10`, fill: 'none', stroke: '#FFD36B', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.8 }, os);
         svgEl('circle', { cx: 270, cy: 280, r: 196, fill: 'none', stroke: '#5C6E96', 'stroke-width': 3, 'stroke-dasharray': '4 12', 'stroke-linecap': 'round' }, os);
         svgEl('circle', { cx: 270, cy: 280, r: 54, fill: `url(#mpE${u})` }, os);
@@ -1070,9 +1069,8 @@
         const [n, dsc] = moonName(day); $('.mp-n', tw).textContent = n; $('.mp-d', tw).textContent = '음력 ' + day + '일 · ' + dsc;
         /* 저녁 하늘 */
         if (eve) {
-          clear(ss); svgEl('path', { d: 'M0 250 Q 60 236 120 246 T 240 244 T 420 242 V300 H0Z', fill: '#1C2438' }, ss);
+          clear(ss); svgEl('circle', { cx: 396, cy: 246, r: 22, fill: '#FF9F43', opacity: 0.9 }, ss); svgEl('path', { d: 'M0 250 Q 60 236 120 246 T 240 244 T 420 242 V300 H0Z', fill: '#1C2438' }, ss);
           [['동', 46], ['남', 210], ['서', 374]].forEach(([t, x]) => svgEl('text', { x, y: 286, 'text-anchor': 'middle', style: "font-family:'Do Hyeon';font-size:28px;fill:#E6EBF5" }, ss, t));
-          svgEl('circle', { cx: 404, cy: 262, r: 22, fill: '#FF9F43', opacity: 0.85 }, ss);
           const e = a;
           if (day > 1 && day < 30 && e <= Math.PI * 1.02) {
             const x = 374 - (Math.min(e, Math.PI) / Math.PI) * 320, y = 236 - Math.sin(Math.min(e, Math.PI)) * 170;

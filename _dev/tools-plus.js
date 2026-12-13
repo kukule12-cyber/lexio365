@@ -146,12 +146,12 @@
     },
     whiteboard(s) {
       const bg = pick(s.bg, ['plain', 'grid', 'lines', 'staff'], 'plain');
-      const cols = ['#191F28', '#F04452', '#3182F6', '#03B26C', '#FF9F43', '#8B5CF6'];
+      const cols = ['#191F28', '#F04452', '#3182F6', '#03B26C', '#FF9F43', '#8B5CF6', '#8B5E3C'];
       return `<div class="wb" data-bg="${bg}">
-          <div class="wb-bar"><div class="wb-cols">${cols.map((c, i) => `<button class="wb-c${i ? '' : ' on'}" data-c="${c}" style="--c:${c}" aria-label="펜 색 ${i + 1}"></button>`).join('')}<button class="wb-c wb-pc" data-c="point" aria-label="수업 색 펜"></button></div>
+          <div class="wb-bar"><div class="wb-cols">${cols.map((c, i) => `<button class="wb-c${i ? '' : ' on'}" data-c="${c}" style="--c:${c}" aria-label="펜 색 ${i + 1}"></button>`).join('')}</div>
             <div class="wb-ws">${[6, 12, 22].map((w, i) => `<button class="wb-w${i === 1 ? ' on' : ''}" data-w="${w}" aria-label="굵기 ${i + 1}"><i style="width:${w + 4}px;height:${w + 4}px"></i></button>`).join('')}<button class="wb-w wb-er" data-w="er" aria-label="지우개"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 19.5h11M4.8 14.7l8.6-8.6a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8l-7.5 7.5a2 2 0 0 1-1.4.6H8.3a2 2 0 0 1-1.4-.6l-2.1-2.1a1.6 1.6 0 0 1 0-2.3z"/><path d="M9.5 10l6 6"/></svg></button></div>
             ${seg('wb-bg', [['plain', '빈 판'], ['grid', '모눈'], ['lines', '줄'], ['staff', '오선']], bg)}
-            <div class="row"><button class="chip-btn wb-undo">되돌리기</button><button class="chip-btn wb-clear">모두 지우기</button></div></div>
+            <div class="wb-ws"><button class="wb-w wb-undo" aria-label="되돌리기"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button class="wb-w wb-clear" aria-label="모두 지우기"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div></div>
           <div class="wb-board"><canvas class="wb-cv"></canvas><p class="wb-hint">손가락이나 펜으로 써 보세요. 여러 명이 함께 써도 돼요</p></div></div>`;
     },
     moon_phase(s) {
@@ -308,9 +308,9 @@
 .cp-svg .slot{cursor:pointer}
 .cp-svg .slot:hover rect{fill:var(--soft)}
 /* 판서 */
-.wb-bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.wb-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .wb-cols,.wb-ws{display:flex;gap:10px;align-items:center;padding:8px;border-radius:24px;background:var(--face);box-shadow:inset 0 0 0 2px var(--line)}
-.wb-c{width:64px;height:64px;border-radius:50%;border:0;background:var(--c);box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),0 0 0 4px #fff;cursor:pointer;transition:transform .08s}
+.wb-c{width:60px;height:60px;border-radius:50%;border:0;background:var(--c);box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),0 0 0 4px #fff;cursor:pointer;transition:transform .08s}
 .wb-pc{background:var(--point);--c:var(--point)}
 .wb-c.on{transform:scale(1.12);box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),0 0 0 4px #fff,0 0 0 8px var(--c)}
 .wb-w{width:72px;height:64px;border:0;border-radius:18px;background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--ink)}

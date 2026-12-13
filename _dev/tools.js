@@ -765,13 +765,14 @@
         const eCol = part === 'edge' ? PC : '#1E2733';
         let miny = 0, maxr = 0; M.V.forEach((v) => { miny = Math.min(miny, v[1]); maxr = Math.max(maxr, Math.hypot(v[0], v[2])); });
         out += ground(maxr * 0.95, miny - 0.05);
-        M.E.forEach((e) => { if (!keep(e) || vis(e)) return; out += `<path d="M${pt(P[e.a])}L${pt(P[e.b])}" stroke="${part === 'edge' ? PC : '#9AA4B0'}" stroke-width="${part === 'edge' ? 5 : 3}" stroke-dasharray="10 12" stroke-linecap="round"/>`; });
         M.F.forEach((f, fi) => {
           if (!front[fi]) return;
           const hi = part === f.role, fill = litC(hi ? C_HI : (f.role === 'base' ? C_BASE : C_SIDE), lamOf(NF[fi]));
           out += `<path d="M${f.p.map((i) => pt(P[i])).join('L')}Z" fill="${fill}" stroke="${fill}" stroke-width="1.5" stroke-linejoin="round"/>`;
         });
         if (part === 'base') M.F.forEach((f, fi) => { if (f.role === 'base' && !front[fi]) out += `<path d="M${f.p.map((i) => pt(P[i])).join('L')}Z" fill="${PC}" fill-opacity=".22" stroke="${PC}" stroke-width="4" stroke-dasharray="10 10" stroke-linejoin="round"/>`; });
+        /* 1.8.0: 보이지 않는 모서리는 교과서처럼 면 위에 점선으로 그려요 */
+        M.E.forEach((e) => { if (!keep(e) || vis(e)) return; out += `<path d="M${pt(P[e.a])}L${pt(P[e.b])}" stroke="${part === 'edge' ? PC : '#5B6573'}" stroke-width="${part === 'edge' ? 5 : 3}" stroke-dasharray="9 11" stroke-linecap="round" opacity="${part === 'edge' ? 0.9 : 0.55}"/>`; });
         M.E.forEach((e) => { if (!keep(e) || !vis(e)) return; out += `<path d="M${pt(P[e.a])}L${pt(P[e.b])}" stroke="${eCol}" stroke-width="${part === 'edge' ? 9 : 4.5}" stroke-linecap="round"/>`; });
         if (part === 'height') {
           const a = rot(M.topC, st.yaw, st.pitch), b = rot(M.botC, st.yaw, st.pitch);

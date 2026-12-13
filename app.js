@@ -1,5 +1,5 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.5.12
+ * 버전: 1.6.0
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
@@ -7,6 +7,8 @@
  * 1.3.1: 캐릭터 칸을 템플릿 칸과 같은 사각형으로.
  * 1.3.2: 올린 템플릿 표지 썸네일·크게 보기, 도구함 화면, 수업안 추천 도구 바꾸기, 꼬릿말 가운데.
  * 1.5.5: 오른쪽 위 이름이 '? 선생님'으로 나오던 것 고침(서버 'me' 응답 모양), '다시 짜기·다시 만들기' 아이콘을 두 화살표로.
+ * 1.6.0: 선생님이 손으로 고치는 기능. 흰 바탕 기본 템플릿 3가지(깔끔한 파랑·연두 띠·주황 테두리, 글씨체 포함), 크게 보기·수업함의 '직접 고치기'(글자 고치기·옮기기·크기,
+ *        도구 옮기기·크기, 가로·세로 화면 따로 기억), 'AI 없이 만들기'(단원·차시 이름으로 뼈대), 중간 저장(자동 저장 + 버튼, 서버 1.6.7이면 다른 기기에서도 이어서).
  * 1.5.12: 슬라이드 겹침 고침(쪽 번호와 닫기 버튼, 표지 제목 크기·사진 출처, 투표 칸·−/+ 크기, 분류 카드가 칸을 덮던 것), 글이 넘치면 그 장 글자를 줄여 맞춤,
  *         다른 수업에 원뿔 안내·장면·예시 도구 글이 섞이던 것 뺌.
  * 1.5.11: 새 수업 1단계 차시 칸에 'N차시 · 차시 이름'(선생님 시트 6학년_단원차시_목록을 앱에 넣음, lesson-data.js). 국어는 아직 없음.
@@ -23,7 +25,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.5.12';
+const APP_VERSION = '1.6.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -67,6 +69,7 @@ const P = {
   zoom: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4M11 8.3v5.4M8.3 11h5.4"/>',
   tool: '<rect x="3.5" y="8" width="17" height="11.5" rx="2"/><path d="M9 8V5.5h6V8M3.5 13h17M10.5 13v2h3v-2"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/>',
   logout: '<path d="M14 4.5h4a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4"/><path d="M10 16.5 5.5 12 10 7.5M5.5 12h10"/>',
 };
 const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -359,6 +362,10 @@ function show(name, opt = {}) {
 }
 function askLeave(then) {
   if (view !== 'make' || !dirty) return then();
+  /* 1.6.0: 만들던 수업은 중간 저장해 두고 나가요. 나중에 '이어서 만들기'로 돌아와요 */
+  if (planDraft || current || step === 1) {
+    return saveDraftNow(false).then((ok) => { dirty = false; if (ok) toast('만들던 수업은 중간 저장해 두었어요'); then(); });
+  }
   $('#cfTitle').textContent = '만들던 수업이 있어요';
   $('#cfText').textContent = '지금 나가면 고른 차시와 고친 내용이 사라져요.';
   $('#cfNo').textContent = '계속 만들기'; $('#cfYes').textContent = '나가기';
@@ -640,7 +647,7 @@ function lessonRow(item, mode) {
   const fbChip = fbs.length ? `<span class="chip acc">별점 ${fbs[fbs.length - 1].stars}</span>` : '<span class="chip warn">피드백 전</span>';
   const acts = mode === 'fb'
     ? `<button class="btn sm" data-act="fb" data-id="${esc(item.id)}">${icon('star')}별점 남기기</button>`
-    : `<button class="btn sm" data-act="slide" data-id="${esc(item.id)}">${icon('slides')}슬라이드</button><button class="btn sm" data-act="sheet" data-id="${esc(item.id)}">${icon('doc')}활동지</button><button class="btn sm" data-act="fb" data-id="${esc(item.id)}">${icon('star')}피드백</button>`;
+    : `<button class="btn sm" data-act="slide" data-id="${esc(item.id)}">${icon('slides')}슬라이드</button>${item.sample ? '' : `<button class="btn sm" data-act="slide" data-edit="1" data-id="${esc(item.id)}">${icon('edit')}직접 고치기</button>`}<button class="btn sm" data-act="sheet" data-id="${esc(item.id)}">${icon('doc')}활동지</button><button class="btn sm" data-act="fb" data-id="${esc(item.id)}">${icon('star')}피드백</button>`;
   return `<div class="lesson">${lead}<div style="min-width:0"><h4>${esc(L.slides[0].title)}</h4><p>${esc(m.subject)} · ${esc(m.unit)} · ${esc(m.lessonRange || m.lessonNo)}차시</p><div class="chips">${fbChip}${tag}</div></div><div class="lesson-act">${acts}</div></div>`;
 }
 function renderHome() {
@@ -651,6 +658,7 @@ function renderHome() {
   const waitFb = ls.filter((it) => !fbOf(it.id).length);
   $('#homeFb').innerHTML = waitFb.length ? waitFb.slice(0, 3).map((it) => lessonRow(it, 'fb')).join('') : '<p class="empty">모든 수업에 피드백을 남겼어요</p>';
   iconize($('#v-home'));
+  renderDrafts();
 }
 function updateBadge() {
   const n = getLessons().filter((it) => !fbOf(it.id).length).length;
@@ -667,7 +675,7 @@ function setStep(n) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 async function resetMake(bookId, unitNo) {
-  dirty = false; current = null; planDraft = null;
+  dirty = false; current = null; planDraft = null; draftId = null; paintDraftSt('', false);
   $('#classSize').value = settings.classSize; $('#memo').value = ''; $('#planFix').value = ''; $('#buildFix').value = '';
   const b = bookById(bookId);
   if (b && b.sem) sem = b.sem;
@@ -675,6 +683,7 @@ async function resetMake(bookId, unitNo) {
   setStep(1);
   await renderGuides();
   if (unitNo) { $('#unitSel').value = String(unitNo); fillLessons(); }
+  renderDrafts();
 }
 const bookOn = (id) => !!guideOf(id); // 모든 교과서를 고를 수 있어요(지도서가 없으면 교과서 기준)
 async function renderGuides() {
@@ -769,6 +778,13 @@ function request() {
 const BUILTIN_TPL = [
   { id: 'earth', name: '지구 지킴이', thumb: 'templates/earth-cover.jpg', builtin: true,
     theme: { bg: '#EFEFEF', surface: '#FFFFFF', ink: '#214832', band: '#214832', bandText: '#FFFFFF', point: '#35A967', accent: '#FD8E6A', frame: true, frameColor: '#214832', sparkles: true, titleStyle: 'band', radius: 36 } },
+  /* 1.6.0: 흰 바탕의 심플한 기본 템플릿 3가지 (앱이 직접 만든 것이라 글씨체까지 그대로 들어가요) */
+  { id: 'clean-blue', name: '깔끔한 파랑', thumb: 'templates/clean-blue.svg', builtin: true,
+    theme: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#3182F6', accent: '#3182F6', frame: false, sparkles: false, titleStyle: 'plain', radius: 32, font: 'dohyeon' } },
+  { id: 'soft-green', name: '연두 띠', thumb: 'templates/soft-green.svg', builtin: true,
+    theme: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#1F2D26', band: '#03B26C', bandText: '#FFFFFF', point: '#03B26C', accent: '#03B26C', frame: false, sparkles: false, titleStyle: 'band', radius: 40, font: 'jua' } },
+  { id: 'line-orange', name: '주황 테두리', thumb: 'templates/line-orange.svg', builtin: true,
+    theme: { bg: '#FFFFFF', surface: '#FFFFFF', ink: '#191F28', point: '#FF6B00', accent: '#FF6B00', frame: true, frameColor: '#FFC9A3', sparkles: false, titleStyle: 'plain', radius: 24, font: 'blackhan' } },
 ];
 let userTpls = store.get('lexio-templates', []), tplChars = store.get('lexio-tpl-chars', {}), tplLoaded = false;
 let pickTpl = store.get('lexio-tpl-pick', 'earth');
@@ -1122,7 +1138,7 @@ async function makePlan(fix) {
       if (!isSamplePick() && !fix) toast('시험 모드에서는 예시 수업으로 보여 드려요. 서버를 연결하면 고른 차시로 만들어요');
     }
     st.done(); ok = true;
-    renderPlan(); setStep(2); dirty = true;
+    renderPlan(); setStep(2); dirty = true; saveDraftSoon();
     if (fix) toast(api.live() ? '고칠 점을 넣어 다시 짰어요' : '시험 모드라 같은 예시를 보여 드려요');
   } catch (e) { st.fail(e.message || '알 수 없는 문제가 생겼어요. 다시 눌러 주세요.'); }
   btns.forEach((b) => (b.disabled = false));
@@ -1135,6 +1151,7 @@ const STEP_COLOR = { 도입: '#3CC79D', 전개: '#0E8A6B', 정리: '#0B5F4B' };
 const TYPE_NAME = { cover: '표지', hook: '생각 열기', sort: '끌어서 나누기', parts3d: '돌려 보기', concept: '개념 정리', revolve: '돌려 만들기', quiz: '퀴즈', activity: '활동', cases: '생활 속 사례' };
 function renderPlan() {
   const L = planDraft, m = L.meta, p = L.plan, b = bookById(reqBook);
+  $('#manualNote').hidden = !m.manual;
   if (!Array.isArray(p.toolPicks)) {
     const inSlides = L.slides.filter((s) => s.type === 'tool').map((s) => s.tool);
     p.toolPicks = inSlides.length ? inSlides : TL.recommend(m);
@@ -1276,7 +1293,12 @@ async function build(fix) {
   const mark = (i) => { lis.forEach((li, k) => { li.classList.toggle('ok', k < i); li.classList.toggle('now', k === i); }); bar.style.width = Math.round((i / lis.length) * 100) + '%'; };
   try {
     let L;
-    if (api.live()) {
+    if (planDraft.meta && planDraft.meta.manual) {
+      /* 1.6.0: AI 없이 만든 뼈대는 AI를 부르지 않고 바로 완성본으로 (사진은 서버가 있으면 찾아요) */
+      L = clone(planDraft); L.id = undefined;
+      mark(3); applyToolPicks(L);
+      if (api.live()) { mark(2); await fillPhotos(L); }
+    } else if (api.live()) {
       mark(0);
       const base = await api.call('buildLesson', { part: 'slides', plan: planDraft, fix: fix || '' });
       mark(4);
@@ -1292,7 +1314,7 @@ async function build(fix) {
     L.meta.theme = currentTheme();
     mark(lis.length);
     current = L; await wait(300);
-    renderResult(); setStep(4);
+    renderResult(); setStep(4); dirty = true; saveDraftSoon();
   } catch (e) { toast('만들지 못했어요. ' + e.message); setStep(2); }
 }
 $('#toBuild').addEventListener('click', () => build());
@@ -1302,6 +1324,176 @@ $('#reBuild').addEventListener('click', () => {
   if (!api.live()) toast('시험 모드라 같은 예시로 다시 보여 드려요');
   build(fix);
 });
+
+/* ---------- 1.6.0: AI 없이 만들기 ----------
+   단원·차시 이름(앱 안의 차시 목록)으로 수업 뼈대를 바로 만들어요. AI를 부르지 않아 기다리지 않고,
+   글은 완성본에서 '직접 고치기'로 선생님이 바꿔요. 도구는 이 차시에 맞는 추천 도구를 넣어요. */
+function askTitle(t, unitName) {
+  t = String(t || '').replace(/[.?!\s]+$/, '').replace(/^\d+(~\d+)?차시$/, '');
+  if (!t || /단원 도입/.test(t)) return `${unitName}에서는 무엇을 배울까요?`;
+  if (/까요$/.test(t)) return t + '?';
+  if (/해요$/.test(t)) return t.replace(/해요$/, '해 볼까요?');
+  if (/요$/.test(t)) return t + '?';
+  return `${t}, 함께 알아볼까요?`;
+}
+function manualLesson() {
+  const r = request(), g = curGuide(), u = curUnit(g), b = bookById(r.book);
+  const unitName = String(u.name || '').replace(/^\d+\.\s*/, '');
+  const q = askTitle(r.lessonTitle, unitName);
+  const meta = { grade: 6, semester: (b && b.sem) || sem, subject: r.subject, unit: r.unit, lessonNo: r.lessonNo, lessonRange: r.lessonRange,
+    lessonTitle: r.lessonTitle, standard: '', pages: '', goal: '', minutes: r.minutes, classSize: r.classSize,
+    point: SUBJECT_COLOR[r.subject] || '#0E8A6B', manual: true };
+  const picks = TL.recommend(meta).filter((id) => TL.PROC.indexOf(id) < 0).slice(0, 2);
+  const photo = (s) => ({ search: (unitName + ' ' + String(r.lessonTitle || '').replace(/\d+차시/, '')).trim().slice(0, 60), ai: '' });
+  const slides = [
+    { type: 'cover', label: `6학년 ${r.subject} · ${u.no}단원 ${unitName} · ${r.lessonRange}차시`, title: q, hl: pickHl(q), sub: '함께 알아봐요' },
+    { type: 'hook', label: '생각 열기', title: '오늘은 무엇을 알아볼까요?', hl: '무엇을', body: '사진을 보고 떠오르는 것을 이야기해 보세요.', photoQuery: photo(),
+      reveal: { button: '학습 문제 볼까요', text: q } },
+    { type: 'concept', label: '개념 정리', title: '오늘 알게 된 것은 무엇일까요?', hl: '무엇', points: ['첫 번째로 알게 된 것', '두 번째로 알게 된 것', '세 번째로 알게 된 것'], conclusion: '오늘 배운 것을 한 문장으로 정리해요.' },
+    { type: 'activity', label: '함께 해 보기 · 5분', title: '친구와 무엇을 나눠 볼까요?', hl: '무엇을', tasks: ['짝과 오늘 배운 내용을 말해요.', '알게 된 것을 활동지에 적어요.', '모둠에서 한 명이 발표해요.'], minutes: 5 },
+  ];
+  const n = slides.length + picks.length;
+  return {
+    id: 'draft', meta, slides,
+    plan: { flow: [{ step: '도입', min: 5, what: '생각 열기, 학습 문제 확인', slides: '1~2' }, { step: '전개', min: r.minutes - 15, what: '도구로 직접 해 보기, 개념 정리', slides: `3~${n - 1}` }, { step: '정리', min: 10, what: '짝 활동, 발표', slides: String(n) }],
+      questions: [q], tools: picks.map((id) => TL.toolName(id)), materials: [], toolPicks: picks, toolRec: picks.slice(), manual: true },
+    worksheet: { problem: q, acts: [
+      { title: '활동 1. 오늘 알게 된 것은 무엇인가요?', guide: '알게 된 것을 세 가지 써 보세요.', kind: 'lines', lines: 4 },
+      { title: '활동 2. 친구의 생각은 어땠나요?', guide: '친구에게 들은 내용을 써 보세요.', kind: 'lines', lines: 3 },
+      { title: '생각 넓히기. 더 알고 싶은 것은 무엇인가요?', guide: '궁금한 점을 써 보세요.', kind: 'lines', lines: 2 }],
+      self: ['오늘 배운 내용을 말할 수 있어요.', '친구와 생각을 나눌 수 있어요.'] },
+  };
+}
+$('#toManual').addEventListener('click', () => {
+  if (!curGuide()) { toast('교과서를 먼저 골라 주세요'); return; }
+  try { planDraft = manualLesson(); reqBook = request().book; } catch (e) { toast('뼈대를 만들지 못했어요. ' + e.message); return; }
+  renderPlan(); setStep(2); dirty = true; saveDraftSoon();
+  toast('AI 없이 뼈대를 만들었어요. 완성본에서 글을 직접 고쳐 주세요');
+});
+
+/* ---------- 1.6.0: 중간 저장 ----------
+   만드는 동안 고를 때마다 이 기기(IndexedDB)에 저절로 저장하고, 로그인해 있으면 서버에도 올려 다른 기기에서 이어서 만들어요.
+   '중간 저장' 버튼은 바로 서버까지 저장해요. 최근 5개까지 둬요. */
+let draftId = null, draftT = 0, draftSrvT = 0, draftBusy = false;
+const DRAFT_KEY = () => 'drafts-' + ((me() && me().id) || 'local');
+const newDraftId = () => 'D' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+async function localDrafts() { const v = await idb.get(DRAFT_KEY()); return Array.isArray(v) ? v : []; }
+function draftState() {
+  const src = current || planDraft, m = (src && src.meta) || {};
+  let r = {}; try { r = request(); } catch (e) { r = {}; }
+  return {
+    id: draftId || (draftId = newDraftId()), v: 1, savedAt: new Date().toISOString(),
+    title: (src && src.slides && src.slides[0] && src.slides[0].title) || r.lessonTitle || '만들던 수업',
+    subject: m.subject || r.subject || '', unit: m.unit || r.unit || '', lessonRange: m.lessonRange || r.lessonRange || '',
+    step: current ? 4 : planDraft ? 2 : 1,
+    form: { sem, book: pickBook, unitNo: r.unitNo, lessonNo: r.lessonNo, classSize: $('#classSize').value, minutes: $('#minutes').value, memo: $('#memo').value,
+      planFix: $('#planFix').value, buildFix: $('#buildFix').value, tpl: pickTpl },
+    reqBook, planDraft, current,
+  };
+}
+function paintDraftSt(t, ok) { const el = $('#draftSt'); if (!el) return; el.textContent = t; el.classList.toggle('ok', !!ok); }
+const hhmm = (d) => { const x = new Date(d); return isNaN(x) ? '' : x.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }); };
+function saveDraftSoon() {
+  if (view !== 'make' || step === 3) return;
+  clearTimeout(draftT); draftT = setTimeout(() => saveDraftNow(false), 1500);
+}
+async function saveDraftNow(toServer) {
+  clearTimeout(draftT);
+  if (!dirty && !planDraft && !current) { if (toServer) toast('아직 저장할 내용이 없어요'); return false; }
+  const d = draftState();
+  const list = (await localDrafts()).filter((x) => x.id !== d.id);
+  list.unshift(d);
+  const ok = await idb.set(DRAFT_KEY(), list.slice(0, 5));
+  paintDraftSt(ok ? `이 기기에 저장 ${hhmm(d.savedAt)}` : '이 기기에 저장하지 못했어요', ok);
+  clearTimeout(draftSrvT);
+  if (api.live() && me()) {
+    if (toServer) return pushDraft(d);
+    draftSrvT = setTimeout(() => pushDraft(d), 15000);
+  } else if (toServer) toast(ok ? '이 기기에 중간 저장했어요' : '저장하지 못했어요');
+  return ok;
+}
+async function pushDraft(d) {
+  if (draftBusy) return false; draftBusy = true;
+  try {
+    await api.call('saveDraft', { draft: d });
+    paintDraftSt(`저장됨 ${hhmm(d.savedAt)} · 다른 기기에서도 이어서`, true);
+    return true;
+  } catch (e) {
+    /* 서버가 아직 1.6.7 전이면 중간 저장 기능이 없어요. 이 기기 저장은 그대로 돼요 */
+    paintDraftSt(`이 기기에 저장 ${hhmm(d.savedAt)}`, true);
+    return false;
+  } finally { draftBusy = false; }
+}
+async function allDrafts() {
+  const local = await localDrafts(), by = {};
+  local.forEach((d) => { by[d.id] = Object.assign({ where: 'local' }, d); });
+  if (api.live() && me()) {
+    try {
+      (await api.call('listDrafts', {})).forEach((x) => {
+        const l = by[x.id];
+        if (!l || String(x.savedAt) > String(l.savedAt)) by[x.id] = Object.assign({ where: 'server' }, x);
+      });
+    } catch (e) { /* 서버에 중간 저장 기능이 없으면 이 기기 것만 */ }
+  }
+  return Object.values(by).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt))).slice(0, 5);
+}
+const STEP_TXT = { 1: '교과서·차시 고르는 중', 2: '수업안 확인 중', 4: '완성본 고치는 중' };
+function draftRow(d) {
+  const when = new Date(d.savedAt), day = isNaN(when) ? '' : `${when.getMonth() + 1}/${when.getDate()} ${hhmm(when)}`;
+  return `<div class="lesson draft"><div class="subj" style="background:${SUBJECT_COLOR[d.subject] || '#0E8A6B'}">${esc(String(d.subject || '수').slice(0, 1))}</div>
+    <div style="min-width:0"><h4>${esc(d.title)}</h4><p>${esc([d.unit, d.lessonRange ? d.lessonRange + '차시' : ''].filter(Boolean).join(' · '))}</p>
+    <div class="chips"><span class="chip acc">${esc(STEP_TXT[d.step] || '만드는 중')}</span><span class="chip">${esc(day)}</span></div></div>
+    <div class="lesson-act"><button class="btn sm acc keep" data-draft="${esc(d.id)}">${icon('play')}이어서 만들기</button><button class="btn sm" data-draft-del="${esc(d.id)}">${icon('trash')}지우기</button></div></div>`;
+}
+async function renderDrafts() {
+  const list = await allDrafts();
+  const html = list.map(draftRow).join('');
+  ['#homeDraft', '#makeDraft'].forEach((s) => { const box = $(s); if (!box) return; box.innerHTML = html; iconize(box); });
+  $('#homeDraftSec').hidden = !list.length;
+  $('#makeDraftSec').hidden = !list.length || step !== 1 || !!planDraft;
+}
+async function resumeDraft(id) {
+  let d = (await localDrafts()).find((x) => x.id === id) || null;
+  if (api.live() && me()) {
+    try { const s = await api.call('getDraft', { id }); if (s && (!d || String(s.savedAt) > String(d.savedAt))) d = s; } catch (e) { /* 이 기기 것으로 */ }
+  }
+  if (!d) { toast('중간 저장한 수업을 찾지 못했어요'); return; }
+  const f = d.form || {};
+  show('make', { instant: true });
+  sem = +f.sem || sem; pickBook = f.book || pickBook; current = null; planDraft = null;
+  await renderGuides();
+  if (f.unitNo) { $('#unitSel').value = String(f.unitNo); fillLessons(); }
+  if (f.lessonNo) $('#lessonSel').value = String(f.lessonNo);
+  $('#classSize').value = f.classSize || settings.classSize; $('#minutes').value = f.minutes || '40'; $('#memo').value = f.memo || '';
+  $('#planFix').value = f.planFix || ''; $('#buildFix').value = f.buildFix || '';
+  if (f.tpl && tplById(f.tpl)) { pickTpl = f.tpl; store.set('lexio-tpl-pick', f.tpl); renderTemplates(); }
+  reqBook = d.reqBook || f.book || null; planDraft = d.planDraft || null; current = d.current || null; draftId = d.id;
+  if (current) { renderResult(); setStep(4); } else if (planDraft) { renderPlan(); setStep(2); } else setStep(1);
+  dirty = true; paintDraftSt(`불러옴 · ${hhmm(d.savedAt)}에 저장한 것`, true);
+  $('#makeDraftSec').hidden = true;
+  toast('만들던 수업을 이어서 열었어요');
+}
+async function dropDraft(id) {
+  await idb.set(DRAFT_KEY(), (await localDrafts()).filter((x) => x.id !== id));
+  if (api.live() && me()) { try { await api.call('deleteDraft', { id }); } catch (e) { /* 서버에 없으면 그만 */ } }
+  if (draftId === id) draftId = null;
+}
+document.addEventListener('click', async (e) => {
+  const go = e.target.closest('[data-draft]'), del = e.target.closest('[data-draft-del]');
+  if (go) { const id = go.dataset.draft; return askLeave(() => resumeDraft(id)); }
+  if (del) { del.disabled = true; await dropDraft(del.dataset.draftDel); toast('중간 저장한 수업을 지웠어요'); renderDrafts(); }
+});
+$('#draftSave').addEventListener('click', async () => {
+  const b = $('#draftSave'); b.disabled = true;
+  const ok = await saveDraftNow(true);
+  b.disabled = false;
+  if (ok === true && api.live() && me()) toast('중간 저장했어요. 다른 기기에서도 이어서 만들 수 있어요');
+  else if (api.live() && me()) toast('이 기기에 중간 저장했어요');
+});
+/* 만들기 화면에서 고르거나 적을 때마다 저절로 저장 */
+['input', 'change', 'click'].forEach((ev) => $('#v-make').addEventListener(ev, (e) => { if (!e.target.closest('#draftSave,[data-draft],[data-draft-del]')) setTimeout(() => { if (dirty) saveDraftSoon(); }, 0); }));
+/* 탭을 닫거나 다른 앱으로 넘어갈 때도 저장 */
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && view === 'make' && dirty && step !== 3) saveDraftNow(false); });
 
 /* 사진: 슬라이드의 photoQuery마다 서버에서 Unsplash → Pixabay → 캔바 AI 순서로 찾아요.
    못 찾으면 그 자리는 그림으로 두고, 캔바 AI로 만들 사진 설명을 검수 탭에 모아 보여 줘요. */
@@ -1380,16 +1572,63 @@ function tab(name) {
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab)));
 
 /* 크게 보기 */
-let fullKind = null;
-function openFull(kind, L) {
-  fullKind = kind;
+/* 1.6.0: 크게 보기 안에서 '직접 고치기' — 글자 고치기, 칸 옮기기·크기 바꾸기.
+   고친 것은 수업(L.edits)에 바로 들어가고, onSave가 있으면 그 자리(만드는 중인 수업·수업함)에 저장해요. */
+let fullKind = null, fullL = null, fullSave = null, fullEditing = false;
+function fullWin() { try { return $('#fullFrame').contentWindow; } catch (e) { return null; } }
+function hookFull() {
+  const w = fullWin(); if (!w || !fullL) return;
+  w.__lexioEditChanged = (E) => {
+    fullL.edits = JSON.parse(JSON.stringify(E || {}));
+    if (fullSave) fullSave(fullL);
+  };
+  if (fullEditing && w.__lexioEdit) w.__lexioEdit(true);
+}
+function setFullEdit(on) {
+  fullEditing = !!on;
+  const w = fullWin(); if (w && w.__lexioEdit) w.__lexioEdit(fullEditing);
+  $('#fullEdit').classList.toggle('on', fullEditing); $('#fullEdit').setAttribute('aria-pressed', String(fullEditing));
+  $('#fullEdit').title = fullEditing ? '고치기 끝내기' : '직접 고치기';
+  $('#full').classList.toggle('editing', fullEditing);
+  $('#fullReset').hidden = !fullEditing;
+}
+function openFull(kind, L, opt) {
+  opt = opt || {};
+  fullKind = kind; fullL = L; fullSave = opt.onSave || null; fullEditing = false;
   $('#full').classList.add('open');
   writeFrame($('#fullFrame'), kind === 'sheet' ? LexioRender.renderWorksheet(L) : LexioRender.renderSlides(L));
+  const canEdit = kind === 'slide' && !!fullSave && !(L.meta && L.meta.tryOnly);
+  $('#fullEdit').hidden = !canEdit; setFullEdit(false);
+  if (canEdit) { hookFull(); if (opt.edit) setTimeout(() => setFullEdit(true), 60); }
   setTimeout(() => { try { $('#fullFrame').contentWindow.focus(); } catch (e) {} }, 100);
 }
-function closeFull() { if (!fullKind) return; $('#full').classList.remove('open'); writeFrame($('#fullFrame'), ''); fullKind = null; }
+function closeFull() {
+  if (!fullKind) return;
+  const wasEdit = fullKind === 'slide' && fullSave, L = fullL;
+  if (fullEditing) setFullEdit(false);
+  $('#full').classList.remove('open'); writeFrame($('#fullFrame'), ''); fullKind = null; fullL = null; fullSave = null;
+  if (wasEdit && L === current && $('#pvSlide')) { writeFrame($('#pvSlide'), LexioRender.renderSlides(current)); setTimeout(runLayoutCheck, 1200); }
+}
 $('#fullX').addEventListener('click', closeFull);
-$$('[data-full]').forEach((b) => b.addEventListener('click', () => openFull(b.dataset.full, current)));
+$('#fullEdit').addEventListener('click', () => setFullEdit(!fullEditing));
+$('#fullReset').addEventListener('click', () => {
+  const w = fullWin(); if (!w || !w.__lexioResetSlide || !fullL) return;
+  w.__lexioResetSlide();
+  writeFrame($('#fullFrame'), LexioRender.renderSlides(fullL)); // 마지막 본 장으로 다시 열려요
+  hookFull(); toast('이 장을 처음 모습으로 되돌렸어요');
+});
+const saveCurrentEdits = () => { dirty = true; saveDraftSoon(); };
+$$('[data-full]').forEach((b) => b.addEventListener('click', () => openFull(b.dataset.full, current, b.dataset.full === 'slide' ? { onSave: saveCurrentEdits } : null)));
+$('#editFull').addEventListener('click', () => { if (current) openFull('slide', current, { onSave: saveCurrentEdits, edit: true }); });
+/* 수업함에 있는 수업을 고치면 그 수업을 바로 고쳐 저장해요 */
+function saveLibEdits(id) {
+  return (L) => {
+    const ls = getLessons(); const it = ls.find((x) => x.id === id); if (!it) return;
+    it.lesson.edits = L.edits; it.editedAt = new Date().toISOString().slice(0, 10); store.set('lexio-lessons', ls);
+    clearTimeout(saveLibEdits.t);
+    saveLibEdits.t = setTimeout(() => { if (api.live()) api.call('saveLesson', { lesson: it.lesson, book: it.book, update: true }).catch(() => {}); }, 2500);
+  };
+}
 $('#printBtn').addEventListener('click', () => {
   try { $('#pvSheet').contentWindow.print(); } catch (e) { toast('여기서는 인쇄를 열 수 없어요. 저장한 뒤 활동지를 열어 인쇄해 주세요'); }
 });
@@ -1403,6 +1642,7 @@ $('#saveLesson').addEventListener('click', async () => {
     if (api.live()) await api.call('saveLesson', { lesson: L, book: reqBook });
     const ls = getLessons(); ls.push({ id, savedAt: new Date().toISOString().slice(0, 10), book: reqBook, lesson: L });
     store.set('lexio-lessons', ls);
+    if (draftId) dropDraft(draftId);
     dirty = false; toast('수업함에 저장했어요'); show('library');
   } catch (e) { toast('저장하지 못했어요. ' + e.message); }
 });
@@ -1429,7 +1669,7 @@ document.addEventListener('click', (e) => {
   if (b.dataset.act === 'settings') return openSettings();
   const it = getLessons().find((x) => x.id === b.dataset.id); if (!it) return;
   if (b.dataset.act === 'fb') show('feedback', { lessonId: it.id });
-  else openFull(b.dataset.act, it.lesson);
+  else openFull(b.dataset.act, it.lesson, b.dataset.act === 'slide' ? { onSave: saveLibEdits(it.id), edit: b.dataset.edit === '1' } : null);
 });
 
 /* ---------- 피드백 ---------- */

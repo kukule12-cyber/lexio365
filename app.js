@@ -2147,7 +2147,7 @@ const GD_PIECE = GD_TEST ? (+GD_Q('gdpiece') || 8192) : 2 * 1048576;
 const GD_LAT = GD_TEST ? (+GD_Q('gdlat') || 60) : 0;
 const GD_MEASURE = GD_TEST && !!GD_Q('gdlat');
 const GD_OLD = GD_TEST && GD_Q('gdold') === '1';
-const gdStat = { calls: 0, bytes: 0, t0: 0, first: 0, notes: [] };
+const gdStat = { calls: 0, bytes: 0, t0: 0, first: 0, notes: [], reqs: [], tail: 0 };
 function gdNote(m) { gdStat.notes.push(m); if (GD_TEST) { const el = document.getElementById('gdErrLog'); if (el) el.textContent += 'note: ' + m + '\n'; } try { console.warn('[lexio] ' + m); } catch (e) {} }
 const GD_ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
 const gd = { sem: thisSem(), book: null, unit: null, key: null, mode: store.get('lexio-gd-mode', 'pdf') === 'text' ? 'text' : 'pdf', zoom: GD_ZOOMS.indexOf(store.get('lexio-gd-zoom', 1)) >= 0 ? store.get('lexio-gd-zoom', 1) : 1, from: 0, to: 0, gen: 0 };
@@ -2470,12 +2470,12 @@ function gdDoc(fileId) {
           const tb = Math.max(b, size); out.set(tail.subarray(tb - size, e - size), tb - b); return out;
         };
         class Range extends lib.PDFDataRangeTransport {
-          requestDataRange(b, e) { vrange(b, e).then((buf) => this.onDataRange(b, buf)).catch((err) => { gdFail(err); }); }
+          requestDataRange(b, e) { if (GD_TEST) gdStat.reqs.push(Math.round(b / 1024) + '-' + Math.round(e / 1024)); vrange(b, e).then((buf) => this.onDataRange(b, buf)).catch((err) => { gdFail(err); }); }
         }
         return lib.getDocument({ range: new Range(vsize, init), length: vsize, disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536 }).promise;
       };
       let tail = null;
-      if (!GD_OLD) { try { tail = (await gdMakeTail(fileId, size)).tail; } catch (e) { gdNote('빠르게 열기를 못 해서 원래대로 열어요: ' + e.message); } }
+      if (!GD_OLD) { try { tail = (await gdMakeTail(fileId, size)).tail; gdStat.tail = tail.length; } catch (e) { gdNote('빠르게 열기를 못 해서 원래대로 열어요: ' + e.message); } }
       if (!tail) return open(null);
       try { return await open(tail); } catch (e) { gdNote('새 쪽 나무로 못 열어서 원래대로 열어요: ' + e.message); return open(null); }
     })();
@@ -2657,7 +2657,7 @@ async function gdDrawOne(el, gen) {
   $('canvas', box).replaceWith(cv); box.classList.add('ok'); gdRendered.set(el, w);
   if (!gdStat.first && gdStat.t0) {
     gdStat.first = performance.now() - gdStat.t0;
-    if (GD_MEASURE) gdMsg(`시험 재기: ${GD_OLD ? '예전 방식' : '새 방식'} · 조각 ${gdStat.calls}번 받음 · 첫 쪽까지 ${(gdStat.first / 1000).toFixed(1)}초${gdStat.notes.length ? ' · ' + esc(gdStat.notes.join(' / ')) : ''}`);
+    if (GD_MEASURE) gdMsg(`시험 재기: ${GD_OLD ? '예전 방식' : '새 방식'} · 조각 ${gdStat.calls}번 받음 · 첫 쪽까지 ${(gdStat.first / 1000).toFixed(1)}초${GD_Q('gddbg') ? ' · 꼬리 ' + gdStat.tail + ' · 요청 ' + gdStat.reqs.length + ' [' + gdStat.reqs.slice(0, 8).join(',') + ']' : ''}${gdStat.notes.length ? ' · ' + esc(gdStat.notes.join(' / ')) : ''}`);
   }
 }
 function gdMore(dir) {

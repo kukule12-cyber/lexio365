@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>layout check</title>
 <style>.full .x{position:absolute;z-index:9;right:calc(12px * var(--k,1));top:calc(12px * var(--k,1));width:calc(48px * var(--k,1));height:calc(48px * var(--k,1));border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:calc(28px * var(--k,1))}body{font:14px sans-serif;margin:8px}#out{white-space:pre-wrap;font:13px monospace}#box{position:relative;overflow:hidden;border:1px solid #ccc}#box iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style></head>
-<body>
+<body><pre id="errs" style="position:fixed;left:70px;top:0;margin:0;font:12px monospace;color:#c00;z-index:9;background:#fff8"></pre>
 <div><button id="run">run all</button> <span id="st"></span></div>
 <div id="box"></div>
 <pre id="out"></pre>
@@ -61,7 +61,7 @@ function mount(name) {
   frame = document.createElement('iframe'); frame.width = w; frame.height = h; box.appendChild(frame);
   const k = Math.min(1, (window.innerWidth - 20) / w); frame.style.transform = `scale(${k})`; box.style.width = w * k + 'px'; box.style.height = h * k + 'px'; box.style.setProperty('--k', k);
   if (qs.get('framex') !== '0') { const fx = document.createElement('div'); fx.className = 'full'; fx.innerHTML = '<button class="x" aria-label="닫기">×</button>'; box.appendChild(fx); }
-  const d = frame.contentDocument; d.open(); d.write(LexioRender.renderSlides(lesson())); d.close();
+  const d = frame.contentDocument; d.open(); d.write(LexioRender.renderSlides(lesson()).replace('<head>','<head><script>window.__errs=[];window.onerror=function(m,s,l,c){__errs.push(String(m)+" @"+l+":"+c)};window.addEventListener("unhandledrejection",function(e){__errs.push("rej "+e.reason)});</script>')); d.close();
   const st = d.createElement('style'); st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}'; d.head.appendChild(st);
   return new Promise((r) => setTimeout(r, 900));
 }
@@ -136,4 +136,4 @@ async function runAll() {
 document.getElementById('run').onclick = runAll;
 if (qs.get('view')) { (async () => { await mount(qs.get('size') || 'board'); const L = lesson(); const i = L.slides.findIndex((s) => (s.type === 'tool' ? s.tool : s.type) === qs.get('view')); show(i); })(); }
 else if (qs.get('auto')) runAll();
-</script></body></html>
+</script><script>setInterval(function(){try{var e=frame&&frame.contentWindow.__errs;document.getElementById('errs').textContent=e&&e.length?('ERR '+e.length+': '+e.slice(-4).join(' | ')):''}catch(x){}},700)</script></body></html>

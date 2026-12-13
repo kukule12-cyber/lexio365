@@ -1072,7 +1072,12 @@ function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   return new Promise((res, rej) => {
     const sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js';
-    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; res(window.pdfjsLib); };
+    sc.onload = () => {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+      if (!(GD_TEST && GD_Q('gddbg'))) { res(window.pdfjsLib); return; }
+      const log = console.log; console.log = (...a) => { const m = a.join(' '); if (/Warning|Info|Indexing/.test(m) && !/page=|getOperatorList|getTextContent|PDF [0-9a-f]{8}/.test(m)) gdNote(m.slice(0, 160)); log.apply(console, a); };
+      const w = document.createElement('script'); w.src = PDFJS + 'pdf.worker.min.js'; w.onload = () => res(window.pdfjsLib); w.onerror = () => res(window.pdfjsLib); document.head.appendChild(w);
+    };
     sc.onerror = () => rej(new Error('PDF 읽기 도구를 불러오지 못했어요'));
     document.head.appendChild(sc);
   });
@@ -2472,7 +2477,7 @@ function gdDoc(fileId) {
         class Range extends lib.PDFDataRangeTransport {
           requestDataRange(b, e) { if (GD_TEST) gdStat.reqs.push(Math.round(b / 1024) + '-' + Math.round(e / 1024)); vrange(b, e).then((buf) => this.onDataRange(b, buf)).catch((err) => { gdFail(err); }); }
         }
-        return lib.getDocument({ range: new Range(vsize, init), length: vsize, disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536 }).promise;
+        return lib.getDocument({ range: new Range(vsize, init), length: vsize, disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536, verbosity: GD_TEST && GD_Q('gddbg') ? 5 : 1 }).promise;
       };
       let tail = null;
       if (!GD_OLD) { try { tail = (await gdMakeTail(fileId, size)).tail; gdStat.tail = tail.length; } catch (e) { gdNote('빠르게 열기를 못 해서 원래대로 열어요: ' + e.message); } }

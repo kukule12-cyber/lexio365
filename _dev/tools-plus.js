@@ -183,7 +183,7 @@
 .tw .big-btn:has(svg){display:inline-flex;align-items:center;gap:12px}
 /* 건반 */
 .pn-top{display:flex;align-items:center;gap:28px;min-height:96px}
-.pn-now{display:flex;align-items:baseline;gap:20px;flex:none;min-width:420px}
+.pn-now{display:flex;align-items:baseline;gap:20px;flex:none;width:430px}.pn-sub{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pn-big{font-family:'Do Hyeon';font-weight:400;font-size:84px;line-height:1;color:var(--point);min-width:120px}
 .pn-song{flex:1;min-width:0;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .pn-song i{font-style:normal;font-family:'Do Hyeon';font-size:36px;min-width:64px;height:64px;padding:0 10px;border-radius:18px;display:grid;place-items:center;background:var(--face);color:var(--sub);box-shadow:inset 0 -4px 0 rgba(25,31,40,.08)}
@@ -203,6 +203,7 @@
 .pn-names .chip-btn{font-size:30px}
 .pn-rec.on{background:#F04452;border-color:#F04452;color:#fff}
 /* 리듬 */
+.tw [hidden]{display:none!important}
 .rh-head,.jg-head,.sf-head,.is-head,.dy-head,.cp-head,.ln-head{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .rh-stage,.sf-stage,.cp-stage,.ln-stage{flex:1;min-height:0;position:relative;border-radius:32px;background:linear-gradient(#FFFFFF,#F8F9FB);box-shadow:0 1px 0 #fff inset,0 0 0 2px var(--line),0 18px 36px -24px rgba(25,31,40,.45);display:flex;align-items:center;justify-content:center;overflow:hidden}
 .rh-svg,.sf-svg,.cp-svg,.ln-svg{width:100%;height:100%;display:block}
@@ -346,7 +347,7 @@
 #stage.tall .is-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 #stage.tall .mp-main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}#stage.tall .mp-orbit{grid-column:1/3}
 #stage.tall .sf-ans{grid-template-columns:repeat(4,minmax(0,1fr))}
-#stage.tall .rh-echo{flex-direction:column}#stage.tall .pn-now{min-width:0}
+#stage.tall .rh-echo{flex-direction:column}#stage.tall .pn-now{width:auto;min-width:0}
 #stage.tall .jg-grid{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr))}
 @media (prefers-reduced-motion:reduce){.is-card.play svg{animation:none}}
 /* ===== v1.8.0 공통 입체감: 모든 도구의 버튼·슬라이더·조절기 ===== */
@@ -572,7 +573,7 @@
         if (!recNotes.length || !au()) return; const t0 = AC.currentTime + 0.1, first = recNotes[0][1];
         recNotes.forEach(([m, ms]) => { const t = t0 + (ms - first) / 1000; S.piano(m, t, 0.4, 0.7); at(t, () => { const k = keyOf(m); if (k) { down(k); later(() => up(k), 260); } const n = nameOf(m); big.textContent = n.big; }); });
       };
-      if (follow) follow.onclick = () => { fIdx = 0; follow.textContent = '처음부터'; sub.textContent = '빛나는 건반을 차례로 눌러요'; paintSong(); };
+      if (follow) follow.onclick = () => { fIdx = 0; follow.textContent = '처음부터'; sub.textContent = '빛나는 건반을 눌러요'; paintSong(); };
       const demoB = $('.pn-demo', tw);
       if (demoB) demoB.onclick = () => {
         if (!au() || !fNotes.length) return; const t0 = AC.currentTime + 0.1, beat = 0.5;

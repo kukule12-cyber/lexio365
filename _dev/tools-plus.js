@@ -254,7 +254,7 @@
 .jg-c.now[data-k=""]::before{color:#fff}
 .jg-main{flex:1;min-height:0;display:flex;gap:24px;align-items:stretch}
 .jg-art{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;border-radius:32px;background:radial-gradient(circle at 50% 40%,#FFFFFF,#F3EEE5);box-shadow:inset 0 0 0 2px #E3DCCE,0 18px 36px -24px rgba(91,74,53,.5)}
-.jg-art{position:relative}.jg-voc{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-family:'Do Hyeon';font-weight:400;font-size:150px;line-height:1;color:var(--point);text-shadow:0 0 0 #fff,0 6px 0 #fff,0 0 28px #fff,0 0 8px #fff;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}.jg-voc.on{opacity:1}
+.jg-art{position:relative}.jg-voc{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-family:'Do Hyeon';font-weight:400;font-size:150px;line-height:1;color:var(--point);-webkit-text-stroke:14px #fff;paint-order:stroke fill;text-shadow:0 10px 24px rgba(91,74,53,.35);pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}.jg-voc.on{opacity:1}
 .jg-svg{width:100%;height:100%;max-height:420px;touch-action:manipulation}
 .jg-svg .hitz{cursor:pointer}
 .jg-side{flex:0 0 520px;display:flex;flex-direction:column;justify-content:center;gap:16px}
@@ -277,7 +277,7 @@
 /* 악기 */
 .is-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:16px}
 .is-card{min-height:0;border:0;border-radius:28px;background:linear-gradient(#FFFFFF,#F7F8FA);box-shadow:inset 0 0 0 2px var(--line),0 8px 0 #E1E5EA,0 18px 30px -22px rgba(25,31,40,.5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;cursor:pointer;transition:transform .08s,box-shadow .12s}
-.is-card svg{flex:1;min-height:0;width:100%;max-height:150px}
+.is-card svg{flex:1 1 0;min-height:92px;width:100%;max-height:170px}
 .is-card b{font-family:'Do Hyeon';font-weight:400;font-size:40px;line-height:1.1}
 .is-tag{font-size:20px;color:var(--sub)}
 .is-tag.korean{color:#B4552B}

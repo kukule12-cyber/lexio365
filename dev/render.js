@@ -919,6 +919,12 @@ body.editing .ph-swap{display:flex}
       if (el.dataset.inkPad != null) { const o = el.dataset.inkPad.split('|'); el.style.paddingTop = o[0]; el.style.paddingBottom = o[1]; el.style.paddingLeft = o[2]; el.style.paddingRight = o[3]; delete el.dataset.inkPad; }
       if (el.dataset.inkTr != null) { if (!el.hasAttribute('data-ed')) el.style.translate = ''; delete el.dataset.inkTr; } // 직접 옮긴 자리(data-ed)는 건드리지 않아요
     }
+    const inkRg = document.createRange();
+    function inkErr(el, dyPx) { // 실제로 그려진 글자 모양의 세로 가운데 − 칸의 세로 가운데 (무대 px, 아래가 +)
+      inkRg.selectNodeContents(el); const t = inkRg.getBoundingClientRect(), b = el.getBoundingClientRect();
+      const k = el.offsetHeight ? b.height / el.offsetHeight : 0; if (!t.height || !k) return null;
+      return (t.top + t.height / 2 - b.top - b.height / 2) / k - dyPx;
+    }
     function inkMeasure(el) { // 읽기만 해요 (화면을 바꾸지 않음)
       if (!inkOk(el)) return null;
       const cs = getComputedStyle(el), fz = parseFloat(cs.fontSize) || 16, t = el.textContent.trim().replace(/\s+/g, ' ');
@@ -931,22 +937,39 @@ body.editing .ph-swap{display:flex}
       if (!lines && el.matches(INK_XY)) dx = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight + m.width) / 2;
       dy = Math.max(-0.12, Math.min(0.12, dy / fz)); dx = Math.max(-0.08, Math.min(0.08, dx / fz));
       if (Math.abs(dy) < 0.004) dy = 0; if (Math.abs(dx) < 0.004) dx = 0;
-      return { t, fz, dy, dx, own: ownBox(cs) && cs.display !== 'inline', pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0, pl: parseFloat(cs.paddingLeft) || 0, pr: parseFloat(cs.paddingRight) || 0, bs: cs.boxSizing, h: cs.height };
+      const own = ownBox(cs) && cs.display !== 'inline';
+      return { t, fz, dy, dx, own, e0: own ? inkErr(el, dy * fz) : null, pt: parseFloat(cs.paddingTop) || 0, pb: parseFloat(cs.paddingBottom) || 0, pl: parseFloat(cs.paddingLeft) || 0, pr: parseFloat(cs.paddingRight) || 0, bs: cs.boxSizing, h: cs.height };
     }
+    /* 세로: 위·아래 여백 차이(u)를 바꿔 글자를 옮겨요. 반대쪽 여백이 모자라면 한쪽에만 더해요 */
+    function inkV(r, u) { const h = u / 2; return h >= 0 ? (r.pb >= h ? [r.pt + h, r.pb - h] : [r.pt + u, r.pb]) : (r.pt >= -h ? [r.pt + h, r.pb - h] : [r.pt, r.pb - u]); }
+    function inkSet(el, pt, pb, pl, pr) { el.style.paddingTop = pt.toFixed(2) + 'px'; el.style.paddingBottom = pb.toFixed(2) + 'px'; el.style.paddingLeft = pl.toFixed(2) + 'px'; el.style.paddingRight = pr.toFixed(2) + 'px'; }
     function inkApply(el, r) {
       if (!r) return;
       el.dataset.inkFor = r.t;
-      if (!r.dy && !r.dx) return;
-      if (!r.own) { if (el.hasAttribute('data-ed') || el.style.translate) return; el.style.translate = `${r.dx.toFixed(3)}em ${r.dy.toFixed(3)}em`; el.dataset.inkTr = ''; return; }
-      // 안쪽 여백을 한쪽에 더하고 반대쪽에서 빼요. 반대쪽이 모자라면 한쪽에만 두 배로 더해요(칸 높이가 정해진 버튼은 그대로).
+      if (!r.own) { if ((!r.dy && !r.dx) || el.hasAttribute('data-ed') || el.style.translate) return; el.style.translate = r.dx.toFixed(3) + 'em ' + r.dy.toFixed(3) + 'em'; el.dataset.inkTr = ''; return; }
+      // 칸이 있는 글자: 실제로 잰 어긋남(e0)만큼 안쪽 여백으로 옮겨요. 글자 크기의 1/4보다 크게 어긋난 것은 일부러 그렇게 둔 배치라 건드리지 않아요
+      const e0 = r.e0 != null ? r.e0 : -r.dy * r.fz;
+      const doV = Math.abs(e0) > 0.75 && Math.abs(e0) < r.fz * 0.25;
       const sh = (a, b, d) => { const v = d * r.fz; if (!v) return [a, b]; if (v > 0) return b >= v ? [a + v, b - v] : [a + 2 * v, b]; return a >= -v ? [a + v, b - v] : [a, b - 2 * v]; };
-      const [pt, pb] = sh(r.pt, r.pb, r.dy), [pl, pr] = sh(r.pl, r.pr, r.dx);
+      const [pl, pr] = sh(r.pl, r.pr, r.dx);
+      if (!doV && pl === r.pl && pr === r.pr) return;
+      r.u = doV ? -2 * e0 : 0; r.e0v = e0; r.pl2 = pl; r.pr2 = pr;
+      const [pt, pb] = doV ? inkV(r, r.u) : [r.pt, r.pb];
       el.dataset.inkPad = [el.style.paddingTop, el.style.paddingBottom, el.style.paddingLeft, el.style.paddingRight].join('|');
-      el.style.paddingTop = pt.toFixed(2) + 'px'; el.style.paddingBottom = pb.toFixed(2) + 'px'; el.style.paddingLeft = pl.toFixed(2) + 'px'; el.style.paddingRight = pr.toFixed(2) + 'px';
+      inkSet(el, pt, pb, pl, pr);
     }
-    function inkOne(el) { inkReset(el); inkApply(el, inkMeasure(el)); }
-    function inkFit(root) { // 지우기 → 모두 재기 → 모두 넣기 (화면 계산을 한 번만 하려고)
+    /* 한 번 옮긴 뒤 다시 재서, 칸이 여백에 따라 달리 움직이는 경우(높이가 정해진 칸 등)까지 맞춰요 */
+    function inkCal(el, r, e1) {
+      if (!r || !r.own || !r.u || e1 == null || Math.abs(e1) <= 0.75) return;
+      const k = (e1 - r.e0v) / r.u;
+      const u2 = k > 0.15 && k < 1.5 ? r.u - e1 / k : (Math.abs(e1) < Math.abs(r.e0v) ? r.u : 0);
+      const [pt, pb] = inkV(r, u2); inkSet(el, pt, pb, r.pl2, r.pr2);
+    }
+    const inkE1 = (el, r) => (r && r.own && r.u ? inkErr(el, r.dy * r.fz) : null);
+    function inkOne(el) { inkReset(el); const r = inkMeasure(el); inkApply(el, r); inkCal(el, r, inkE1(el, r)); }
+    function inkFit(root) { // 지우기 → 모두 재기 → 모두 넣기 → 다시 재서 맞추기 (화면 계산을 몇 번만 하려고)
       const els = $$(INK, root || document); els.forEach(inkReset); const rs = els.map(inkMeasure); els.forEach((el, i) => inkApply(el, rs[i]));
+      const e1 = els.map((el, i) => inkE1(el, rs[i])); els.forEach((el, i) => inkCal(el, rs[i], e1[i]));
     }
     let inkT = 0;
     const inkMo = new MutationObserver((ms) => {

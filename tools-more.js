@@ -661,6 +661,7 @@
 .sa2-slot{display:flex;flex-direction:column;gap:8px;padding:10px 12px;min-height:124px;background:rgba(255,255,255,.92)}
 .sa2-slot:nth-child(2){margin-bottom:45px}.sa2-slot:nth-child(3){margin-bottom:90px}.sa2-slot:nth-child(4){margin-bottom:125px}.sa2-slot:nth-child(5){margin-bottom:25px}
 .sa2-top{min-height:270px}
+#stage.tall .sa2{justify-content:center}#stage.tall .sa2-top{flex:0 0 auto;height:520px}#stage.tall .sa2-slot{min-height:150px}#stage.tall .sa2-h{font-size:44px}
 .sa2-h{margin:0;font-family:'Do Hyeon';font-size:40px;color:var(--point);text-align:center}.sa2-drop .card{width:100%;font-size:28px;min-height:64px}
 /* 그래프 만들기 */
 .cb2{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}

@@ -5,7 +5,7 @@
 <div><button id="run">run all</button> <span id="st"></span></div>
 <div id="box"></div>
 <pre id="out"></pre>
-<script src="sample-lesson.js?v=chk9"></script><script src="geo-data.js?v=chk9"></script><script src="tools-more.js?v=chk9"></script><script src="tools.js?v=chk9"></script><script src="render.js?v=chk9"></script>
+<script src="sample-lesson.js?v=chk10"></script><script src="geo-data.js?v=chk10"></script><script src="tools-more.js?v=chk10"></script><script src="tools.js?v=chk10"></script><script src="render.js?v=chk10"></script>
 <script>
 const TL = window.LexioTools, clone = (o) => JSON.parse(JSON.stringify(o));
 const SIZES = { board: [1920, 1080], pc: [1440, 900], tablet: [1024, 768], phone: [390, 844], tabp: [768, 1024], wide: [2520, 1080] };
@@ -82,13 +82,14 @@ function check(i) {
   const texts = all.filter((el) => vis(el, win) && el.tagName !== 'svg' && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim()));
   for (let a = 0; a < texts.length; a++) for (let b = a + 1; b < texts.length; b++) {
     const A = texts[a], B = texts[b]; if (A.contains(B) || B.contains(A)) continue;
+    if (A.closest('.fc-card') && A.closest('.fc-card') === B.closest('.fc-card')) continue; // 뒤집기 카드 앞뒤 면
     const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect(), I = inter(ra, rb);
     if (I > 0.15 * Math.min(ra.width * ra.height, rb.width * rb.height)) out.push('글 겹침: ' + name(A) + ' ↔ ' + name(B));
   }
   const SH = ['circle', 'ellipse', 'path', 'polygon', 'rect', 'image', 'line', 'polyline', 'text', 'canvas', 'img'];
   const shapes = Array.from(sl.querySelectorAll('svg *, canvas, img')).filter((el) => SH.includes(el.tagName.toLowerCase()));
   texts.forEach((t) => {
-    if (t.closest('.big-timer,.tm') || t.tagName === 'FIGCAPTION' || t.closest('.hint')) return; // 시계 안 숫자, 사진 위 이름표는 일부러 겹쳐요
+    if (t.closest('.big-timer,.tm') || t.tagName === 'FIGCAPTION' || t.closest('.hint') || t.closest('.sa2-slot,.mm-n,.li-n')) return; // 흐름선 위 칸, 생각 그물 연결선, 그림 위 번호표는 일부러 겹쳐요 // 시계 안 숫자, 사진 위 이름표는 일부러 겹쳐요
     const rt = t.getBoundingClientRect(), at = rt.width * rt.height; let hit = null;
     for (const g of shapes) {
       if (t.contains(g) || !vis(g.closest('svg') || g, win)) continue;

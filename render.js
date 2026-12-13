@@ -204,7 +204,8 @@
   /* 1.9.0: 빈 사진 자리 — 누르면 선생님 기기의 사진을 골라 바로 넣어요(수업에도 저장) */
   const CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>';
   const pickIn = () => `<div class="pick-in" data-noedit>${CAM}<span>눌러서 사진 넣기</span></div>`;
-  const phAttr = (k, j) => (k == null ? '' : ` data-ph="${k}${j == null ? '' : '.' + j}"`);
+  const phAttr = (k, j, q) => (k == null ? '' : ` data-ph="${k}${j == null ? '' : '.' + j}"${q ? ` data-q="${esc(String(q).slice(0, 40))}"` : ''}`);
+  const qOf = (s) => (s && s.photoQuery && s.photoQuery.search) || '';
   const hasImg = (ph) => !!(ph && okImg(ph.src));
   // 1.5.12: '사진: 가 / Unsplash, 사진: 나 / Unsplash' → '사진: 가, 나 / Unsplash' 처럼 짧게 묶어요
   function joinCredits(list) {
@@ -247,8 +248,18 @@
     cover(s, L) {
       // 1.5.6: 표지 그림은 차시에 맞는 사진(photoQuery로 찾은 것)이나 원뿔 차시의 원뿔 친구만. 없으면 글만 크게
       const ph = s.photo && okImg(s.photo.src), ch = ph ? '' : character(L.meta.point, s.character, L);
-      const coverArt = ph ? `<figure class="cover-art cover-photo grow zoomable"${phAttr(s._k)} data-cap="${esc(s.title)}">${art(s.photo, '', L.meta.point, s.title)}</figure>` : ch ? `<div class="cover-art grow">${ch}</div>` : '';
-      return `<div class="cover${coverArt ? '' : ' solo'}">
+      /* 1.9.0: 사진이 있으면 사진이 화면을 가득 채우고 발문을 그 위에 크게 (사진 표지) */
+      if (ph) return `<div class="cover photo-led">
+        <figure class="cover-bg"${phAttr(s._k, null, qOf(s))} data-cap="${esc(s.title)}">${art(s.photo, '', L.meta.point, s.title)}</figure>
+        <div class="cover-text">
+          <p class="label rise" style="--i:0">${esc(s.label)}</p>
+          <h1 class="cover-title rise" style="--i:1;font-size:${Math.min(150, coverSize(s.title, false))}px">${hlTitle(s.title, s.hl)}</h1>
+          ${s.sub ? `<p class="sub rise" style="--i:2">${esc(s.sub)}</p>` : ''}
+        </div>
+      </div>${s.photo.credit ? `<p class="credit on-photo">${esc(s.photo.credit)}</p>` : ''}`;
+      const coverArt = ch ? `<div class="cover-art grow">${ch}</div>` : '';
+      const coverPick = ch ? '' : `<button class="cover-pick" type="button"${phAttr(s._k, null, qOf(s) || String(L.meta.lessonTitle || '').replace(/\d+차시/, '').trim())} data-noedit aria-label="표지 사진 넣기">${CAM}</button>`;
+      return `${coverPick}<div class="cover${coverArt ? '' : ' solo'}">
         <div class="cover-text">
           <p class="label rise" style="--i:0">${esc(s.label)}</p>
           <h1 class="cover-title rise" style="--i:1;font-size:${coverSize(s.title, !!coverArt)}px">${hlTitle(s.title, s.hl)}</h1>
@@ -260,7 +271,7 @@
     hook(s, L) {
       const has = hasImg(s.photo), sc = !has && CUR_CONE && scene(s.scene, L.meta.point);
       const fig = has || sc ? `<figure class="art grow zoomable"${phAttr(s._k)} data-cap="${esc(s.title)}">${has ? art(s.photo, s.scene, L.meta.point, s.title) : sc}</figure>`
-        : `<figure class="art grow pick-photo"${phAttr(s._k)} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}</figure>`;
+        : `<figure class="art grow pick-photo"${phAttr(s._k, null, qOf(s))} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}</figure>`;
       return `${titleBlock(s)}
         <div class="split">
           <div class="col">
@@ -368,7 +379,7 @@
       const cards = s.photos.map((p, k) => { const has = hasImg(p.photo), sc = !has && CUR_CONE && scene(p.scene, L.meta.point);
         return `<div class="case rise" style="--i:${k + 2}">
           ${has || sc ? `<figure class="case-art zoomable"${phAttr(s._k, k)} data-cap="${esc(p.caption)}" data-group="cases" tabindex="0">${has ? art(p.photo, p.scene, L.meta.point, p.caption, true) : sc}<figcaption>${esc(p.caption)}</figcaption></figure>`
-            : `<figure class="case-art pick-photo"${phAttr(s._k, k)} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}<figcaption>${esc(p.caption)}</figcaption></figure>`}
+            : `<figure class="case-art pick-photo"${phAttr(s._k, k, qOf(p) || p.caption)} tabindex="0" role="button" aria-label="사진 넣기">${pickIn()}<figcaption>${esc(p.caption)}</figcaption></figure>`}
           <p class="case-q">${esc(p.q)}</p>
           <div class="reveal small"><button class="big-btn">정답 보기</button><div class="reveal-box"><p class="case-a">${esc(p.answer)}</p></div></div>
         </div>`; }).join('');
@@ -441,6 +452,20 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .cover.solo .cover-text{max-width:1500px}
 .cover-photo{margin:0;max-height:640px;border-radius:40px;overflow:hidden}
 .cover-photo img{width:100%;height:100%;object-fit:cover}
+.cover.photo-led{position:absolute;inset:0;display:block;overflow:hidden;z-index:0}
+.cover-bg{position:absolute;inset:0;margin:0;overflow:hidden}
+.cover-bg>img{width:100%;height:100%;object-fit:cover;display:block}
+.cover-bg::after{content:"";position:absolute;inset:0;background:rgba(12,16,22,.46);pointer-events:none}
+.photo-led .cover-text{position:absolute;left:96px;right:96px;bottom:150px;max-height:calc(100% - 300px);max-width:1560px;gap:28px;z-index:1}
+.photo-led .label{align-self:flex-start;background:var(--point);color:#fff;padding:10px 26px;border-radius:999px}
+.photo-led .cover-title{color:#fff}
+.photo-led .cover-title .hl{color:#fff;background:var(--point);background-size:auto;padding:0 .14em;border-radius:14px;-webkit-box-decoration-break:clone;box-decoration-break:clone;animation:none}
+.photo-led .sub{color:rgba(255,255,255,.92)}
+.credit.on-photo{color:rgba(255,255,255,.86);z-index:2}
+#stage.tall .photo-led .cover-text{left:64px;right:64px;bottom:200px}
+.cover-pick{display:none;position:absolute;right:120px;top:150px;width:96px;height:96px;border-radius:28px;border:4px dashed var(--soft2);background:var(--soft);color:var(--sub);align-items:center;justify-content:center;cursor:pointer;z-index:3}
+.cover-pick svg{width:52px;height:52px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.editing .cover-pick{display:flex}
 .chara{height:100%;max-height:720px;width:100%}
 .sway{transform-origin:200px 430px;animation:sway 3.6s ease-in-out infinite}
 @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
@@ -599,7 +624,7 @@ body.editing .slide .hl{background-size:100% 34%}
 .step{position:relative;cursor:pointer}
 .step:not(.shown)>:not(.num){visibility:hidden}
 .conclusion.step:not(.shown){color:transparent}
-.step:not(.shown)::after{content:"눌러서 볼까요?";position:absolute;top:0;bottom:0;left:var(--phl,0px);right:0;display:flex;align-items:center;padding:0 32px;border:4px dashed var(--soft2);border-radius:24px;color:var(--sub);font-family:'Do Hyeon';font-size:36px;pointer-events:none}
+.step:not(.shown)::after{content:"눌러서 볼까요?" / "";position:absolute;top:0;bottom:0;left:var(--phl,0px);right:0;display:flex;align-items:center;padding:0 32px;border:4px dashed var(--soft2);border-radius:24px;color:var(--sub);font-family:'Do Hyeon';font-size:36px;pointer-events:none}
 .points li.step,.tcard.step{--phl:100px}
 .slide.in .step.shown{animation:stepIn .5s cubic-bezier(.2,1.3,.4,1) both}
 @keyframes stepIn{0%{opacity:0;transform:translateY(18px) scale(.97)}100%{opacity:1;transform:none}}
@@ -632,6 +657,29 @@ body.editing .step>*{visibility:visible!important}body.editing .step::after{cont
 @keyframes breathe{50%{transform:scale(1.08)}}
 .art.pick-photo{width:100%;height:100%;min-height:360px;box-sizing:border-box}
 .case-art.pick-photo .pick-in{font-size:30px}.case-art.pick-photo .pick-in svg{width:84px;height:84px}
+.ps{position:absolute;inset:0;z-index:60;display:none;background:rgba(17,20,24,.5);align-items:center;justify-content:center}
+.ps.open{display:flex}
+.ps-box{width:min(1560px,calc(100% - 120px));height:calc(100% - 140px);max-height:980px;background:#fff;border-radius:40px;padding:40px;box-sizing:border-box;display:flex;flex-direction:column;gap:24px;min-height:0}
+.ps-top{display:flex;gap:16px}
+.ps-q{flex:1;min-width:0;height:96px;border:3px solid var(--soft2);border-radius:24px;padding:0 32px;font:400 40px 'Gowun Dodum',sans-serif;color:var(--ink);outline:none}
+.ps-q:focus{border-color:var(--point)}
+.ps-go,.ps-x{width:96px;height:96px;flex:none;border:0;border-radius:24px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ps-go{background:var(--point);color:#fff}.ps-x{background:var(--soft);color:var(--ink)}
+.ps-go svg,.ps-x svg,.ps-up svg{width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ps-kind{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.ps-kind button{height:76px;padding:0 30px;border:3px solid var(--soft2);border-radius:999px;background:#fff;color:var(--ink);font:400 32px 'Do Hyeon',sans-serif;cursor:pointer;display:flex;align-items:center;gap:10px}
+.ps-kind button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.ps-kind .ps-up{background:var(--soft);border-color:transparent}
+.ps-sep{width:3px;height:48px;background:var(--soft2);margin:0 8px}
+.ps-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:190px;gap:16px;align-content:start;overscroll-behavior:contain}
+.ps-it{position:relative;border:0;padding:0;border-radius:20px;overflow:hidden;background:var(--soft);cursor:pointer}
+.ps-it img{width:100%;height:100%;object-fit:cover;display:block}
+.ps-it.ic img{object-fit:contain;padding:36px;box-sizing:border-box}
+.ps-it span{position:absolute;left:10px;bottom:10px;background:rgba(25,31,40,.72);color:#fff;font:400 20px 'Gowun Dodum',sans-serif;padding:4px 12px;border-radius:999px}
+.ps-it.busy{opacity:.45}.ps-it:focus-visible{outline:5px solid var(--point);outline-offset:-5px}
+.ps-wait{grid-column:1/-1;margin:24px 0;font-size:34px;color:var(--sub)}
+.ps-note{margin:0;font-size:26px;color:var(--sub)}
+#stage.tall .ps-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));grid-auto-rows:230px}
 .ph-swap{display:none;position:absolute;right:16px;bottom:16px;z-index:5;width:72px;height:72px;border:0;border-radius:20px;background:rgba(25,31,40,.72);color:#fff;align-items:center;justify-content:center}
 .ph-swap svg{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 body.editing .ph-swap{display:flex}
@@ -874,12 +922,14 @@ body.editing .ph-swap{display:flex}
 
     /* 1.9.0: 빈 사진 자리를 누르면 기기의 사진을 골라 바로 넣어요. 편집 중에는 있는 사진도 바꿀 수 있어요 */
     const SWAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><path d="M9.5 12.5a2.5 2.5 0 0 1 4.3-1.7M14.5 12.5a2.5 2.5 0 0 1-4.3 1.7"/></svg>';
+    const CAMI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>';
     const picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/*'; picker.style.display = 'none'; document.body.appendChild(picker);
     let pickFor = null;
-    function shrink(file) {
+    function shrink(file, icon) {
       return new Promise((ok, no) => {
         const u = URL.createObjectURL(file), im = new Image();
         im.onload = () => {
+          if (icon) { const c = document.createElement('canvas'); c.width = c.height = 800; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 800); g.drawImage(im, 100, 100, 600, 600); URL.revokeObjectURL(u); ok(c.toDataURL('image/png')); return; }
           const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
           c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
           const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
@@ -889,26 +939,111 @@ body.editing .ph-swap{display:flex}
       });
     }
     function putPhoto(f, url) {
+      if (f.classList.contains('cover-pick')) { // 표지: 사진이 화면을 채우는 사진 표지로 바꿔요
+        const sl = f.closest('.slide'), cv = sl.querySelector('.cover'), fig = document.createElement('figure');
+        fig.className = 'cover-bg'; fig.dataset.ph = f.dataset.ph; if (f.dataset.q) fig.dataset.q = f.dataset.q;
+        const ct = sl.querySelector('.cover-title'); fig.dataset.cap = ct ? ct.textContent : '';
+        fig.innerHTML = '<img alt="" draggable="false">'; fig.firstChild.src = url;
+        cv.classList.remove('solo'); cv.classList.add('photo-led'); cv.prepend(fig); f.remove();
+        if (ct && parseFloat(ct.style.fontSize) > 150) ct.style.fontSize = '150px';
+        addSwap(fig); setTimeout(() => refit(true), 80); return fig;
+      }
       const old = f.querySelector(':scope > .pick-in, :scope > svg, :scope > img'), im = document.createElement('img');
       im.src = url; im.alt = f.dataset.cap || ''; im.draggable = false;
       if (old) old.replaceWith(im); else f.prepend(im);
-      f.classList.remove('pick-photo'); f.removeAttribute('role'); f.removeAttribute('aria-label'); f.classList.add('zoomable');
+      f.classList.remove('pick-photo'); f.removeAttribute('role'); f.removeAttribute('aria-label'); if (!f.classList.contains('cover-bg')) f.classList.add('zoomable');
       if (!f.dataset.cap) { const fc = f.querySelector('figcaption'); f.dataset.cap = fc ? fc.textContent : ''; }
-      bindZoom(f); addSwap(f); setTimeout(() => refit(true), 80);
+      bindZoom(f); addSwap(f); setTimeout(() => refit(true), 80); return f;
     }
-    function addSwap(f) { if (f.querySelector('.ph-swap')) return; const b = document.createElement('button'); b.className = 'ph-swap'; b.type = 'button'; b.setAttribute('aria-label', '사진 바꾸기'); b.setAttribute('data-noedit', ''); b.innerHTML = SWAP; b.onclick = (e) => { e.stopPropagation(); pickFor = f; picker.value = ''; picker.click(); }; f.appendChild(b); }
-    picker.addEventListener('change', async () => {
-      const file = picker.files && picker.files[0], f = pickFor; pickFor = null; if (!file || !f) return;
+    function addSwap(f) { if (f.querySelector('.ph-swap')) return; const b = document.createElement('button'); b.className = 'ph-swap'; b.type = 'button'; b.setAttribute('aria-label', '사진 바꾸기'); b.setAttribute('data-noedit', ''); b.innerHTML = SWAP; b.onclick = (e) => { e.stopPropagation(); psOpen(f); }; f.appendChild(b); }
+    function placePhoto(f, url, credit) {
+      const ph = f.dataset.ph, sl = f.closest('.slide'); f = putPhoto(f, url) || f;
+      if (credit) { let c = sl.querySelector(':scope > .credit, .split > .credit'); if (!c) { c = document.createElement('p'); c.className = 'credit'; sl.appendChild(c); }
+        if (f.classList.contains('cover-bg')) c.classList.add('on-photo'); c.textContent = c.textContent && f.closest('.case') ? c.textContent + ' · ' + credit : credit; }
+      const [k, j] = String(ph).split('.');
+      let saved = false; try { saved = !!(window.__lexioPhoto && window.__lexioPhoto(+k, j == null ? null : +j, url, credit || '')); } catch (e) {}
+      toast(saved ? '사진을 넣고 수업에 저장했어요' : '사진을 넣었어요');
+    }
+    async function useFile(file, f) {
+      if (!file || !f) return;
       if (!/^image\//.test(file.type)) { toast('사진 파일을 골라 주세요'); return; }
-      try {
-        const url = await shrink(file); putPhoto(f, url);
-        const [k, j] = String(f.dataset.ph).split('.');
-        let saved = false; try { saved = !!(window.__lexioPhoto && window.__lexioPhoto(+k, j == null ? null : +j, url)); } catch (e) {}
-        toast(saved ? '사진을 넣고 수업에 저장했어요' : '사진을 넣었어요');
-      } catch (e) { toast('이 사진은 열 수 없어요. 다른 사진을 골라 주세요'); }
-    });
+      try { placePhoto(f, await shrink(file, file.type === 'image/svg+xml'), ''); psClose(); } catch (e) { toast('이 사진은 열 수 없어요. 다른 사진을 골라 주세요'); }
+    }
+    picker.addEventListener('change', () => { const file = picker.files && picker.files[0], f = pickFor; pickFor = null; useFile(file, f); });
+
+    /* 1.9.0: 사진 찾기 — 위키미디어·Openverse·Iconify(키 없이), 서버에 키가 있으면 Unsplash·Pixabay까지 찾아 바로 넣어요 */
+    const SEARCH_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+    const ps = document.createElement('div'); ps.className = 'ps'; ps.setAttribute('role', 'dialog'); ps.setAttribute('aria-label', '사진 찾기'); ps.setAttribute('data-noedit', '');
+    ps.innerHTML = '<div class="ps-box"><div class="ps-top"><input class="ps-q" type="search" enterkeyhint="search" placeholder="찾을 낱말 (예: 태양 고도, 나침반, 화산)"><button class="ps-go" type="button" aria-label="찾기">' + SEARCH_I + '</button><button class="ps-x" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+      + '<div class="ps-kind"><button type="button" class="ps-up">' + CAMI + '<span>내 사진 올리기</span></button><span class="ps-sep"></span><button type="button" data-k="photo" class="on">사진</button><button type="button" data-k="art">그림·도식</button><button type="button" data-k="icon">아이콘</button></div>'
+      + '<div class="ps-grid" role="list"></div><p class="ps-note">사진을 누르면 바로 들어가요. 출처는 사진 아래에 저절로 적혀요.</p></div>';
+    stage.appendChild(ps);
+    let psFor = null, psKind = 'photo', psSeq = 0;
+    const psGrid = $('.ps-grid', ps), psQ = $('.ps-q', ps), psNote = $('.ps-note', ps), NOTE0 = psNote.textContent;
+    function psOpen(f) {
+      psFor = f; ps.classList.add('open'); psGrid.innerHTML = ''; psNote.textContent = NOTE0;
+      const q = f.dataset.q || ''; psQ.value = q; if (q) psRun(); else setTimeout(() => psQ.focus(), 50);
+    }
+    function psClose() { ps.classList.remove('open'); psFor = null; }
+    const stripTags = (h) => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    async function srcWiki(q, kind) {
+      const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=24&gsrsearch=' + encodeURIComponent(q + (kind === 'art' ? ' filetype:drawing' : ' filetype:bitmap'))
+        + '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=360&iiextmetadatafilter=Artist|LicenseShortName';
+      const r = await fetch(u); if (!r.ok) return [];
+      const pages = Object.values(((await r.json()).query || {}).pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+      return pages.map((pg) => { const ii = (pg.imageinfo || [])[0]; if (!ii || !ii.thumburl) return null; const md = ii.extmetadata || {};
+        const big = /\.svg$/i.test(ii.url) || ii.width > 1600 ? ii.thumburl.replace(/\/\d+px-/, '/1280px-') : ii.url;
+        return { thumb: ii.thumburl, full: big, src: 'Wikimedia', credit: (kind === 'art' ? '그림: ' : '사진: ') + (stripTags(md.Artist && md.Artist.value) || '작가 미상') + ' / Wikimedia Commons' + (md.LicenseShortName ? ' (' + stripTags(md.LicenseShortName.value) + ')' : '') };
+      }).filter(Boolean);
+    }
+    async function srcOpenverse(q, kind) {
+      const u = 'https://api.openverse.org/v1/images/?page_size=20&mature=false&license=by,by-sa,cc0,pdm&category=' + (kind === 'art' ? 'illustration,digitized_artwork' : 'photograph') + '&q=' + encodeURIComponent(q);
+      const r = await fetch(u, { headers: { Accept: 'application/json' } }); if (!r.ok) return [];
+      return ((await r.json()).results || []).filter((x) => x && x.id).map((x) => { const l = String(x.license || '').toLowerCase(), lic = l === 'pdm' ? '퍼블릭 도메인' : l === 'cc0' ? 'CC0' : l ? 'CC ' + l.toUpperCase() : '';
+        const t = 'https://api.openverse.org/v1/images/' + encodeURIComponent(x.id) + '/thumb/'; return { thumb: t, full: t, src: 'Openverse', credit: (kind === 'art' ? '그림: ' : '사진: ') + stripTags(x.creator || '작가 미상') + ' / Openverse' + (lic ? ' (' + lic + ')' : '') }; });
+    }
+    async function srcIcon(q) {
+      const r = await fetch('https://api.iconify.design/search?limit=48&prefixes=tabler,lucide,ph,material-symbols,mdi&query=' + encodeURIComponent(q)); if (!r.ok) return [];
+      const col = encodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--point').trim() || '#191F28');
+      return ((await r.json()).icons || []).map((id) => { const [pf, nm] = String(id).split(':'); if (!pf || !nm) return null; const u = 'https://api.iconify.design/' + pf + '/' + nm + '.svg?height=96&color=' + col;
+        return { thumb: u, full: u, src: 'Iconify', icon: true, credit: '아이콘: Iconify (' + pf + ')' }; }).filter(Boolean);
+    }
+    async function psRun() {
+      const q = psQ.value.trim(), kind = psKind, my = ++psSeq; if (!q) { psQ.focus(); return; }
+      psGrid.innerHTML = '<p class="ps-wait">찾고 있어요…</p>'; psNote.textContent = NOTE0;
+      let en = '', out = [];
+      if (window.__lexioSearch) { try { const r = await window.__lexioSearch(q, kind); if (r) { en = r.en || ''; out = out.concat(r.items || []); } } catch (e) {} }
+      const asc = /^[\x00-\x7f]+$/.test(q), qe = en || (asc ? q : '');
+      const jobs = kind === 'icon' ? [qe ? srcIcon(qe) : Promise.resolve([])] : [srcWiki(q, kind)].concat(qe && qe !== q ? [srcWiki(qe, kind)] : []).concat([srcOpenverse(qe || q, kind)]);
+      (await Promise.allSettled(jobs)).forEach((r) => { if (r.status === 'fulfilled') out = out.concat(r.value || []); });
+      if (my !== psSeq) return;
+      const seen = {}; out = out.filter((x) => x && x.thumb && !seen[x.thumb] && (seen[x.thumb] = 1)).slice(0, 60);
+      psGrid.innerHTML = '';
+      if (!out.length) { psGrid.innerHTML = '<p class="ps-wait">' + (kind === 'icon' && !qe ? '아이콘은 영어 낱말로 찾아 주세요 (예: sun, plant)' : '찾은 사진이 없어요. 다른 낱말로 찾아 보세요') + '</p>'; return; }
+      out.forEach((it) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ps-it' + (it.icon ? ' ic' : ''); b.setAttribute('role', 'listitem'); b.setAttribute('aria-label', it.credit);
+        const im = document.createElement('img'); im.loading = 'lazy'; im.alt = ''; im.referrerPolicy = 'no-referrer'; im.src = it.thumb; im.onerror = () => b.remove(); b.appendChild(im);
+        const sm = document.createElement('span'); sm.textContent = it.src; b.appendChild(sm); b.onclick = () => psPick(it, b); psGrid.appendChild(b); });
+    }
+    async function psPick(it, b) {
+      const f = psFor; if (!f) return; b.classList.add('busy'); psNote.textContent = '사진을 가져오고 있어요…';
+      let url = null;
+      for (const u of [it.full, it.thumb]) { if (url || !u) continue;
+        try { const r = await fetch(u, { referrerPolicy: 'no-referrer' }); if (!r.ok) continue; const bl = await r.blob(); if (!/^image\//.test(bl.type) || bl.size > 12e6) continue; url = await shrink(bl, !!it.icon || bl.type === 'image/svg+xml'); } catch (e) {} }
+      if (!url && window.__lexioFetch) { try { const d = await window.__lexioFetch(it); if (d && /^data:image\//.test(d)) { const bl = await (await fetch(d)).blob(); url = await shrink(bl, !!it.icon || bl.type === 'image/svg+xml'); } } catch (e) {} }
+      b.classList.remove('busy');
+      if (!url) { psNote.textContent = '이 사진은 가져올 수 없어요. 다른 사진을 골라 주세요'; return; }
+      placePhoto(f, url, it.credit || ''); psClose();
+    }
+    $('.ps-go', ps).onclick = psRun; psQ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); psRun(); } if (e.key === 'Escape') psClose(); });
+    $('.ps-x', ps).onclick = psClose; ps.addEventListener('click', (e) => { if (e.target === ps) psClose(); });
+    $('.ps-up', ps).onclick = () => { pickFor = psFor; picker.value = ''; picker.click(); };
+    $$('.ps-kind [data-k]', ps).forEach((k) => k.onclick = () => { psKind = k.dataset.k; $$('.ps-kind [data-k]', ps).forEach((x) => x.classList.toggle('on', x === k)); if (psQ.value.trim()) psRun(); });
+    ['pointerdown', 'touchstart', 'wheel'].forEach((ev) => ps.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
+    // 사진 파일을 빈 자리에 끌어다 놓아도 돼요
+    $$('[data-ph]').forEach((f) => { f.addEventListener('dragover', (e) => { e.preventDefault(); }); f.addEventListener('drop', (e) => { const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (file) { e.preventDefault(); useFile(file, f); } }); });
+    $$('.cover-pick').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); psOpen(b); }));
     $$('.pick-photo').forEach((f) => {
-      const go2 = () => { if (document.body.classList.contains('editing') && !f.classList.contains('pick-photo')) return; pickFor = f; picker.value = ''; picker.click(); };
+      const go2 = () => { if (document.body.classList.contains('editing') && !f.classList.contains('pick-photo')) return; psOpen(f); };
       f.addEventListener('click', (e) => { if (f.classList.contains('pick-photo')) { e.stopPropagation(); go2(); } });
       f.addEventListener('keydown', (e) => { if (f.classList.contains('pick-photo') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go2(); } });
     });
@@ -1216,7 +1351,7 @@ body.editing .ph-swap{display:flex}
       window.addEventListener('resize', () => setTimeout(place, 60));
       window.__lexioEdit = (v) => {
         on = !!v; document.body.classList.toggle('editing', on); editable(on);
-        if (on) $$('.step').forEach((x) => x.classList.add('shown')); moreDot();
+        if (on) { $$('.step').forEach((x) => x.classList.add('shown')); $$('figure[data-ph]:not(.pick-photo)').forEach(addSwap); } moreDot();
         if (!on) { pick(null); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
         else toast('글자를 눌러 고치고, 손잡이로 옮기거나 크기를 바꿔요');
         return on;

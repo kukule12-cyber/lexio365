@@ -643,7 +643,8 @@ function semBooks(sem, extra) { return BOOKS.filter((b) => !!b.extra === !!extra
 function lessonRow(item, mode) {
   const L = item.lesson, m = L.meta, bk = bookOfItem(item);
   const fbs = fbOf(item.id);
-  const lead = bk ? `<img class="cvs" src="${cover(bk)}" alt="">` : `<div class="subj" style="background:${SUBJECT_COLOR[m.subject] || '#0E8A6B'}">${esc(m.subject.slice(0, 1))}</div>`;
+  const cp = L.slides[0] && L.slides[0].photo, cpOk = cp && /^data:image\/(jpeg|png|webp);base64,/.test(cp.src || '');
+  const lead = cpOk ? `<img class="cvs land" src="${cp.src}" alt="">` : bk ? `<img class="cvs" src="${cover(bk)}" alt="">` : `<div class="subj" style="background:${SUBJECT_COLOR[m.subject] || '#0E8A6B'}">${esc(m.subject.slice(0, 1))}</div>`;
   const tag = item.sample ? '<span class="chip">예시</span>' : '';
   const fbChip = fbs.length ? `<span class="chip acc">별점 ${fbs[fbs.length - 1].stars}</span>` : '<span class="chip warn">피드백 전</span>';
   const acts = mode === 'fb'
@@ -1329,7 +1330,8 @@ $('#reBuild').addEventListener('click', () => {
 /* ---------- 1.6.0: AI 없이 만들기 ----------
    단원·차시 이름(앱 안의 차시 목록)으로 수업 뼈대를 바로 만들어요. AI를 부르지 않아 기다리지 않고,
    글은 완성본에서 '직접 고치기'로 선생님이 바꿔요. 도구는 이 차시에 맞는 추천 도구를 넣어요. */
-function askTitle(t, unitName) {
+const josaUl = (w) => { const c = String(w).trim().slice(-1).charCodeAt(0); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '을' : '를'; };
+function askTitle(t, unitName, subject) {
   t = String(t || '').replace(/[.?!\s]+$/, '').replace(/^\d+(~\d+)?차시$/, '');
   if (!t || /단원 도입/.test(t)) return `${unitName}에서는 무엇을 배울까요?`;
   t = t.replace(/(까요)\s*[⑴-⒇(（].*$/, '$1').replace(/\s*\[[^\]]*\]$/, '').trim(); // 1.9.0: 'ㅇㅇ할까요 ⑵ …', '[리코더 2중주]' 꼬리는 빼요
@@ -1338,6 +1340,11 @@ function askTitle(t, unitName) {
   if (/까요$/.test(t)) return t + '?';
   if (/해요$/.test(t)) return t.replace(/해요$/, '해 볼까요?');
   if (/요$/.test(t)) return t + '?';
+  // 1.9.0: 과목마다 어울리는 발문 틀
+  if (subject === '음악') return `「${t}」${josaUl(t)} 어떻게 표현해 볼까요?`;
+  if (subject === '미술') return `${t}, 어떻게 표현해 볼까요?`;
+  if (subject === '체육' || subject === '실과') return `${t}, 어떻게 해 볼까요?`;
+  if (/[가-힣)]$/.test(t) && !/[다요]$/.test(t)) return `${t}${josaUl(t.replace(/\)$/, '').replace(/.*\(/, '') || t)} 알아볼까요?`;
   return `${t}, 함께 알아볼까요?`;
 }
 /* 1.9.0: 지도서에서 뽑아 둔 발문(q, [발문, 답])·활동(s)·흐름(f) — app/lesson-extra.js (국어 제외) */
@@ -1371,11 +1378,12 @@ function manualLesson() {
   const doSteps = (ex.s || []).map(softEnd), flow = ex.f || [];
   const selfs = goals.map(kidSay).filter(Boolean).slice(0, 3);
   const unitName = String(u.name || '').replace(/^\d+\.\s*/, '');
-  const q = askTitle(r.lessonTitle, unitName);
+  const q = askTitle(r.lessonTitle, unitName, r.subject);
   const meta = { grade: 6, semester: (b && b.sem) || sem, subject: r.subject, unit: r.unit, lessonNo: r.lessonNo, lessonRange: r.lessonRange,
     lessonTitle: r.lessonTitle, standard: '', pages: '', goal: goals.map((x) => x + '.').join(' '), minutes: r.minutes, classSize: r.classSize,
     point: SUBJECT_COLOR[r.subject] || '#0E8A6B', manual: true };
-  const picks = TL.recommend(meta).filter((id) => TL.PROC.indexOf(id) < 0).slice(0, 2);
+  // 1.9.0: 추천 도구는 차시 이름·목표에 지도서의 활동·흐름 낱말까지 보고 골라요(3개까지)
+  const picks = TL.recommend(Object.assign({}, meta, { goal: [meta.goal].concat(acts, doSteps, flow).join(' ') })).filter((id) => TL.PROC.indexOf(id) < 0).slice(0, 3);
   const photo = () => ({ search: (unitName + ' ' + String(r.lessonTitle || '').replace(/\d+차시/, '')).trim().slice(0, 60), ai: '' });
   // 여는 질문: 답이 없는 첫 발문(지도서), 나머지는 '생각해 볼까요' 장으로
   const openI = qs.findIndex((x) => !x.a && x.q.length <= 46);
@@ -1389,7 +1397,7 @@ function manualLesson() {
   const think = [];
   for (let i = 0; i < rest.length; i += 3) think.push({ type: 'think', label: think.length ? '더 생각해 보기' : '생각해 보기', title: think.length ? '더 생각해 볼까요?' : '함께 생각해 볼까요?', hl: '생각', cards: rest.slice(i, i + 3), seconds: 30 });
   const slides = [
-    { type: 'cover', label: `6학년 ${r.subject} · ${u.no}단원 ${unitName} · ${r.lessonRange}차시`, title: q, hl: pickHl(q), sub: '함께 알아봐요' },
+    { type: 'cover', label: `6학년 ${r.subject} · ${u.no}단원 ${unitName} · ${r.lessonRange}차시`, title: q, hl: pickHl(q), sub: '함께 알아봐요', photoQuery: photo() },
     { type: 'hook', label: '생각 열기', title: openQ, hl: hlOf(openQ), body: openI >= 0 ? '사진을 보며 떠오르는 생각을 짝과 나눠 보세요.' : '사진을 보고 떠오르는 것을 이야기해 보세요.', photoQuery: photo(),
       reveal: { button: '학습 문제 볼까요', text: q } },
     goals.length
@@ -1426,7 +1434,16 @@ $('#toManual').addEventListener('click', () => {
   try { planDraft = manualLesson(); reqBook = request().book; } catch (e) { toast('뼈대를 만들지 못했어요. ' + e.message); return; }
   renderPlan(); setStep(2); dirty = true; saveDraftSoon();
   toast('AI 없이 뼈대를 만들었어요. 완성본에서 글을 직접 고쳐 주세요');
+  coverPhoto(planDraft);
 });
+/* 1.9.0: 표지 사진 한 장을 찾아 화면을 채우는 발문 표지로(서버 키가 있으면 Unsplash·Pixabay, 없으면 Openverse). 못 찾으면 표지의 사진 넣기 버튼으로 골라요 */
+async function coverPhoto(L) {
+  const s = L && L.slides && L.slides[0]; if (!s || s.photo || !s.photoQuery) return;
+  const q = s.photoQuery.search || ''; let d = null;
+  if (api.live()) { try { d = await api.call('fetchPhoto', { query: q, ai: '' }); } catch (e) { d = null; } }
+  if (!(d && d.found)) d = await openPhoto(q);
+  if (d && d.found && planDraft === L && !s.photo) { s.photo = { src: d.dataUri, credit: d.credit || '' }; dirty = true; saveDraftSoon(); }
+}
 
 /* ---------- 1.6.0: 중간 저장 ----------
    만드는 동안 고를 때마다 이 기기(IndexedDB)에 저절로 저장하고, 로그인해 있으면 서버에도 올려 다른 기기에서 이어서 만들어요.
@@ -1594,10 +1611,16 @@ async function openPhoto(search) {
 /* 1.9.0: 슬라이드의 빈 사진 자리에 선생님이 고른 사진을 수업에 저장해요(k: 몇째 장, j: 사례 사진 몇째) */
 function hookPhoto(frame, L, save) {
   try {
-    const w = frame && frame.contentWindow; if (!w || !L || (L.meta && L.meta.tryOnly)) return;
-    w.__lexioPhoto = (k, j, url) => {
-      const s = L.slides[k]; if (!s || !/^data:image\/jpeg;base64,/.test(url)) return false;
-      const ph = { src: url, credit: '' };
+    const w = frame && frame.contentWindow; if (!w || !L) return;
+    // 1.9.0: 사진 찾기 — 서버에 사진 키가 있으면 Unsplash·Pixabay도 함께 찾고, 한글 낱말을 영어로 바꿔 줘요
+    if (api.live()) {
+      w.__lexioSearch = (q, kind) => api.call('searchImages', { q: String(q || '').slice(0, 80), kind }).catch(() => null);
+      w.__lexioFetch = (it) => api.call('fetchImage', { url: it.full || it.thumb, dl: it.dl || '' }).then((d) => d && d.dataUri).catch(() => null);
+    }
+    if (L.meta && L.meta.tryOnly) return;
+    w.__lexioPhoto = (k, j, url, credit) => {
+      const s = L.slides[k]; if (!s || !/^data:image\/(jpeg|png|webp);base64,/.test(url)) return false;
+      const ph = { src: url, credit: String(credit || '').slice(0, 160) };
       if (j == null) s.photo = ph;
       else if (s.photos && s.photos[j]) s.photos[j].photo = ph;
       else return false;

@@ -1,8 +1,15 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.12.1
+ * 버전: 1.15.0
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
+ * 1.15.0: 차시별 지도서로 여는 방식을 확정했어요.
+ * 1.14.2: 차시 파일을 통째로 받은 뒤 쪽을 그릴 때 다시 조각으로 받지 않게 고쳤어요. 여는 시간도 보여 줘요.
+ * 1.14.1: 앞뒤 차시를 미리 받아 둬요.
+ * 1.14.0: 지도서 PDF를 차시별 파일(guide-lessons.js)로 열고, 파일을 한 번에 통째로 받아요. 서버 요청이 1번이라 훨씬 빨라요.
+ * 1.13.1: 단원별 파일은 빠르게 열리게 정리(선형화)해 두고, 열 때 쪽 나무 새로 달기를 건너뛰어요. 파일 크기가 바뀌면 옛 조각을 버려요.
+ * 1.13.0: 지도서 PDF를 합본 대신 단원별 파일(드라이브 '6학년 지도서(단원별)', guide-units.js)에서 열어요. 단원 파일이 작아 처음 여는 속도가 빨라져요.
+ *         단원 파일을 못 받으면(서버가 아직 단원별 폴더를 허용하지 않으면) 예전처럼 합본으로 열어요. 글 보기는 그대로 합본 기준이에요.
  * 1.12.1: 지도서 PDF를 열 때 첫 조각이 비어서 파일 전체를 다시 받던 것을 고쳤어요(처음 조각은 복사해서 넘겨요).
  * 1.12.0: 지도서 PDF를 빠르게 열어요. 합본처럼 쪽이 많은 PDF는 쪽을 찾느라 조각을 수백 번 차례로 받았는데,
  *         새 쪽 나무를 붙여서 그 차시 둘레만 받아요(원래 파일은 그대로, 안 되면 예전 방식으로).
@@ -34,7 +41,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.12.1';
+const APP_VERSION = '1.15.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2154,6 +2161,17 @@ const GD_LAT = GD_TEST ? (+GD_Q('gdlat') || 60) : 0;
 const GD_MEASURE = GD_TEST && !!GD_Q('gdlat');
 const GD_OLD = GD_TEST && GD_Q('gdold') === '1';
 const gdStat = { calls: 0, bytes: 0, t0: 0, first: 0, notes: [], reqs: [], tail: 0 };
+const gdTiming = { t0: 0, stage: '', marks: [], timer: 0 };
+function gdMark(stage) { gdTiming.stage = stage; gdTiming.marks.push([stage, Math.round(performance.now() - gdTiming.t0)]); }
+function gdTimingStart() {
+  gdTiming.t0 = performance.now(); gdTiming.marks = []; gdTiming.stage = '시작'; gdTiming.done = false;
+  clearInterval(gdTiming.timer);
+  gdTiming.timer = setInterval(() => {
+    const sec = Math.round((performance.now() - gdTiming.t0) / 1000);
+    gdMsg(`지도서 PDF를 여는 중이에요… ${sec}초 (${gdTiming.stage})`);
+  }, 500);
+}
+function gdTimingDone() { clearInterval(gdTiming.timer); gdMsg(''); }
 function gdNote(m) { gdStat.notes.push(m); if (GD_TEST) { const el = document.getElementById('gdErrLog'); if (el) el.textContent += 'note: ' + m + '\n'; } try { console.warn('[lexio] ' + m); } catch (e) {} }
 const GD_ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
 const gd = { sem: thisSem(), book: null, unit: null, key: null, mode: store.get('lexio-gd-mode', 'pdf') === 'text' ? 'text' : 'pdf', zoom: GD_ZOOMS.indexOf(store.get('lexio-gd-zoom', 1)) >= 0 ? store.get('lexio-gd-zoom', 1) : 1, from: 0, to: 0, gen: 0 };
@@ -2171,9 +2189,22 @@ function gdItems(u) {
   return out;
 }
 const gdItem = (u, key) => gdItems(u).find((x) => x.key === String(key));
-/* 이 교과서의 드라이브 지도서 PDF (합본을 먼저) */
-function gdFile(bookId) {
+/* 이 교과서의 드라이브 지도서 PDF. 단원 번호를 주면 1.13.0부터 단원별 파일을 먼저 써요(guide-units.js) */
+function gdUnitFile(bookId, unitNo) {
+  const id = unitNo != null && window.GUIDE_UNIT_FILES && (window.GUIDE_UNIT_FILES[bookId] || {})[unitNo];
+  return id ? { fileId: id, title: '단원별 지도서', unitFile: true } : null;
+}
+function gdLessonFile(bookId, unitNo, key) {
+  const v = unitNo != null && key != null && window.GUIDE_LESSON_FILES
+    && ((window.GUIDE_LESSON_FILES[bookId] || {})[unitNo] || {})[key];
+  return v ? { fileId: v[0], size: v[1], title: '차시별 지도서', unitFile: true, lessonFile: true } : null;
+}
+function gdFile(bookId, unitNo, key) {
   if (GD_TEST) return GD_Q('gdf') === '2' ? { fileId: 'test2', title: '시험용 PDF 2' } : { fileId: 'test', title: '시험용 PDF' };
+  const lf = gdLessonFile(bookId, unitNo, key);
+  if (lf) return lf;
+  const uf = gdUnitFile(bookId, unitNo);
+  if (uf) return uf;
   const list = (liveGuides || []).filter((g) => g.book === bookId && g.fileId);
   list.sort((a, b) => (/합본/.test(b.title) - /합본/.test(a.title)) || ((b.units && b.units[0] && b.units[0].start ? 1 : 0) - (a.units && a.units[0] && a.units[0].start ? 1 : 0)) || (b.sizeMB || 0) - (a.sizeMB || 0));
   return list[0] || null;
@@ -2252,7 +2283,7 @@ function gdPiece(fileId, idx, size) {
         }
         if (!r.bytes.length) throw new Error('지도서 PDF를 받지 못했어요');
         gdCachePut({ k, s: r.size, b: r.bytes.buffer.slice(r.bytes.byteOffset, r.bytes.byteOffset + r.bytes.byteLength) });
-        if (!size) gdSizes[fileId] = r.size;
+        gdSizes[fileId] = r.size;
         return r.bytes;
       } finally { gdFree(); }
     })();
@@ -2459,7 +2490,46 @@ async function gdMakeTail(fileId, size) {
   return { tail, pages: leaves.length };
 }
 const gdDocs = {};
-function gdDoc(fileId) {
+async function gdWholeBytes(f) {
+  const k = f.fileId + ':whole';
+  const hit = await gdCacheGet(k);
+  if (hit && hit.b && hit.s === f.size) return new Uint8Array(hit.b);
+  gdMark('서버에 파일 요청');
+  const d = await api.call('guidePdf', { fileId: f.fileId, start: 0, end: 16 * 1048576 });
+  gdMark('서버 응답 받음');
+  gdStat.calls++;
+  const bytes = b64bytes(d.data || '');
+  if (bytes.length < +d.size) throw new Error('차시 파일이 커서 한 번에 받지 못했어요');
+  gdCachePut({ k, s: +d.size, b: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+  return bytes;
+}
+function gdDocWhole(f) {
+  if (!gdDocs[f.fileId]) {
+    gdDocs[f.fileId] = (async () => {
+      gdMark('PDF 도구 불러오기');
+      const lib = await loadPdfJs();
+      gdMark('PDF 도구 준비됨');
+      const bytes = await gdWholeBytes(f);
+      return lib.getDocument({ data: bytes.slice(), verbosity: 1 }).promise;
+    })();
+    gdDocs[f.fileId].catch(() => { delete gdDocs[f.fileId]; });
+  }
+  return gdDocs[f.fileId];
+}
+/* 앞뒤 차시 파일을 미리 받아 둬서 넘길 때 바로 열리게 해요 */
+let gdPrefetching = false;
+async function gdPrefetchNeighbors() {
+  if (gdPrefetching || GD_TEST) return;
+  gdPrefetching = true;
+  try {
+    for (const dir of [1, -1]) {
+      const nb = gdNeighbor(dir);
+      const lf = nb && gdLessonFile(nb.book, nb.unit, nb.key);
+      if (lf && lf.size <= 12 * 1048576) { try { await gdWholeBytes(lf); } catch (e) {} }
+    }
+  } finally { gdPrefetching = false; }
+}
+function gdDoc(fileId, unitFile) {
   if (!gdDocs[fileId]) {
     gdDocs[fileId] = (async () => {
       const lib = await loadPdfJs();
@@ -2482,7 +2552,7 @@ function gdDoc(fileId) {
         return lib.getDocument({ range: new Range(vsize, init), length: vsize, disableAutoFetch: true, disableStream: true, rangeChunkSize: 65536, verbosity: GD_TEST && GD_Q('gddbg') ? 5 : 1 }).promise;
       };
       let tail = null;
-      if (!GD_OLD) { try { tail = (await gdMakeTail(fileId, size)).tail; gdStat.tail = tail.length; } catch (e) { gdNote('빠르게 열기를 못 해서 원래대로 열어요: ' + e.message); } }
+      if (!GD_OLD && !unitFile) { try { tail = (await gdMakeTail(fileId, size)).tail; gdStat.tail = tail.length; } catch (e) { gdNote('빠르게 열기를 못 해서 원래대로 열어요: ' + e.message); } }
       if (!tail) return open(null);
       try { return await open(tail); } catch (e) { gdNote('새 쪽 나무로 못 열어서 원래대로 열어요: ' + e.message); return open(null); }
     })();
@@ -2594,13 +2664,13 @@ function gdMsg(html, bad) { const m = $('#gdMsg'); if (!m) return; m.hidden = !h
 /* 지금 고른 방법(PDF·글)으로 그리기 */
 function gdShow() {
   const gen = ++gd.gen, v = $('#gdView'); if (!v) return;
-  const b = bookById(gd.book), f = gdFile(gd.book);
+  const b = bookById(gd.book), f = gd.mode === 'pdf' ? gdFile(gd.book, gd.unit, gd.key) : gdFile(gd.book);
   gdMsg('');
   v.innerHTML = '';
   if (!api.live() && !GD_TEST) { gdMsg('지도서는 서버에 연결해야 볼 수 있어요. 설정에서 서버 주소를 확인해 주세요.', true); return; }
   if (!f) {
     if (api.live() && !liveGuides) { gdMsg('드라이브 지도서 목록을 읽는 중이에요…'); return; }
-    gdMsg(`드라이브 '6학년 지도서' 폴더에서 ${esc(b.name)} 지도서 PDF를 찾지 못했어요.`, true); return;
+    gdMsg(`드라이브 지도서 폴더에서 ${esc(b.name)} 지도서 PDF를 찾지 못했어요.`, true); return;
   }
   if (gd.mode === 'text') return gdShowText(f, gen);
   gdShowPdf(f, gen);
@@ -2616,31 +2686,67 @@ function gdLayout() {
   v.style.setProperty('--gp-w', w + 'px'); v.style.setProperty('--gp-cols', cols);
   return { w, cols };
 }
-function gdPageBox(p) { return `<figure class="gd-pg" data-p="${p}"><div class="gd-cv"><span class="spin"></span><canvas></canvas></div><figcaption>${p}쪽</figcaption></figure>`; }
+function gdPageBox(p) { return `<figure class="gd-pg" data-p="${p}"><div class="gd-cv"><span class="spin"></span><canvas></canvas></div><figcaption>${p + (gd.pdfOffset || 0)}쪽</figcaption></figure>`; }
 async function gdShowPdf(f, gen) {
   const v = $('#gdView');
   v.innerHTML = `<button class="btn sm keep gd-more" data-gd="before">${icon('up')}앞 쪽 더 보기</button><div class="gd-pages"><div class="gd-grid" id="gdGrid"></div></div><button class="btn sm keep gd-more" data-gd="after">${icon('dn')}뒤 쪽 더 보기</button>`;
   const grid = $('#gdGrid');
-  for (let p = gd.from; p <= gd.to; p++) grid.insertAdjacentHTML('beforeend', gdPageBox(p));
+  /* 1.13.0: 단원별 파일이면 쪽 번호를 단원 안 번호로 바꿔요(gd.from/to는 합본 쪽 그대로 둬요: 글 보기·최근 본 지도서용) */
+  const unit = gdUnit(gd.book, gd.unit);
+  const setRange = (file) => {
+    gd.pdfFileId = file.fileId;
+    gd.pdfOffset = file.lessonFile ? gd.from - 1 : file.unitFile && unit ? unit.a - 1 : 0;
+    gd.pdfFrom = Math.max(1, gd.from - gd.pdfOffset);
+    gd.pdfTo = Math.max(gd.pdfFrom, gd.to - gd.pdfOffset);
+    grid.innerHTML = '';
+    for (let p = gd.pdfFrom; p <= gd.pdfTo; p++) grid.insertAdjacentHTML('beforeend', gdPageBox(p));
+  };
+  setRange(f);
   gdLayout(); gdRendered.clear();
   if (gdIO) gdIO.disconnect();
   gdIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) gdDraw(e.target, gen); }), { rootMargin: '900px 0px' }) : null;
-  gdMsg('지도서 PDF를 여는 중이에요… 처음 여는 교과서는 조금 걸려요.');
+  gdTimingStart(); gdMsg('지도서 PDF를 여는 중이에요…');
   if (!gdStat.t0) gdStat.t0 = performance.now();
   let doc;
-  try { doc = await gdDoc(f.fileId); } catch (e) { if (gen === gd.gen) gdFail(e); return; }
+  try { doc = f.lessonFile && f.size <= 12 * 1048576 && !GD_TEST ? await gdDocWhole(f) : await gdDoc(f.fileId, f.unitFile); }
+  catch (e) {
+    /* 단원별 파일을 못 받으면(서버가 아직 단원별 폴더를 허용하지 않으면) 합본으로 열어요 */
+    const fb = f.unitFile ? (f.lessonFile && gdUnitFile(gd.book, gd.unit)) || gdFile(gd.book) : null;
+    if (!fb || fb.fileId === f.fileId) { if (gen === gd.gen) gdFail(e); return; }
+    gdNote('단원별 지도서를 못 받아 합본으로 열어요: ' + e.message);
+    if (gen !== gd.gen) return;
+    setRange(fb); gdLayout(); gdRendered.clear();
+    try { doc = await gdDoc(fb.fileId); } catch (e2) { if (gen === gd.gen) gdFail(e2); return; }
+  }
   if (gen !== gd.gen) return;
-  gdMsg('');
+  gdMark('PDF 열림');
   gd.n = doc.numPages;
-  if (gd.from > doc.numPages) { gdMsg(`이 PDF는 ${doc.numPages}쪽까지 있어요. 쪽 번호가 맞지 않아요.`, true); return; }
+  if (gd.pdfFrom > doc.numPages) { gdMsg(`이 PDF는 ${doc.numPages}쪽까지 있어요. 쪽 번호가 맞지 않아요.`, true); return; }
   $$('.gd-pg', grid).forEach((el) => { if (+el.dataset.p > doc.numPages) el.remove(); });
   gdMoreState();
   $$('.gd-pg', grid).forEach((el) => (gdIO ? gdIO.observe(el) : gdDraw(el, gen)));
+  setTimeout(gdPrefetchNeighbors, 1500);
 }
-function gdMoreState() { const a = $('[data-gd="before"]'), z = $('[data-gd="after"]'); if (a) a.hidden = gd.from <= 1; if (z) z.hidden = !!gd.n && gd.to >= gd.n; }
+function gdMoreState() { const a = $('[data-gd="before"]'), z = $('[data-gd="after"]'); if (a) a.hidden = (gd.pdfFrom || gd.from) <= 1; if (z) z.hidden = !!gd.n && (gd.pdfTo || gd.to) >= gd.n; }
 const gdDrawQ = []; let gdDrawing = 0;
+/* 손가락으로 확대해도 흐려지지 않게 쪽을 넉넉한 해상도로 그려요 */
+let gdBoost = 1.5;
+function gdRenderKey() { return gdLayout().w + ':' + gdBoost.toFixed(1); }
+if (window.visualViewport) {
+  let gdVvT = 0;
+  visualViewport.addEventListener('resize', () => {
+    clearTimeout(gdVvT);
+    gdVvT = setTimeout(() => {
+      const b = Math.max(1.5, Math.min(3, (visualViewport.scale || 1) * 1.2));
+      if (Math.abs(b - gdBoost) < 0.4 || view !== 'guide' || !$('#gdGrid')) return;
+      gdBoost = b;
+      const gen = gd.gen;
+      $$('.gd-pg', $('#gdGrid')).forEach((el) => { const r = el.getBoundingClientRect(); if (r.bottom > -900 && r.top < innerHeight + 900) gdDraw(el, gen); });
+    }, 250);
+  });
+}
 function gdDraw(el, gen) {
-  if (gdRendered.get(el) === gdLayout().w || el.dataset.q) return;
+  if (gdRendered.get(el) === gdRenderKey() || el.dataset.q) return;
   el.dataset.q = '1'; gdDrawQ.push([el, gen]); gdPump();
 }
 async function gdPump() {
@@ -2652,16 +2758,17 @@ async function gdPump() {
   }
 }
 async function gdDrawOne(el, gen) {
-  const f = gdFile(gd.book); if (!f) return;
-  const doc = await gdDoc(f.fileId), page = await doc.getPage(+el.dataset.p);
+  const fileId = gd.pdfFileId || (gdFile(gd.book, gd.unit) || {}).fileId; if (!fileId) return;
+  const doc = await gdDoc(fileId), page = await doc.getPage(+el.dataset.p);
   if (gen !== gd.gen) return;
   const { w } = gdLayout(), v1 = page.getViewport({ scale: 1 });
   const box = $('.gd-cv', el); box.style.aspectRatio = `${v1.width} / ${v1.height}`;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), vp = page.getViewport({ scale: (w * dpr) / v1.width });
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * gdBoost, vp = page.getViewport({ scale: (w * dpr) / v1.width });
   const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
   await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
   if (gen !== gd.gen) return;
-  $('canvas', box).replaceWith(cv); box.classList.add('ok'); gdRendered.set(el, w);
+  $('canvas', box).replaceWith(cv); box.classList.add('ok'); gdRendered.set(el, gdRenderKey());
+  if (gdTiming.t0 && !gdTiming.done) { gdTiming.done = true; gdMark('첫 쪽 그림'); gdTimingDone(); }
   if (!gdStat.first && gdStat.t0) {
     gdStat.first = performance.now() - gdStat.t0;
     if (GD_MEASURE) gdMsg(`시험 재기: ${GD_OLD ? '예전 방식' : '새 방식'} · 조각 ${gdStat.calls}번 받음 · 첫 쪽까지 ${(gdStat.first / 1000).toFixed(1)}초${GD_Q('gddbg') ? ' · 꼬리 ' + gdStat.tail + ' · 요청 ' + gdStat.reqs.length + ' [' + gdStat.reqs.slice(0, 8).join(',') + ']' : ''}${gdStat.notes.length ? ' · ' + esc(gdStat.notes.join(' / ')) : ''}`);
@@ -2670,8 +2777,8 @@ async function gdDrawOne(el, gen) {
 function gdMore(dir) {
   const grid = $('#gdGrid'); if (!grid) return;
   const gen = gd.gen;
-  if (dir < 0) { const a = Math.max(1, gd.from - 2); const first = grid.firstElementChild; for (let p = gd.from - 1; p >= a; p--) grid.insertAdjacentHTML('afterbegin', gdPageBox(p)); gd.from = a; if (first) first.scrollIntoView({ block: 'start' }); }
-  else { const z = gd.n ? Math.min(gd.n, gd.to + 2) : gd.to + 2; for (let p = gd.to + 1; p <= z; p++) grid.insertAdjacentHTML('beforeend', gdPageBox(p)); gd.to = z; }
+  if (dir < 0) { const a = Math.max(1, gd.pdfFrom - 2); const first = grid.firstElementChild; for (let p = gd.pdfFrom - 1; p >= a; p--) grid.insertAdjacentHTML('afterbegin', gdPageBox(p)); gd.pdfFrom = a; if (first) first.scrollIntoView({ block: 'start' }); }
+  else { const z = gd.n ? Math.min(gd.n, gd.pdfTo + 2) : gd.pdfTo + 2; for (let p = gd.pdfTo + 1; p <= z; p++) grid.insertAdjacentHTML('beforeend', gdPageBox(p)); gd.pdfTo = z; }
   gdMoreState();
   $$('.gd-pg', grid).forEach((el) => { if (!gdRendered.has(el)) (gdIO ? gdIO.observe(el) : gdDraw(el, gen)); });
 }

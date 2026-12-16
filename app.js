@@ -1,8 +1,9 @@
 /* 렉시오 365 · 교사용 화면
- * 버전: 1.15.0
+ * 버전: 1.16.0
  * 제작자: 김동규 (kukule12@gmail.com) · © 2026 김동규. All rights reserved.
  * 화면 틀은 스콜라 365(v1.6.1)와 같아요: 왼쪽 메뉴, 위쪽 찾기 줄, 시계·날씨 첫 화면, 휴대폰 아래 메뉴 줄.
  * 서버 주소가 없으면 시험 모드로 돌아요(예시 수업 1개, 이 기기에만 저장).
+ * 1.16.0: 국어 6-1·6-2 지도서(가·나, 독서·매체 단원 포함)를 단원·차시별로 넣었어요.
  * 1.15.0: 차시별 지도서로 여는 방식을 확정했어요.
  * 1.14.2: 차시 파일을 통째로 받은 뒤 쪽을 그릴 때 다시 조각으로 받지 않게 고쳤어요. 여는 시간도 보여 줘요.
  * 1.14.1: 앞뒤 차시를 미리 받아 둬요.
@@ -41,7 +42,7 @@
  * 1.4.0: 준비 중이던 수업 도구 36가지를 모두 만듦(6-1·6-2 수학·과학·사회·국어·음악·공통), 세계지도 자료(geo-data.js).
  */
 {
-const APP_VERSION = '1.15.0';
+const APP_VERSION = '1.16.0';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2039,7 +2040,7 @@ function searchIndex() {
   out.push({ g: '메뉴', ic: 'gear', t: '설정', k: '설정 서버 주소 학생 수 지도서 글 준비 내 계정 이름 비밀번호 로그아웃 가입 코드 슬라이드 만들기 켜기', go: openSettings });
   /* 1.11.0: 교과서·단원·차시를 찾으면 그 지도서가 열려요 */
   BOOKS.forEach((b) => {
-    if (!GP[b.id] || b.extra || b.subj === '국어') return;
+    if (!GP[b.id] || b.extra) return;
     out.push({ g: '지도서', img: b.id, t: b.name + ' 지도서', s: b.sem ? `${b.sem}학기` : '1년', k: [b.name, b.subj, '지도서', b.sem ? b.sem + '학기' : ''].join(' '), go: () => askLeave(() => gdGo({ book: b.id })) });
     gdUnits(b.id).forEach((u) => {
       out.push({ g: '단원', img: b.id, t: `${u.no}. ${u.n}`, s: `${b.name} · ${u.a}~${u.b}쪽`, k: [u.n, b.name, b.subj].join(' '), go: () => askLeave(() => gdGo({ book: b.id, unit: u.no })) });
@@ -2175,7 +2176,7 @@ function gdTimingDone() { clearInterval(gdTiming.timer); gdMsg(''); }
 function gdNote(m) { gdStat.notes.push(m); if (GD_TEST) { const el = document.getElementById('gdErrLog'); if (el) el.textContent += 'note: ' + m + '\n'; } try { console.warn('[lexio] ' + m); } catch (e) {} }
 const GD_ZOOMS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2];
 const gd = { sem: thisSem(), book: null, unit: null, key: null, mode: store.get('lexio-gd-mode', 'pdf') === 'text' ? 'text' : 'pdf', zoom: GD_ZOOMS.indexOf(store.get('lexio-gd-zoom', 1)) >= 0 ? store.get('lexio-gd-zoom', 1) : 1, from: 0, to: 0, gen: 0 };
-const gdBooks = (sm) => BOOKS.filter((b) => !b.extra && b.subj !== '국어' && GP[b.id] && (b.sem === 0 || b.sem === sm));
+const gdBooks = (sm) => BOOKS.filter((b) => !b.extra && GP[b.id] && (b.sem === 0 || b.sem === sm));
 const gdUnits = (bookId) => Object.keys(GP[bookId] || {}).map((k) => Object.assign({ no: +k }, GP[bookId][k])).sort((a, b) => a.no - b.no);
 const gdUnit = (bookId, no) => gdUnits(bookId).find((u) => u.no === +no);
 const gdLabel = (l) => (!l ? '' : /^[\d~]+$/.test(l) ? l + '차시' : l);

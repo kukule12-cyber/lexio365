@@ -113,5 +113,29 @@ window.GUIDE_UNIT_FILES = {
   "5": "1jKYtZnARUaDC_LSHCn5lIQXbKcchYavy",
   "6": "1nMlG6QV_SFscPQRp5H5ZyMy2JXacIYCQ",
   "7": "1r1scjbWOc-jqR-6Z03n4PTkZAm8v5lPn"
+ },
+ "kor-1a": {
+  "1": "1dIitL-hv7mLiuFcKZ0E5RANIMBec440r",
+  "2": "1IR1UnRYiuzqnczKMITq16wtp4sdaV45K",
+  "3": "1fiVJ8N4LR--u_cBeKbz7LI36GziVyPXj",
+  "7": "1I48X8P9fgMGR0p1fTwpPztJ4tp33v05C",
+  "8": "1RVC1xtOfEci1sfwyeliZVgPuKQNZgBwU"
+ },
+ "kor-1b": {
+  "4": "1PhKUwdsLtV_i5hTSSgQ15KKJmQPnWYBX",
+  "5": "12wgNX0T4XD15JqD1Ji07VeP-saJjF0zQ",
+  "6": "1erPwl12NEvEhNuUuROHBKx8vcWUiQqLn"
+ },
+ "kor-2a": {
+  "1": "1B9Gue2vLVWfhgDJRMAcirJnSO7AtLc3-",
+  "2": "19RjyvfeW0ZLOwzccCWkFrX0K2bs1KrKR",
+  "3": "1hBOq4uJz0Kh4wOGgDDVjvWINL3DNInaH",
+  "7": "1tCA8iXCvg55PgszpnqSbrJUvBHNqmwFa",
+  "8": "1NQSSDkOn16a20ISMoU9uHjlSOk4YsSKd"
+ },
+ "kor-2b": {
+  "4": "1xweY92sQN0dcVRPBkRtfuGDp1Vkebbj7",
+  "5": "1kfphVz_oy5CTKqEq9nY5C9VU8ylWl_w1",
+  "6": "1Dq505ZPGBMmrSRjaEDKSlzPOmVKRJrL8"
  }
 };

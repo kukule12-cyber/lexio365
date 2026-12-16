@@ -2408,5 +2408,533 @@ window.GUIDE_LESSON_FILES = {
     22741741
    ]
   }
+ },
+ "kor-1a": {
+  "1": {
+   "0": [
+    "1lXvo2WXLA8HIRW9GdVB33g1lk5E29Sbe",
+    1489479
+   ],
+   "i": [
+    "1yxtXaEWfnse_qZj60xTSjDFCWf58EbnT",
+    1568181
+   ],
+   "1": [
+    "1649hWOT0hMTpZ4zlZmC6atxdQb9E6wDy",
+    4142023
+   ],
+   "2": [
+    "189l7OtjynDld9A0EEKda8YERMkPY-KGF",
+    4474674
+   ],
+   "3": [
+    "1Alhys72Zx-intJFLcpe5tWzzNa4Pa9n6",
+    3802378
+   ],
+   "4": [
+    "1gyidIYFeSECe8_bGuYDkycTtUlcfkRzV",
+    5458109
+   ],
+   "6": [
+    "1XTKzgzHbo9mPCzwFrVC_VbHAWAZXw2cs",
+    1281194
+   ],
+   "5": [
+    "1s4mPA5_33dbi3d71EwcjcWJDOupfYLod",
+    5248487
+   ]
+  },
+  "2": {
+   "i": [
+    "15uJyDujbBS0XXe4mTUe7RJvDADgDpEIW",
+    1611136
+   ],
+   "0": [
+    "1BFHwKljYPIE6wdVXsP32rVEIMlcwdMTf",
+    1143280
+   ],
+   "2": [
+    "1mbqhJvPox0uI-ZtdpTzK5VGhvc7pa-g4",
+    989194
+   ],
+   "1": [
+    "1hf7dk9QYMh1DFiHkrGF1C5QanDYnyKG7",
+    2468989
+   ],
+   "3": [
+    "10hSZ8owCjc1rQEPJuuh_vVZnmK2UAPPQ",
+    906894
+   ],
+   "4": [
+    "1mn33EPBnAzAto51kSqzvTXYKM0wdfCOS",
+    1673182
+   ],
+   "5": [
+    "1Nt3gJz7u5prc-fUyRDwkHdDp7LeKr69Q",
+    1362470
+   ],
+   "7": [
+    "1TsqwqjRQrXTz0r3ZxB0U1P3li5X7fz0z",
+    1866995
+   ],
+   "6": [
+    "11UwAAzWLC94cEoYfLmV_GK--NAQnhwLX",
+    5705694
+   ]
+  },
+  "3": {
+   "i": [
+    "1VCNGlOhdPzTTwg4w_OzPGRGlwpiyXO3F",
+    1615185
+   ],
+   "0": [
+    "1BAv86G2cjunKpASdi0csEorIJNsP3_dr",
+    2142802
+   ],
+   "1": [
+    "1WLtSZq3skRARiQlPHg6nMKMoSkHvPtFd",
+    2704589
+   ],
+   "2": [
+    "1_pOGUIu7SsQ7XpbgICbJjVZou0oM7Y1w",
+    2322314
+   ],
+   "3": [
+    "1IEeu-PYdUhR55yQ_JxMSt7dlE41h89TT",
+    1202667
+   ],
+   "5": [
+    "11D9D3uvocznGPV095U1GVm5hXwwVsnyZ",
+    5777119
+   ],
+   "4": [
+    "15HPd9ZvcZ9UNNWahBaU-8Ytkn89P0Hq4",
+    2673760
+   ],
+   "6": [
+    "1roCZnZDKTc5d_klTnwlOtj-_NOtQBLHg",
+    1845188
+   ]
+  },
+  "7": {
+   "i": [
+    "1ysEv79LK6Rd2cdRgyklC9Xxgi52FAfsn",
+    1175266
+   ],
+   "0": [
+    "1sGc8PHN1uMR2QjgzUPYXs4TwVYE-tR08",
+    3164627
+   ],
+   "1": [
+    "1N2KtquOUegzoIKR02mpuLjW_sBkgwXl4",
+    3437708
+   ],
+   "2": [
+    "12AYA3mOm5UwFyGyqQFP8GztU9EULka3_",
+    4971244
+   ]
+  },
+  "8": {
+   "i": [
+    "1XqMTL9uJqbASvB7qxvzItFhfMa9A8j2N",
+    1252867
+   ],
+   "0": [
+    "1AstuEy_Va53wDJHnvuBAcRQDP4csggNu",
+    1566347
+   ],
+   "1": [
+    "1i_1r2mcb_zyD2Z-kuhFv3GwdEvUFHB2W",
+    1654717
+   ],
+   "2": [
+    "194KYrEJQiXqk13QfTs9f2aqf6CVbAhya",
+    1464225
+   ],
+   "4": [
+    "1bwUL9CHegxKwxguT8M720J4njmvqr2Dq",
+    506037
+   ],
+   "3": [
+    "1M2HtvRU3A8-s51Q3uei-YdL-mOFUYJu1",
+    1012503
+   ]
+  }
+ },
+ "kor-1b": {
+  "4": {
+   "i": [
+    "1QmkY3alzbfiYZTv8aQTc8PGXaNoi_UsO",
+    1996613
+   ],
+   "0": [
+    "1mGjWZFjL7QT3aw_VWHYXaZW43sPrgN5J",
+    5773059
+   ],
+   "1": [
+    "1MBZA0pcR1c9tIvnqBB7IM7x0OKSypWsP",
+    5394740
+   ],
+   "2": [
+    "139oyToTsrYzLcEJN-z_Ak9BdoDCwp217",
+    3850636
+   ],
+   "3": [
+    "11Qv-jTidhTOkL-Y7eWmkaH3_Kg1qdPWP",
+    4591705
+   ],
+   "4": [
+    "1Szgx8sG3u2rWvo70j6UvbNCKll7iKiJx",
+    3530650
+   ],
+   "5": [
+    "135vPrpUEO-4k6G7baxNfk72oOTgSw4Xa",
+    6211000
+   ],
+   "6": [
+    "1XPlVq46eiccq58OGYqoObI7Yne7V_Zjo",
+    6482323
+   ],
+   "7": [
+    "1uyRCIpQU8_ONuXm6drXC5Y-jAV-ndS4V",
+    2030349
+   ]
+  },
+  "5": {
+   "i": [
+    "1OqvsPg0idALF499PoftDjSjlt52LiMfo",
+    1547748
+   ],
+   "0": [
+    "1wwdjNuq4DYP7nOKPQpA4K1vp2x-3AGeS",
+    1411430
+   ],
+   "1": [
+    "1gcnBVRFeFQnABwHygHmuHnNk6qgIHawI",
+    1091042
+   ],
+   "2": [
+    "14YBVn9676mhCuszvJAVIuGOAK4JDAA1l",
+    1872781
+   ],
+   "3": [
+    "1RgXSQ2gFBIRWweLMucGdAXYwQa7ZcA5F",
+    1852483
+   ],
+   "4": [
+    "1zD6ZstLLVgZ2ZzXAkyl7Rjf5hbp3FH0B",
+    1666032
+   ],
+   "5": [
+    "11AHpTLdprJ3TvRTT652rW0KmaD40N4Uv",
+    1358299
+   ],
+   "7": [
+    "1WfI2nQfhPSsVe9SVVwKRYs36zbIWZH49",
+    1057068
+   ],
+   "6": [
+    "1wEdrIVJD7fgZ9OsxiutyWXFuzNWlnjFR",
+    6083074
+   ]
+  },
+  "6": {
+   "i": [
+    "1Gjtk-Vtvj25rgYOyqA03V4BR6Om2UmNM",
+    1619125
+   ],
+   "1": [
+    "1lWzr5ShMLUfjjbN02fv5Qo7lnM4_GO6y",
+    1045090
+   ],
+   "0": [
+    "1Yyx7RZWl6umIzMgtH6dxzTm9wW6X2suN",
+    2077514
+   ],
+   "2": [
+    "1Fwdh3iKAHGqyn4X0wGDAThxJzqvbHtK2",
+    2416699
+   ],
+   "3": [
+    "1TnnD0GgtbALMIugZUupDQ7QIN28ONWMc",
+    2727675
+   ],
+   "4": [
+    "1UjKIOZtLX0d_VE8X8I8edXekkPdRY1rf",
+    2288186
+   ],
+   "6": [
+    "1r_nEpBXffsEGgzu2KN5Prs_1_ykXr9mc",
+    967812
+   ],
+   "5": [
+    "1e-RmUK1QwWYsMlK58pACAH8QjExydVuT",
+    5677717
+   ]
+  }
+ },
+ "kor-2a": {
+  "1": {
+   "i": [
+    "1Bds4CBeuobhDwEVsrfneUdTCPzZYRjeN",
+    1522931
+   ],
+   "0": [
+    "1LHPm_Ha3CcjYYR0LnmsSnSiEkzSV0hcZ",
+    1309434
+   ],
+   "1": [
+    "1DIauj4l5PUvyBzcoVKKvm_Rnujz28QGI",
+    2800175
+   ],
+   "2": [
+    "1JAgS02Zbc8GC3WQn4XrlSpuBwqD3ThJv",
+    2740437
+   ],
+   "4": [
+    "1kY9i02bTyAUcN6EkxlVFiEt_l_bOYeOw",
+    1546654
+   ],
+   "3": [
+    "1Y2z5ftiLP01uvsms-oCwdPg7l1hPqvG3",
+    2965518
+   ],
+   "6": [
+    "1tiedjSxsWmbZec883mwmlwKUWP5DcRCb",
+    974620
+   ],
+   "5": [
+    "1p5dI6P_9uEM8Aq2yNq7wk7soBhsAQuDG",
+    5201660
+   ]
+  },
+  "2": {
+   "0": [
+    "1YDZROBsaqhrooQZXZpV48iqAy7CcheIe",
+    1417168
+   ],
+   "i": [
+    "1d_4ucVwaruHeqxgzJ73ktE766dwmK8PI",
+    1595587
+   ],
+   "1": [
+    "12rZY6otIFQ542GCwr7gf5pZMyfTAOpS7",
+    869014
+   ],
+   "2": [
+    "1vUJO0GzoMaeLqpGhfEu3c5U-BMzNUEWo",
+    1220003
+   ],
+   "3": [
+    "1niEF3bjYtBrq15_Yh49SUbcQr31U_yCa",
+    1058496
+   ],
+   "4": [
+    "1uMQ125lFdwWmO6VtcEO6C1fvCXHouSuu",
+    1655535
+   ],
+   "5": [
+    "1iJOTjdGopxXFhJGS4dkZN8xjFWJZ4xyG",
+    2019538
+   ],
+   "7": [
+    "1fWuZsNVdmkP42GhWwwH4oBISnw71qcfo",
+    1255156
+   ],
+   "6": [
+    "1vSCXNdU8gOixB4zPhhRKYj7V-Jnpom33",
+    5187981
+   ]
+  },
+  "3": {
+   "i": [
+    "1AKKcF-xOMVEIMcj2onvllFRqS1szjOYY",
+    1537638
+   ],
+   "0": [
+    "1gqn3l1S1NmL48E56k6IvwvZeRqtSXMC0",
+    1705726
+   ],
+   "1": [
+    "1rryyA4FKcDHAKqVCEsp99KJwmc-G-yVV",
+    1038245
+   ],
+   "2": [
+    "1jfGg-000muNMO-Lx2XPkWy5_9tZQaMgD",
+    1687727
+   ],
+   "3": [
+    "14MHdI1wsQ3Zsxb60FuDmoB24HbQDze4n",
+    1772233
+   ],
+   "5": [
+    "11H75wTN5O4BkmK6qjrYSl92zdTrwvK4z",
+    5417116
+   ],
+   "6": [
+    "1dDIBhooJXiLQZnK4rd0MgqyC6VobBOvY",
+    1276535
+   ],
+   "4": [
+    "1YVaWid-GUCLBvXXGXAehaHOj1vV3rD7J",
+    10579629
+   ]
+  },
+  "7": {
+   "i": [
+    "1GaNv0SOV6tK5iDHOOJGDx30Q6cp18aXl",
+    1257966
+   ],
+   "0": [
+    "1qGwd3pIKb5h9yAhfqrlbtZtTE_zl5p0k",
+    2214374
+   ],
+   "1": [
+    "10Pv7RtMVWNhACfm1kYI0iZ3hSpdDALe2",
+    2009814
+   ],
+   "2": [
+    "1cZybNyqqYv6Jr3S1eLipogy7FB0Rdu8W",
+    5281095
+   ]
+  },
+  "8": {
+   "i": [
+    "12gEPUFpghudiPhfKUSoO9Ff4dGWR4DEc",
+    1317700
+   ],
+   "2": [
+    "1yoIVMSWoKSAchyxQofcJxW6MPpFZ7zxQ",
+    804396
+   ],
+   "0": [
+    "1F53HF2mVze1ecOLlibwVodBBnV-SiVsw",
+    1131128
+   ],
+   "1": [
+    "1b-eWEXwBBT-Qg3JH0QkfVon-540mEzze",
+    956408
+   ],
+   "4": [
+    "1382Kkx9uJUILi2G-BIH-SZCE8nQAZnVZ",
+    508750
+   ],
+   "3": [
+    "1NF6J5D8IlTkhVsdUXkN7vYFC-n2cW6Mt",
+    1254517
+   ]
+  }
+ },
+ "kor-2b": {
+  "4": {
+   "i": [
+    "1dNVRWyXJ91Gb1NdaDlJ7sCBhxUj0UqVZ",
+    1614074
+   ],
+   "0": [
+    "1PHV8_JXKP1mDQTpH4orVVjp270BlzpFb",
+    1898806
+   ],
+   "1": [
+    "1NihMGmJh43kTcnzeyoIuw89JJ90Gp8o4",
+    1724516
+   ],
+   "2": [
+    "1gKgTZozIg_wk9yPKXhiIldGcA-g9EoYo",
+    2436195
+   ],
+   "3": [
+    "1tZaCU8lYo7QX00bUKCicg-mS2ErXnAMz",
+    2903150
+   ],
+   "4": [
+    "1OmHPZOVzYK5Z2hyLYYX3zJUR-nfOZXOz",
+    1987277
+   ],
+   "6": [
+    "1z8n7cjG2Qu2wiByR8PutN2VR2Uuj5s7L",
+    1412541
+   ],
+   "5": [
+    "1uu9C6iv5yObJtEK1nzSlXfvhgdQl-x5C",
+    5638693
+   ]
+  },
+  "5": {
+   "i": [
+    "1D1UhBENw6IxiQzG2J11CuVuB58DjCJex",
+    1471573
+   ],
+   "0": [
+    "1vR7uAvoI5QmQT9x_befK5IX4hromzvdP",
+    1329686
+   ],
+   "2": [
+    "1-DHxmEh0mA-Wut7qVoWSQC9Tw6LMjxPN",
+    1276507
+   ],
+   "1": [
+    "1S9Fzx8n1m1PjGgXvyQw_Drwtkw74MpBU",
+    2175942
+   ],
+   "3": [
+    "1I7daS5HPwdmAr1dmfSR6eb5uS5atH84c",
+    2418964
+   ],
+   "4": [
+    "1aadOmA8fGJgNe5hvkEwX2IyerTc3_hfS",
+    1768349
+   ],
+   "5": [
+    "1hvCt54nFj921v7aJH47iBTjaVgUo4Yr5",
+    1710948
+   ],
+   "7": [
+    "1o5YGZxHQ66bmmwToFwV6FixLuEQrCg5z",
+    1013322
+   ],
+   "6": [
+    "1S7TLIoHoUBU1bjsQd8H8CT2NQ2D0ie9n",
+    5698227
+   ]
+  },
+  "6": {
+   "i": [
+    "1la0s3R6_weFhlPBz7rYMnmOOmCmXGWVc",
+    1618220
+   ],
+   "0": [
+    "1mixaqvA66hKafdN9ifRfQKuCRarzem76",
+    1409479
+   ],
+   "1": [
+    "1kwmKiVwnpBZdAHC0j_Z9H5rZt8QxcMEz",
+    2280697
+   ],
+   "2": [
+    "17AOfxY52NHqv3h2VZKgWuAJM-z20xDsG",
+    998441
+   ],
+   "3": [
+    "1dITDp0aLg99d3kBYeM2bzKNJ6ua3q9RZ",
+    1010031
+   ],
+   "5": [
+    "1PeCuv-pHVeA41aBaxoEfb_gsj1xsWRw6",
+    2871726
+   ],
+   "4": [
+    "1zDy78yvP46BIEA2xwlnlv7uU4SvIQrBS",
+    4443555
+   ],
+   "7": [
+    "1lMlZl8nx9pIXjjLZq6SjNrPPZu2fEkFX",
+    1575613
+   ],
+   "6": [
+    "10Cw13C4cbRp3plfcKY5zQBPeGBbBYAzN",
+    5791018
+   ]
+  }
  }
 };

@@ -1,5 +1,5 @@
 /* 렉시오 365 서비스 워커 v1.5.6 — 앱 화면과 교과서 표지만 저장해 두고, 서버(앱스 스크립트) 요청은 저장하지 않아요. */
-const CACHE = 'lexio-1.15.0';
+const CACHE = 'lexio-1.16.0';
 const COVERS = ['art', 'eng', 'kor-1a', 'kor-1b', 'kor-2a', 'kor-2b', 'math-1', 'math-2', 'mathw-1', 'mathw-2', 'moral', 'music', 'pe', 'prac', 'sci-1', 'sci-2', 'scibook-1', 'scibook-2', 'soc-1', 'soc-2', 'socatlas'].map((n) => `covers/${n}.jpg`);
 const FILES = ['./', 'index.html', 'app.js', 'geo-data.js', 'tools-more.js', 'tools-plus.js', 'tools.js', 'render.js', 'sample-lesson.js', 'lesson-data.js', 'guide-pages.js', 'guide-units.js', 'guide-lessons.js', 'lesson-extra.js', 'manifest.webmanifest', 'templates/earth-cover.jpg', 'templates/clean-blue.svg', 'templates/soft-green.svg', 'templates/line-orange.svg', 'icon.svg', 'icon-192.png', 'icon-512.png', ...COVERS];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
